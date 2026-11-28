@@ -1,0 +1,21 @@
+{
+  "id": "kitchen-hero",
+  "title": {
+    "ar": "مطابخ الخشب الطبيعي الفاخرة",
+    "en": "Bespoke Natural Wood Kitchens"
+  },
+  "frameCount": 90,
+  "width": 1280,
+  "height": 720,
+  "format": "webp",
+  "pattern": "/sequences/kitchen-hero/frame-%03d.webp",
+  "mobile": {
+    "frameCount": 60,
+    "width": 720,
+    "height": 960,
+    "pattern": "/sequences/kitchen-hero/frame-mob-%03d.webp"
+  },
+  "poster": "/sequences/kitchen-hero/poster.webp",
+  "isDemo": true,
+  "updatedAt": "2026-11-28T21:31:58.848Z"
+}

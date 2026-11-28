@@ -1,0 +1,21 @@
+{
+  "id": "living-furniture",
+  "title": {
+    "ar": "صالونات وأثاث غرف المعيشة الراقية",
+    "en": "Luxury Living Rooms & Salon Furniture"
+  },
+  "frameCount": 90,
+  "width": 1280,
+  "height": 720,
+  "format": "webp",
+  "pattern": "/sequences/living-furniture/frame-%03d.webp",
+  "mobile": {
+    "frameCount": 60,
+    "width": 720,
+    "height": 960,
+    "pattern": "/sequences/living-furniture/frame-mob-%03d.webp"
+  },
+  "poster": "/sequences/living-furniture/poster.webp",
+  "isDemo": true,
+  "updatedAt": "2026-11-28T21:32:15.286Z"
+}
