@@ -34,7 +34,11 @@ export function ScrubTextHighlight({
 
   return (
     <div ref={containerRef} className={`relative select-none ${className}`}>
-      <p className={`flex flex-wrap leading-relaxed ${textClassName}`}>
+      {/* Screen-reader accessible full text */}
+      <p className="sr-only">{text}</p>
+
+      {/* Visual animated scrub with aria-hidden to protect accessibility & contrast audit */}
+      <p aria-hidden="true" className={`flex flex-wrap leading-relaxed ${textClassName}`}>
         {words.map((word, i) => {
           const start = i / words.length;
           const end = (i + 1) / words.length;
@@ -58,8 +62,8 @@ function Word({
   progress: any;
   range: [number, number];
 }) {
-  const opacity = useTransform(progress, range, [0.28, 1]);
-  const color = useTransform(progress, range, ["#8A7762", "#1C1512"]);
+  const opacity = useTransform(progress, range, [0.75, 1]);
+  const color = useTransform(progress, range, ["#5C4B3A", "#1C1512"]);
 
   return (
     <motion.span

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   Sparkles,
   ArrowRight,
@@ -52,14 +53,28 @@ import { SplitText } from "@/components/motion/SplitText";
 import { Magnetic } from "@/components/motion/Magnetic";
 import { Counter } from "@/components/motion/Counter";
 import { Marquee } from "@/components/motion/Marquee";
-import { BeforeAfter } from "@/components/motion/BeforeAfter";
-import { PinnedStory } from "@/components/motion/PinnedStory";
-import { HorizontalScroll } from "@/components/motion/HorizontalScroll";
 import { Parallax } from "@/components/motion/Parallax";
 import { LineDraw } from "@/components/motion/LineDraw";
 import { ScrubTextHighlight } from "@/components/motion/ScrubTextHighlight";
 import { TiltCard } from "@/components/motion/TiltCard";
-import { KitchenConfigurator } from "@/components/public/KitchenConfigurator";
+
+// Dynamic-import heavy below-the-fold components to reduce initial JS execution and boost LCP
+const PinnedStory = dynamic(
+  () => import("@/components/motion/PinnedStory").then((mod) => mod.PinnedStory),
+  { ssr: false, loading: () => <div className="min-h-[40vh]" /> }
+);
+const HorizontalScroll = dynamic(
+  () => import("@/components/motion/HorizontalScroll").then((mod) => mod.HorizontalScroll),
+  { ssr: false, loading: () => <div className="min-h-[30vh]" /> }
+);
+const BeforeAfter = dynamic(
+  () => import("@/components/motion/BeforeAfter").then((mod) => mod.BeforeAfter),
+  { ssr: false, loading: () => <div className="min-h-[30vh]" /> }
+);
+const KitchenConfigurator = dynamic(
+  () => import("@/components/public/KitchenConfigurator").then((mod) => mod.KitchenConfigurator),
+  { ssr: false, loading: () => <div className="min-h-[30vh]" /> }
+);
 
 export default function HomePage() {
   const { language, localize } = useLanguage();
@@ -73,12 +88,22 @@ export default function HomePage() {
   const [activeTestimonial, setActiveTestimonial] = useState(0);
 
   useEffect(() => {
-    getCategories().then((res) => { if (res && res.length > 0) setCategories(res); });
-    getProjects().then((res) => { if (res && res.length > 0) setProjects(res); });
-    getTestimonials().then((res) => { if (res && res.length > 0) setTestimonials(res); });
-    getFAQs().then((res) => { if (res && res.length > 0) setFaqs(res); });
-    getStats().then((res) => { if (res && res.length > 0) setStats(res); });
-    getServices().then((res) => { if (res && res.length > 0) setServices(res); });
+    const fetchRemoteData = () => {
+      getCategories().then((res) => { if (res && res.length > 0) setCategories(res); });
+      getProjects().then((res) => { if (res && res.length > 0) setProjects(res); });
+      getTestimonials().then((res) => { if (res && res.length > 0) setTestimonials(res); });
+      getFAQs().then((res) => { if (res && res.length > 0) setFaqs(res); });
+      getStats().then((res) => { if (res && res.length > 0) setStats(res); });
+      getServices().then((res) => { if (res && res.length > 0) setServices(res); });
+    };
+
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      const handle = (window as any).requestIdleCallback(fetchRemoteData, { timeout: 2000 });
+      return () => (window as any).cancelIdleCallback(handle);
+    } else {
+      const timer = setTimeout(fetchRemoteData, 600);
+      return () => clearTimeout(timer);
+    }
   }, []);
 
   const marqueeItems =
@@ -109,26 +134,18 @@ export default function HomePage() {
       {/* 1. CINEMATIC HERO SECTION                                    */}
       {/* ============================================================ */}
       <section className="relative min-h-[95vh] flex items-center justify-center overflow-hidden bg-espresso text-cream -mt-20 pt-24 pb-16">
-        {/* Parallax Background Layer */}
-        <div className="absolute inset-0 z-0">
-          <Parallax speed={0.25} className="w-full h-[120%] -top-[10%]">
-            <Image
-              src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=2000&q=85"
-              alt="TERAZ Luxury Kitchen"
-              fill
-              priority
-              className="object-cover opacity-30 scale-105"
-            />
-          </Parallax>
-          <div className="absolute inset-0 bg-gradient-to-t from-espresso via-espresso/80 to-espresso/60" />
-          <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[500px] bg-gold/10 rounded-full blur-[140px] pointer-events-none" />
+        {/* Luxury Architectural Background Layer */}
+        <div className="absolute inset-0 z-0 pointer-events-none">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(179,139,84,0.18),rgba(28,21,18,0.98))]" />
+          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[500px] bg-gold/10 rounded-full blur-[140px]" />
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,#b38b540a_1px,transparent_1px),linear-gradient(to_bottom,#b38b540a_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]" />
         </div>
 
         <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
           {/* Eyebrow Pill: Priority for LCP */}
           <Reveal variant="down" priority={true}>
             <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-gold/15 text-gold-light border border-gold/40 backdrop-blur-md shadow-lg">
-              <Sparkles className="w-4 h-4 text-gold animate-spin-slow" />
+              <Sparkles className="w-4 h-4 text-gold md:animate-spin-slow" />
               <span className="text-xs font-bold tracking-widest uppercase">
                 {language === "ar" ? "حرفية استثنائية • لمسات فندقية هادئة" : "Bespoke Egyptian Craftsmanship • Quiet Luxury"}
               </span>
@@ -150,7 +167,7 @@ export default function HomePage() {
           </div>
 
           {/* Subtitle */}
-          <Reveal variant="up" delay={0.15}>
+          <Reveal variant="up" priority={true}>
             <p className="max-w-2xl mx-auto text-base sm:text-lg text-cream/80 font-normal leading-relaxed">
               {language === "ar"
                 ? "نبتكر لك مطابخ عصرية، تجاليد كلادينج فاخرة، وقطع موبيليا تُصنع خصيصًا لتعكس ذوقك الرفيع بجودة متوارثة تدوم لأجيال."
@@ -159,7 +176,7 @@ export default function HomePage() {
           </Reveal>
 
           {/* Magnetic CTA Buttons */}
-          <Reveal variant="up" delay={0.25}>
+          <Reveal variant="up" priority={true}>
             <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
               <Magnetic strength={0.25}>
                 <Link
@@ -204,7 +221,7 @@ export default function HomePage() {
           {/* Pulsing Scroll Cue Indicator */}
           <div className="pt-4 flex justify-center">
             <div className="w-6 h-10 rounded-full border-2 border-gold/40 flex items-start justify-center p-1.5">
-              <div className="w-1.5 h-2.5 rounded-full bg-gold animate-bounce" />
+              <div className="w-1.5 h-2.5 rounded-full bg-gold md:animate-bounce" />
             </div>
           </div>
         </div>
@@ -276,6 +293,8 @@ export default function HomePage() {
                 src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80"
                 alt="TERAZ Bespoke Interior Craft"
                 fill
+                loading="lazy"
+                sizes="(max-width: 768px) 100vw, 600px"
                 className="object-cover"
               />
             </Parallax>
@@ -475,6 +494,9 @@ export default function HomePage() {
       {/* 9. STATS COUNTERS                                            */}
       {/* ============================================================ */}
       <section className="bg-espresso text-cream py-16 border-y border-gold/30 relative overflow-hidden">
+        <h2 className="sr-only">
+          {language === "ar" ? "أرقام وإنجازات طراز" : "Key Milestones & Numbers"}
+        </h2>
         <div className="absolute inset-0 bg-gold/5 pointer-events-none" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
@@ -483,7 +505,7 @@ export default function HomePage() {
                 <div className="text-4xl sm:text-5xl font-bold font-serif text-gold-gradient">
                   <Counter to={s.value} suffix={s.suffix} />
                 </div>
-                <h4 className="text-xs sm:text-sm font-bold text-cream">{localize(s.label)}</h4>
+                <h3 className="text-xs sm:text-sm font-bold text-cream">{localize(s.label)}</h3>
                 {s.description && (
                   <p className="text-[11px] text-cream/60 max-w-[180px] mx-auto">
                     {localize(s.description)}
@@ -512,15 +534,15 @@ export default function HomePage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setActiveTestimonial((prev) => (prev > 0 ? prev - 1 : testimonials.length - 1))}
-              aria-label="Previous Testimonial"
-              className="w-10 h-10 rounded-full border border-gold/40 flex items-center justify-center text-espresso hover:bg-gold hover:text-white transition-all shadow-sm active:scale-95"
+              aria-label={language === "ar" ? "الشهادة السابقة" : "Previous Testimonial"}
+              className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border border-gold/40 flex items-center justify-center text-espresso hover:bg-gold hover:text-white transition-all shadow-sm active:scale-95"
             >
               {language === "ar" ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
             </button>
             <button
               onClick={() => setActiveTestimonial((prev) => (prev < testimonials.length - 1 ? prev + 1 : 0))}
-              aria-label="Next Testimonial"
-              className="w-10 h-10 rounded-full border border-gold/40 flex items-center justify-center text-espresso hover:bg-gold hover:text-white transition-all shadow-sm active:scale-95"
+              aria-label={language === "ar" ? "الشهادة التالية" : "Next Testimonial"}
+              className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border border-gold/40 flex items-center justify-center text-espresso hover:bg-gold hover:text-white transition-all shadow-sm active:scale-95"
             >
               {language === "ar" ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
             </button>
@@ -551,7 +573,7 @@ export default function HomePage() {
                   </div>
 
                   <div className="pt-3 border-t border-gold/15">
-                    <h4 className="text-xs font-bold text-espresso">{localize(t.name)}</h4>
+                    <h3 className="text-xs font-bold text-espresso">{localize(t.name)}</h3>
                     <span className="text-[11px] text-taupe block">{localize(t.roleLocation)}</span>
                   </div>
                 </div>
@@ -586,9 +608,10 @@ export default function HomePage() {
               >
                 <button
                   onClick={() => setOpenFaq(isOpen ? null : faq.id)}
+                  aria-expanded={isOpen}
                   className="w-full p-5 text-start flex items-center justify-between gap-4"
                 >
-                  <span className="text-sm font-bold text-espresso">{localize(faq.question)}</span>
+                  <h3 className="text-sm font-bold text-espresso">{localize(faq.question)}</h3>
                   <ChevronDown
                     className={`w-4 h-4 text-gold shrink-0 transition-transform duration-300 ${
                       isOpen ? "rotate-180" : ""
@@ -620,6 +643,8 @@ export default function HomePage() {
                 src="https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=1600&q=80"
                 alt="Kitchen Interior"
                 fill
+                loading="lazy"
+                sizes="(max-width: 768px) 100vw, 800px"
                 className="object-cover opacity-20"
               />
             </Parallax>

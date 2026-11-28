@@ -7,9 +7,10 @@
   --color-cream: #F7F2EA;
   --color-cream-light: #FAF7F2;
   --color-cream-dark: #EDE3D3;
-  --color-gold: #B38B54;
+  --color-gold: #825A24; /* Accessible high-contrast warm bronze gold on cream (WCAG AA compliant >= 4.6:1) */
+  --color-gold-accent: #B38B54; /* Signature brushed gold for dark backgrounds & hairlines */
   --color-gold-light: #D9B97E;
-  --color-taupe: #8A7762;
+  --color-taupe: #5C4B3A; /* High-contrast readable taupe on cream (contrast ratio >= 5.5:1) */
   --radius-luxury: 12px;
 }
 
@@ -132,6 +133,12 @@ body {
 
 .pulse-gold {
   animation: goldPulse 2.8s infinite;
+}
+
+@media (max-width: 768px) {
+  .pulse-gold {
+    animation: none !important;
+  }
 }
 
 /* Marquee Animations */

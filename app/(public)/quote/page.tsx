@@ -351,10 +351,11 @@ function QuoteWizardContent() {
                   </h3>
 
                   <div className="space-y-2">
-                    <label className="text-xs font-bold text-espresso block">
+                    <label htmlFor="quote-material-pref" className="text-xs font-bold text-espresso block">
                       {language === "ar" ? "نوع الدرف / الخشب المفضل" : "Cabinetry / Wood Style"}
                     </label>
                     <select
+                      id="quote-material-pref"
                       value={formData.materialPreference}
                       onChange={(e) => setFormData({ ...formData, materialPreference: e.target.value })}
                       className="w-full px-4 py-2.5 rounded-xl bg-cream border border-gold/30 text-xs focus:border-gold outline-none"
@@ -368,10 +369,11 @@ function QuoteWizardContent() {
                   </div>
 
                   <div className="space-y-2">
-                    <label className="text-xs font-bold text-espresso block">
+                    <label htmlFor="quote-countertop-pref" className="text-xs font-bold text-espresso block">
                       {language === "ar" ? "المسطح (الكونترتوب)" : "Countertop Surface"}
                     </label>
                     <select
+                      id="quote-countertop-pref"
                       value={formData.countertopPreference}
                       onChange={(e) => setFormData({ ...formData, countertopPreference: e.target.value })}
                       className="w-full px-4 py-2.5 rounded-xl bg-cream border border-gold/30 text-xs focus:border-gold outline-none"
@@ -403,10 +405,11 @@ function QuoteWizardContent() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-espresso block">
+                      <label htmlFor="quote-fullname" className="text-xs font-bold text-espresso block">
                         {language === "ar" ? "الاسم بالكامل *" : "Full Name *"}
                       </label>
                       <input
+                        id="quote-fullname"
                         type="text"
                         required
                         value={formData.fullName}
@@ -417,10 +420,11 @@ function QuoteWizardContent() {
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-espresso block">
+                      <label htmlFor="quote-phone" className="text-xs font-bold text-espresso block">
                         {language === "ar" ? "رقم الهاتف / الواتساب *" : "Phone / WhatsApp *"}
                       </label>
                       <input
+                        id="quote-phone"
                         type="tel"
                         required
                         value={formData.phone}
@@ -433,10 +437,11 @@ function QuoteWizardContent() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-espresso block">
+                      <label htmlFor="quote-email" className="text-xs font-bold text-espresso block">
                         {language === "ar" ? "البريد الإلكتروني (اختياري)" : "Email (Optional)"}
                       </label>
                       <input
+                        id="quote-email"
                         type="email"
                         value={formData.email}
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -446,10 +451,11 @@ function QuoteWizardContent() {
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-xs font-bold text-espresso block">
+                      <label htmlFor="quote-budget" className="text-xs font-bold text-espresso block">
                         {language === "ar" ? "الميزانية التقديرية المقترحة (اختياري)" : "Budget Range (Optional)"}
                       </label>
                       <select
+                        id="quote-budget"
                         value={formData.budgetRange}
                         onChange={(e) => setFormData({ ...formData, budgetRange: e.target.value })}
                         className="w-full px-4 py-2.5 rounded-xl bg-cream border border-gold/30 text-xs focus:border-gold outline-none"
@@ -463,10 +469,11 @@ function QuoteWizardContent() {
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-espresso block">
+                    <label htmlFor="quote-notes" className="text-xs font-bold text-espresso block">
                       {language === "ar" ? "أي ملاحظات إضافية تود إخبارنا بها" : "Additional Notes or Preferences"}
                     </label>
                     <textarea
+                      id="quote-notes"
                       rows={2}
                       value={formData.notes}
                       onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
@@ -520,7 +527,7 @@ function QuoteWizardContent() {
 
 export default function QuoteWizardPage() {
   return (
-    <Suspense fallback={<div className="py-24 text-center text-xs text-taupe">جاري التحميل...</div>}>
+    <Suspense fallback={<div className="max-w-4xl mx-auto px-4 py-32 min-h-[700px] text-center text-xs text-taupe">جاري التحميل...</div>}>
       <QuoteWizardContent />
     </Suspense>
   );

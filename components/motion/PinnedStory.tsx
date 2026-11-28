@@ -115,14 +115,19 @@ export function PinnedStory({ categories }: PinnedStoryProps) {
               {categories.map((cat, idx) => (
                 <button
                   key={cat.id}
+                  type="button"
                   onClick={() => setActiveIndex(idx)}
-                  className={`h-2 rounded-full transition-all duration-300 ${
-                    idx === activeIndex
-                      ? "w-10 bg-gold"
-                      : "w-3 bg-cream/30 hover:bg-cream/60"
-                  }`}
+                  className="py-3 px-1 min-h-[44px] flex items-center justify-center focus:outline-none"
                   aria-label={`Jump to ${localize(cat.name)}`}
-                />
+                >
+                  <span
+                    className={`h-2 rounded-full transition-all duration-300 block ${
+                      idx === activeIndex
+                        ? "w-10 bg-gold"
+                        : "w-3 bg-cream/30 hover:bg-cream/60"
+                    }`}
+                  />
+                </button>
               ))}
               <span className="text-xs font-semibold text-gold-light ms-2">
                 0{activeIndex + 1} / 0{categories.length}

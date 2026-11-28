@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-page-custom-font */
 import type { Metadata } from "next";
 import "./globals.css";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
@@ -56,7 +57,24 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl">
       <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          rel="preload"
+          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap"
+          as="style"
+        />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap"
+        />
         <link rel="icon" href="/brand/logo-mark.svg" type="image/svg+xml" />
+        <link
+          rel="preload"
+          href="/brand/hero-kitchen.svg"
+          as="image"
+          type="image/svg+xml"
+        />
         <meta name="theme-color" content="#1C1512" />
       </head>
       <body className="bg-cream text-espresso min-h-screen selection:bg-gold selection:text-cream-light antialiased font-sans">

@@ -39,6 +39,7 @@ export function Footer() {
 
   return (
     <footer className="bg-espresso text-cream pt-16 pb-8 border-t border-gold/30 relative overflow-hidden">
+      <h2 className="sr-only">{language === "ar" ? "تذييل الصفحة ومعلومات التواصل" : "Footer & Navigation"}</h2>
       {/* Decorative Background Glows */}
       <div className="absolute top-0 right-1/4 w-96 h-96 bg-gold/5 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 left-1/4 w-96 h-96 bg-gold/5 rounded-full blur-3xl pointer-events-none" />
@@ -86,9 +87,9 @@ export function Footer() {
 
           {/* Column 2: Categories */}
           <Reveal variant="up" staggerIndex={1}>
-            <h4 className="text-xs font-bold uppercase tracking-widest text-gold-light mb-4">
+            <h3 className="text-xs font-bold uppercase tracking-widest text-gold-light mb-4">
               {language === "ar" ? "أقسامنا" : "Disciplines"}
-            </h4>
+            </h3>
             <ul className="space-y-2.5 text-sm text-cream/70">
               {categories.map((c) => (
                 <li key={c.id}>
@@ -108,9 +109,9 @@ export function Footer() {
 
           {/* Column 3: Quick Links */}
           <Reveal variant="up" staggerIndex={2}>
-            <h4 className="text-xs font-bold uppercase tracking-widest text-gold-light mb-4">
+            <h3 className="text-xs font-bold uppercase tracking-widest text-gold-light mb-4">
               {language === "ar" ? "روابط سريعة" : "Quick Links"}
-            </h4>
+            </h3>
             <ul className="space-y-2.5 text-sm text-cream/70">
               <li>
                 <Link href="/projects" className="hover:text-gold-light transition-colors">
@@ -147,9 +148,9 @@ export function Footer() {
 
           {/* Column 4: Contact & Socials */}
           <Reveal variant="up" staggerIndex={3}>
-            <h4 className="text-xs font-bold uppercase tracking-widest text-gold-light mb-4">
+            <h3 className="text-xs font-bold uppercase tracking-widest text-gold-light mb-4">
               {language === "ar" ? "بيانات التواصل" : "Get In Touch"}
-            </h4>
+            </h3>
             <ul className="space-y-3 text-sm text-cream/70">
               <li>
                 <a
@@ -191,18 +192,18 @@ export function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
-                className="w-9 h-9 rounded-full bg-cream/10 border border-gold/30 flex items-center justify-center text-cream hover:bg-gold hover:text-espresso transition-all"
+                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full bg-cream/10 border border-gold/30 flex items-center justify-center text-cream hover:bg-gold hover:text-espresso transition-all"
               >
-                <Facebook className="w-4 h-4" />
+                <Facebook className="w-5 h-5" />
               </a>
               <a
                 href="https://www.instagram.com/furnitureteraz/"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
-                className="w-9 h-9 rounded-full bg-cream/10 border border-gold/30 flex items-center justify-center text-cream hover:bg-gold hover:text-espresso transition-all"
+                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full bg-cream/10 border border-gold/30 flex items-center justify-center text-cream hover:bg-gold hover:text-espresso transition-all"
               >
-                <Instagram className="w-4 h-4" />
+                <Instagram className="w-5 h-5" />
               </a>
             </div>
           </Reveal>
@@ -227,10 +228,10 @@ export function Footer() {
             {/* Back to top with Circular SVG Progress Ring */}
             <button
               onClick={scrollToTop}
-              aria-label="Scroll to top"
-              className="relative w-10 h-10 rounded-full bg-cream/10 border border-gold/40 flex items-center justify-center text-gold hover:bg-gold hover:text-espresso transition-all shadow-md active:scale-95 group"
+              aria-label={language === "ar" ? "العودة إلى أعلى الصفحة" : "Scroll to top of page"}
+              className="relative w-11 h-11 min-h-[44px] min-w-[44px] rounded-full bg-cream/10 border border-gold/40 flex items-center justify-center text-gold hover:bg-gold hover:text-espresso transition-all shadow-md active:scale-95 group"
             >
-              <svg className="w-10 h-10 absolute inset-0 -rotate-90 pointer-events-none" viewBox="0 0 36 36">
+              <svg className="w-11 h-11 absolute inset-0 -rotate-90 pointer-events-none" viewBox="0 0 36 36">
                 <circle
                   cx="18"
                   cy="18"

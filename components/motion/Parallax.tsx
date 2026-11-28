@@ -36,8 +36,8 @@ export function Parallax({
   const y = useTransform(scrollYProgress, [0, 1], [-distance, distance]);
   const x = useTransform(scrollYProgress, [0, 1], [-distance, distance]);
 
-  if (shouldReduceMotion) {
-    return <div className={className}>{children}</div>;
+  if (shouldReduceMotion || isMobile) {
+    return <div className={`relative overflow-hidden ${className}`}>{children}</div>;
   }
 
   return (

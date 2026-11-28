@@ -111,7 +111,10 @@ export function Header() {
               >
                 <button
                   onClick={() => setMegaMenuOpen(!megaMenuOpen)}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold tracking-wide text-espresso/80 hover:text-espresso hover:bg-cream-dark/60 transition-colors"
+                  aria-expanded={megaMenuOpen}
+                  aria-haspopup="true"
+                  aria-label={language === "ar" ? "عرض أقسام طراز" : "View disciplines"}
+                  className="flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-full text-xs font-semibold tracking-wide text-espresso/80 hover:text-espresso hover:bg-cream-dark/60 transition-colors"
                 >
                   <span>{language === "ar" ? "أقسامنا الفاخرة" : "Disciplines"}</span>
                   <ChevronDown
@@ -185,7 +188,7 @@ export function Header() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold tracking-wide transition-colors ${
+                  className={`px-3 py-2 min-h-[44px] flex items-center rounded-full text-xs font-semibold tracking-wide transition-colors ${
                     pathname === link.href
                       ? "text-espresso bg-gold/15 font-bold"
                       : link.highlight
@@ -203,8 +206,8 @@ export function Header() {
               {/* Search Modal Trigger */}
               <button
                 onClick={() => setSearchOpen(true)}
-                aria-label="Search"
-                className="w-9 h-9 rounded-full flex items-center justify-center text-espresso/80 hover:text-espresso hover:bg-cream-dark/60 transition-colors"
+                aria-label={language === "ar" ? "البحث في محتوى الموقع" : "Search website content"}
+                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center text-espresso/80 hover:text-espresso hover:bg-cream-dark/60 transition-colors"
               >
                 <Search className="w-4 h-4" />
               </button>
@@ -212,8 +215,7 @@ export function Header() {
               {/* Language Toggle */}
               <button
                 onClick={toggleLanguage}
-                aria-label="Toggle language"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-espresso border border-gold/30 hover:border-gold hover:bg-gold/10 transition-all"
+                className="flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-full text-xs font-bold text-espresso border border-gold/30 hover:border-gold hover:bg-gold/10 transition-all"
               >
                 <Globe className="w-3.5 h-3.5 text-gold" />
                 <span>{language === "ar" ? "EN" : "عربي"}</span>
@@ -222,7 +224,7 @@ export function Header() {
               {/* Quote CTA Button */}
               <Link
                 href="/quote"
-                className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gold text-espresso font-bold text-xs uppercase tracking-wider hover:bg-gold-light transition-all shadow-md active:scale-95"
+                className="hidden sm:inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-full bg-gold text-espresso font-bold text-xs uppercase tracking-wider hover:bg-gold-light transition-all shadow-md active:scale-95"
               >
                 <Sparkles className="w-3.5 h-3.5 text-espresso" />
                 <span>{language === "ar" ? "عرض سعر" : "Quote"}</span>
@@ -231,8 +233,9 @@ export function Header() {
               {/* Mobile Menu Hamburger */}
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                aria-label="Toggle Mobile Menu"
-                className="lg:hidden w-10 h-10 rounded-full flex items-center justify-center text-espresso hover:bg-cream-dark/60 transition-colors"
+                aria-label={mobileMenuOpen ? (language === "ar" ? "إغلاق القائمة" : "Close menu") : (language === "ar" ? "فتح القائمة الرئيسية" : "Open menu")}
+                aria-expanded={mobileMenuOpen}
+                className="lg:hidden w-11 h-11 min-h-[44px] min-w-[44px] rounded-full flex items-center justify-center text-espresso hover:bg-cream-dark/60 transition-colors"
               >
                 {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
@@ -261,7 +264,8 @@ export function Header() {
               </div>
               <button
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-10 h-10 rounded-full border border-gold/40 flex items-center justify-center text-gold hover:bg-gold hover:text-espresso transition-all"
+                aria-label={language === "ar" ? "إغلاق القائمة" : "Close navigation menu"}
+                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border border-gold/40 flex items-center justify-center text-gold hover:bg-gold hover:text-espresso transition-all"
               >
                 <X className="w-5 h-5" />
               </button>

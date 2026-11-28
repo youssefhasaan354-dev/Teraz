@@ -8,22 +8,21 @@ import { useLanguage } from "@/lib/i18n/LanguageContext";
 export function FloatingActions() {
   const { language } = useLanguage();
   const [isVisible, setIsVisible] = useState(true);
-  const [lastScrollY, setLastScrollY] = useState(0);
-
   useEffect(() => {
+    let lastY = 0;
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
-      if (currentScrollY > 400 && currentScrollY > lastScrollY) {
+      if (currentScrollY > 400 && currentScrollY > lastY) {
         setIsVisible(false); // hide on fast scroll down
       } else {
         setIsVisible(true);  // show on scroll up
       }
-      setLastScrollY(currentScrollY);
+      lastY = currentScrollY;
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [lastScrollY]);
+  }, []);
 
   const defaultMsg =
     language === "ar"

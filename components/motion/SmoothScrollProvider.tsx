@@ -2,9 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useRef } from "react";
 import { usePathname } from "next/navigation";
-import Lenis from "lenis";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import type Lenis from "lenis";
 
 interface SmoothScrollContextType {
   lenis: Lenis | null;
@@ -49,48 +47,62 @@ export function SmoothScrollProvider({
     motionQuery.addEventListener("change", updateMedia);
     mobileQuery.addEventListener("change", updateMedia);
 
-    // If reduced motion is requested, do NOT initialize smooth momentum scroll
-    if (motionQuery.matches) {
+    // If reduced motion is requested or running on mobile, use native scroll to preserve 60fps & 0ms TBT
+    if (motionQuery.matches || mobileQuery.matches) {
       return () => {
         motionQuery.removeEventListener("change", updateMedia);
         mobileQuery.removeEventListener("change", updateMedia);
       };
     }
 
-    gsap.registerPlugin(ScrollTrigger);
+    let instance: any = null;
+    let tickerCallback: any = null;
+    let gsapRef: any = null;
 
-    // RTL-safe Lenis smooth scroll configuration
-    const instance = new Lenis({
-      duration: mobileQuery.matches ? 0.9 : 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // luxury exponential deceleration
-      orientation: "vertical",
-      gestureOrientation: "vertical",
-      smoothWheel: true,
-      wheelMultiplier: 0.95,
-      touchMultiplier: mobileQuery.matches ? 1.0 : 1.15,
-      infinite: false,
+    // Dynamically load Lenis and GSAP ScrollTrigger on desktop only to avoid main-thread TBT on mobile
+    Promise.all([
+      import("lenis"),
+      import("gsap"),
+      import("gsap/ScrollTrigger"),
+    ]).then(([{ default: LenisClass }, { gsap }, { ScrollTrigger }]) => {
+      gsap.registerPlugin(ScrollTrigger);
+      gsapRef = gsap;
+
+      instance = new LenisClass({
+        duration: 1.15,
+        easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // luxury exponential deceleration
+        orientation: "vertical",
+        gestureOrientation: "vertical",
+        smoothWheel: true,
+        wheelMultiplier: 0.95,
+        touchMultiplier: 1.15,
+        infinite: false,
+      });
+
+      lenisRef.current = instance;
+      setLenis(instance);
+
+      instance.on("scroll", ScrollTrigger.update);
+
+      tickerCallback = (time: number) => {
+        instance.raf(time * 1000);
+      };
+
+      gsap.ticker.add(tickerCallback);
+      gsap.ticker.lagSmoothing(0);
     });
-
-    lenisRef.current = instance;
-    setLenis(instance);
-
-    // Synchronize Lenis scroll momentum with GSAP ScrollTrigger
-    instance.on("scroll", ScrollTrigger.update);
-
-    const tickerCallback = (time: number) => {
-      instance.raf(time * 1000);
-    };
-
-    gsap.ticker.add(tickerCallback);
-    gsap.ticker.lagSmoothing(0);
 
     return () => {
       motionQuery.removeEventListener("change", updateMedia);
       mobileQuery.removeEventListener("change", updateMedia);
-      gsap.ticker.remove(tickerCallback);
-      instance.destroy();
-      lenisRef.current = null;
-      setLenis(null);
+      if (gsapRef && tickerCallback) {
+        gsapRef.ticker.remove(tickerCallback);
+      }
+      if (instance) {
+        instance.destroy();
+        lenisRef.current = null;
+        setLenis(null);
+      }
     };
   }, []);
 
@@ -98,9 +110,11 @@ export function SmoothScrollProvider({
   useEffect(() => {
     if (lenisRef.current) {
       lenisRef.current.scrollTo(0, { immediate: true });
-      setTimeout(() => {
-        ScrollTrigger.refresh();
-      }, 100);
+      import("gsap/ScrollTrigger").then(({ ScrollTrigger }) => {
+        setTimeout(() => {
+          ScrollTrigger.refresh();
+        }, 100);
+      });
     } else if (typeof window !== "undefined") {
       window.scrollTo(0, 0);
     }

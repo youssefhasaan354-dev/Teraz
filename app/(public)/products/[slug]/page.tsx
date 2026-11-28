@@ -146,14 +146,21 @@ export default function ProductDetailPage() {
                 {product.images.map((img, idx) => (
                   <button
                     key={idx}
+                    type="button"
                     onClick={() => setActiveImageIdx(idx)}
-                    className={`relative w-24 h-16 rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
+                    aria-label={`View ${localize(product.title)} image ${idx + 1}`}
+                    className={`relative w-24 h-16 min-h-[44px] rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
                       activeImageIdx === idx
                         ? "border-gold scale-105 shadow-md"
                         : "border-transparent opacity-60 hover:opacity-100"
                     }`}
                   >
-                    <Image src={img} alt="Thumbnail" fill className="object-cover" />
+                    <Image
+                      src={img}
+                      alt={`${localize(product.title)} - view ${idx + 1}`}
+                      fill
+                      className="object-cover"
+                    />
                   </button>
                 ))}
               </div>
@@ -174,8 +181,10 @@ export default function ProductDetailPage() {
                   </Link>
                 )}
                 <button
+                  type="button"
                   onClick={handleShare}
-                  className="flex items-center gap-1.5 text-xs text-taupe hover:text-espresso transition-colors active:scale-95"
+                  aria-label={language === "ar" ? "مشاركة رابط التصميم" : "Share design link"}
+                  className="flex items-center gap-1.5 text-xs text-taupe hover:text-espresso transition-colors active:scale-95 min-h-[44px] px-2"
                 >
                   <Share2 className="w-3.5 h-3.5" />
                   <span>{copied ? (language === "ar" ? "تم النسخ!" : "Copied!") : (language === "ar" ? "مشاركة" : "Share")}</span>
@@ -195,9 +204,9 @@ export default function ProductDetailPage() {
 
             {/* Specifications & Features */}
             <div className="p-6 rounded-2xl bg-cream-dark/50 border border-gold/30 space-y-4">
-              <h3 className="text-xs font-bold text-espresso uppercase tracking-widest">
+              <h2 className="text-xs font-bold text-espresso uppercase tracking-widest">
                 {language === "ar" ? "المواصفات الفنية المعتمدة" : "Technical Specifications"}
-              </h3>
+              </h2>
 
               <div className="space-y-2.5">
                 {product.specs && product.specs.length > 0 ? (
@@ -285,9 +294,9 @@ export default function ProductDetailPage() {
                         />
                       </div>
                       <div className="p-4 space-y-1">
-                        <h4 className="text-sm font-bold text-espresso group-hover:text-gold transition-colors truncate">
+                        <h3 className="text-sm font-bold text-espresso group-hover:text-gold transition-colors truncate">
                           {localize(rel.title)}
-                        </h4>
+                        </h3>
                         <p className="text-[11px] text-taupe truncate">{localize(rel.shortDescription)}</p>
                       </div>
                     </Link>

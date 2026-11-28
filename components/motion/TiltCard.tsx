@@ -24,7 +24,11 @@ export function TiltCard({
   const [glarePosition, setGlarePosition] = useState({ x: 50, y: 50 });
 
   useEffect(() => {
-    setIsTouch(window.matchMedia("(pointer: coarse)").matches);
+    setIsTouch(
+      window.matchMedia("(pointer: coarse)").matches ||
+      window.matchMedia("(max-width: 768px)").matches ||
+      window.innerWidth < 768
+    );
   }, []);
 
   if (shouldReduceMotion || isTouch) {
