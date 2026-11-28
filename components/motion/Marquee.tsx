@@ -18,8 +18,8 @@ export function Marquee({
   return (
     <div className={`overflow-hidden whitespace-nowrap flex select-none py-4 border-y border-gold/20 bg-espresso text-cream ${className}`}>
       <div
-        className={`flex min-w-full shrink-0 items-center justify-around gap-12 animate-marquee ${
-          reverse ? "animate-marquee-reverse" : ""
+        className={`flex min-w-full shrink-0 items-center justify-around gap-12 md:animate-marquee ${
+          reverse ? "md:animate-marquee-reverse" : ""
         }`}
         style={{
           animationDuration: `${speed}s`,

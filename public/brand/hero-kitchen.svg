@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="100%" height="100%">
+  <defs>
+    <radialGradient id="lux-glow" cx="50%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#825A24" stop-opacity="0.25"/>
+      <stop offset="50%" stop-color="#1C1512" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#120D0B" stop-opacity="0.98"/>
+    </radialGradient>
+    <linearGradient id="gold-line" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#825A24" stop-opacity="0"/>
+      <stop offset="25%" stop-color="#B38B54" stop-opacity="0.35"/>
+      <stop offset="50%" stop-color="#D9B97E" stop-opacity="0.6"/>
+      <stop offset="75%" stop-color="#B38B54" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#825A24" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="cabinet-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#241B17" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#16100E" stop-opacity="0.9"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background Base -->
+  <rect width="1600" height="1000" fill="#1C1512"/>
+  <rect width="1600" height="1000" fill="url(#lux-glow)"/>
+
+  <!-- Architectural Ceiling Grid -->
+  <g opacity="0.15" stroke="#B38B54" stroke-width="0.8">
+    <line x1="200" y1="0" x2="350" y2="400"/>
+    <line x1="1400" y1="0" x2="1250" y2="400"/>
+    <line x1="450" y1="0" x2="520" y2="400"/>
+    <line x1="1150" y1="0" x2="1080" y2="400"/>
+  </g>
+
+  <!-- Upper Wall Cabinetry -->
+  <g opacity="0.35" stroke="#B38B54" stroke-width="1.2">
+    <!-- Tall pantry units left -->
+    <rect x="220" y="240" width="160" height="520" rx="4" fill="url(#cabinet-grad)"/>
+    <rect x="390" y="240" width="160" height="520" rx="4" fill="url(#cabinet-grad)"/>
+    
+    <!-- Upper floating display units -->
+    <rect x="580" y="240" width="210" height="240" rx="4" fill="url(#cabinet-grad)"/>
+    <rect x="810" y="240" width="210" height="240" rx="4" fill="url(#cabinet-grad)"/>
+    <rect x="1040" y="240" width="180" height="240" rx="4" fill="url(#cabinet-grad)"/>
+  </g>
+
+  <!-- Central Kitchen Island Counter -->
+  <g opacity="0.45">
+    <!-- Island Top Countertop (Quartz Edge) -->
+    <polygon points="460,580 1140,580 1200,640 400,640" fill="#2E231E" stroke="#D9B97E" stroke-width="1.5"/>
+    <!-- Island Base -->
+    <polygon points="400,640 1200,640 1200,820 400,820" fill="url(#cabinet-grad)" stroke="#825A24" stroke-width="1"/>
+    <!-- Island Fluted Cladding Lines -->
+    <g stroke="#B38B54" stroke-width="0.75" opacity="0.25">
+      <line x1="480" y1="640" x2="480" y2="820"/>
+      <line x1="560" y1="640" x2="560" y2="820"/>
+      <line x1="640" y1="640" x2="640" y2="820"/>
+      <line x1="720" y1="640" x2="720" y2="820"/>
+      <line x1="800" y1="640" x2="800" y2="820"/>
+      <line x1="880" y1="640" x2="880" y2="820"/>
+      <line x1="960" y1="640" x2="960" y2="820"/>
+      <line x1="1040" y1="640" x2="1040" y2="820"/>
+      <line x1="1120" y1="640" x2="1120" y2="820"/>
+    </g>
+  </g>
+
+  <!-- Designer Linear Pendant Lighting Above Island -->
+  <line x1="560" y1="180" x2="1040" y2="180" stroke="url(#gold-line)" stroke-width="3"/>
+  <line x1="680" y1="80" x2="680" y2="180" stroke="#B38B54" stroke-width="1" opacity="0.5"/>
+  <line x1="920" y1="80" x2="920" y2="180" stroke="#B38B54" stroke-width="1" opacity="0.5"/>
+  <ellipse cx="800" cy="180" rx="260" ry="24" fill="#D9B97E" opacity="0.08"/>
+
+  <!-- Subtle Horizon Ground Baseline -->
+  <line x1="100" y1="820" x2="1500" y2="820" stroke="url(#gold-line)" stroke-width="1.5"/>
+</svg>

@@ -7,9 +7,10 @@
   --color-cream: #F7F2EA;
   --color-cream-light: #FAF7F2;
   --color-cream-dark: #EDE3D3;
-  --color-gold: #B38B54;
+  --color-gold: #825A24; /* Accessible high-contrast warm bronze gold on cream (WCAG AA compliant >= 4.6:1) */
+  --color-gold-accent: #B38B54; /* Signature brushed gold for dark backgrounds & hairlines */
   --color-gold-light: #D9B97E;
-  --color-taupe: #8A7762;
+  --color-taupe: #5C4B3A; /* High-contrast readable taupe on cream (contrast ratio >= 5.5:1) */
   --radius-luxury: 12px;
 }
 
@@ -134,6 +135,12 @@ body {
   animation: goldPulse 2.8s infinite;
 }
 
+@media (max-width: 768px) {
+  .pulse-gold {
+    animation: none !important;
+  }
+}
+
 /* Marquee Animations */
 @keyframes marquee {
   0% { transform: translateX(0%); }
@@ -172,3 +179,25 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Accessibility: Complete Motion Disabling for prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-marquee,
+  .animate-marquee-reverse,
+  .pulse-gold {
+    animation: none !important;
+    transform: none !important;
+  }
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+}
+
