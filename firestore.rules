@@ -81,6 +81,11 @@ service cloud.firestore {
       allow write: if isStaff();
     }
 
+    match /scrollSequences/{sequenceId} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
     // Leads & Inquiries: Public can create, only staff can read and modify
     match /leads/{leadId} {
       allow create: if request.resource.data.fullName is string

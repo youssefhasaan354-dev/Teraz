@@ -7,14 +7,15 @@ import { useParams, notFound } from "next/navigation";
 import { Sparkles, MessageCircle, Phone, ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { motion } from "framer-motion";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { getCategories, getProducts } from "@/lib/firebase/firestore-service";
-import { Category, Product } from "@/lib/types";
-import { initialCategories, initialProducts } from "@/lib/initial-data";
+import { getCategories, getProducts, getScrollSequences } from "@/lib/firebase/firestore-service";
+import { Category, Product, ScrollSequenceManifest } from "@/lib/types";
+import { initialCategories, initialProducts, initialScrollSequences } from "@/lib/initial-data";
 import { Reveal, RevealStagger } from "@/components/motion/Reveal";
 import { SplitText } from "@/components/motion/SplitText";
 import { Parallax } from "@/components/motion/Parallax";
 import { TiltCard } from "@/components/motion/TiltCard";
 import { Magnetic } from "@/components/motion/Magnetic";
+import { ScrollVideoSection } from "@/components/motion/ScrollVideoSection";
 
 export default function CategoryDetailPage() {
   const params = useParams();
@@ -25,20 +26,52 @@ export default function CategoryDetailPage() {
 
   const [category, setCategory] = useState<Category | null>(seedCat || null);
   const [products, setProducts] = useState<Product[]>(seedProds);
+  const [sequences, setSequences] = useState<ScrollSequenceManifest[]>(initialScrollSequences);
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("all");
   const [loading, setLoading] = useState(!seedCat);
 
   useEffect(() => {
-    Promise.all([getCategories(), getProducts()]).then(([cats, prods]) => {
+    Promise.all([getCategories(), getProducts(), getScrollSequences()]).then(([cats, prods, seqs]) => {
       const current = cats.find((c) => c.slug === slug);
       if (current) {
         setCategory(current);
         const filtered = prods.filter((p) => p.categoryId === current.id);
         setProducts(filtered);
       }
+      if (seqs && seqs.length > 0) {
+        setSequences(seqs);
+      }
       setLoading(false);
     });
   }, [slug]);
+
+  const matchedSequence = React.useMemo(() => {
+    if (!category) return null;
+    if (category.sequenceId) {
+      const found = sequences.find((s) => s.id === category.sequenceId);
+      if (found) return found;
+    }
+    const catSlug = category.slug.toLowerCase();
+    if (catSlug.includes("wood") || (catSlug.includes("kitchen") && !catSlug.includes("alum"))) {
+      return sequences.find((s) => s.id === "kitchen-hero") || null;
+    }
+    if (catSlug.includes("bed") || catSlug.includes("dressing")) {
+      return sequences.find((s) => s.id === "bedrooms-luxury") || null;
+    }
+    if (catSlug.includes("living") || catSlug.includes("furniture") || catSlug.includes("salon")) {
+      return sequences.find((s) => s.id === "living-furniture") || null;
+    }
+    if (catSlug.includes("alum")) {
+      return sequences.find((s) => s.id === "aluminum-kitchens") || null;
+    }
+    if (catSlug.includes("clad")) {
+      return sequences.find((s) => s.id === "cladding-woodwork") || null;
+    }
+    if (catSlug.includes("office") || catSlug.includes("desk")) {
+      return sequences.find((s) => s.id === "office-executive") || null;
+    }
+    return null;
+  }, [category, sequences]);
 
   if (loading) {
     return (
@@ -59,50 +92,59 @@ export default function CategoryDetailPage() {
 
   return (
     <div className="space-y-16 pb-20">
-      {/* Category Hero Banner with Parallax */}
-      <section className="relative min-h-[48vh] flex items-center justify-center bg-espresso text-cream overflow-hidden">
-        <div className="absolute inset-0 z-0">
-          <Parallax speed={0.2} className="w-full h-[120%] -top-[10%]">
-            <Image
-              src={category.coverImage}
-              alt={localize(category.name)}
-              fill
-              priority
-              className="object-cover opacity-35"
-            />
-          </Parallax>
-          <div className="absolute inset-0 bg-gradient-to-t from-espresso via-espresso/70 to-espresso/40" />
-        </div>
+      {/* Category Hero: Scrollytelling Sequence or Parallax Banner Fallback */}
+      {matchedSequence ? (
+        <section className="-mt-16">
+          <ScrollVideoSection
+            manifest={matchedSequence}
+            priority={true}
+          />
+        </section>
+      ) : (
+        <section className="relative min-h-[48vh] flex items-center justify-center bg-espresso text-cream overflow-hidden">
+          <div className="absolute inset-0 z-0">
+            <Parallax speed={0.2} className="w-full h-[120%] -top-[10%]">
+              <Image
+                src={category.coverImage}
+                alt={localize(category.name)}
+                fill
+                priority
+                className="object-cover opacity-35"
+              />
+            </Parallax>
+            <div className="absolute inset-0 bg-gradient-to-t from-espresso via-espresso/70 to-espresso/40" />
+          </div>
 
-        <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4 py-16">
-          <Reveal variant="down" priority={true}>
-            <span className="text-xs font-bold text-gold-light uppercase tracking-widest inline-block">
-              {language === "ar" ? "أقسام طِراز الفاخرة" : "TERAZ Signature Collection"}
-            </span>
-          </Reveal>
-          <h1 className="text-3xl sm:text-5xl font-extrabold text-cream">
-            <SplitText priority={true} text={localize(category.name)} />
-          </h1>
-          <Reveal variant="up" delay={0.15}>
-            <p className="text-sm sm:text-base text-cream/80 max-w-2xl mx-auto leading-relaxed">
-              {localize(category.description)}
-            </p>
-          </Reveal>
-          <Reveal variant="up" delay={0.25}>
-            <div className="pt-2 flex justify-center">
-              <Magnetic strength={0.25}>
-                <Link
-                  href={`/quote?service=${category.slug}`}
-                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gold text-espresso font-bold text-xs uppercase tracking-wider hover:bg-gold-light transition-all shadow-lg active:scale-95"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{language === "ar" ? "اطلب مقايسة وعرض سعر لهذا القسم" : "Request a Quote For This Category"}</span>
-                </Link>
-              </Magnetic>
-            </div>
-          </Reveal>
-        </div>
-      </section>
+          <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4 py-16">
+            <Reveal variant="down" priority={true}>
+              <span className="text-xs font-bold text-gold-light uppercase tracking-widest inline-block">
+                {language === "ar" ? "أقسام طِراز الفاخرة" : "TERAZ Signature Collection"}
+              </span>
+            </Reveal>
+            <h1 className="text-3xl sm:text-5xl font-extrabold text-cream">
+              <SplitText priority={true} text={localize(category.name)} />
+            </h1>
+            <Reveal variant="up" delay={0.15}>
+              <p className="text-sm sm:text-base text-cream/80 max-w-2xl mx-auto leading-relaxed">
+                {localize(category.description)}
+              </p>
+            </Reveal>
+            <Reveal variant="up" delay={0.25}>
+              <div className="pt-2 flex justify-center">
+                <Magnetic strength={0.25}>
+                  <Link
+                    href={`/quote?service=${category.slug}`}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gold text-espresso font-bold text-xs uppercase tracking-wider hover:bg-gold-light transition-all shadow-lg active:scale-95"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{language === "ar" ? "اطلب مقايسة وعرض سعر لهذا القسم" : "Request a Quote For This Category"}</span>
+                  </Link>
+                </Magnetic>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      )}
 
       {/* Subcategory Filter Tabs with Animated Layout Indicator */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

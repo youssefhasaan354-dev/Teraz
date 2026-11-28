@@ -1,0 +1,21 @@
+{
+  "id": "aluminum-kitchens",
+  "title": {
+    "ar": "مطابخ الألمنيوم والمودرن المعاصرة",
+    "en": "Modern Aluminum & Glass Kitchens"
+  },
+  "frameCount": 90,
+  "width": 1280,
+  "height": 720,
+  "format": "webp",
+  "pattern": "/sequences/aluminum-kitchens/frame-%03d.webp",
+  "mobile": {
+    "frameCount": 60,
+    "width": 720,
+    "height": 960,
+    "pattern": "/sequences/aluminum-kitchens/frame-mob-%03d.webp"
+  },
+  "poster": "/sequences/aluminum-kitchens/poster.webp",
+  "isDemo": true,
+  "updatedAt": "2026-11-28T21:32:23.360Z"
+}

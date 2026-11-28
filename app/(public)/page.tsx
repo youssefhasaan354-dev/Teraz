@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -31,6 +31,7 @@ import {
   getFAQs,
   getStats,
   getServices,
+  getScrollSequences,
 } from "@/lib/firebase/firestore-service";
 import {
   initialCategories,
@@ -39,6 +40,7 @@ import {
   initialFAQs,
   initialStats,
   initialServices,
+  initialScrollSequences,
 } from "@/lib/initial-data";
 import {
   Category,
@@ -47,7 +49,9 @@ import {
   FAQItem,
   StatItem,
   ServiceItem,
+  ScrollSequenceManifest,
 } from "@/lib/types";
+import { ScrollVideoSection } from "@/components/motion/ScrollVideoSection";
 import { Reveal, RevealStagger } from "@/components/motion/Reveal";
 import { SplitText } from "@/components/motion/SplitText";
 import { Magnetic } from "@/components/motion/Magnetic";
@@ -75,6 +79,10 @@ const KitchenConfigurator = dynamic(
   () => import("@/components/public/KitchenConfigurator").then((mod) => mod.KitchenConfigurator),
   { ssr: false, loading: () => <div className="min-h-[30vh]" /> }
 );
+const ScrollVideoSectionLazy = dynamic(
+  () => import("@/components/motion/ScrollVideoSection").then((mod) => mod.ScrollVideoSection),
+  { ssr: false, loading: () => <div className="min-h-[40vh]" /> }
+);
 
 export default function HomePage() {
   const { language, localize } = useLanguage();
@@ -84,8 +92,16 @@ export default function HomePage() {
   const [faqs, setFaqs] = useState<FAQItem[]>(initialFAQs);
   const [stats, setStats] = useState<StatItem[]>(initialStats);
   const [services, setServices] = useState<ServiceItem[]>(initialServices);
+  const [sequences, setSequences] = useState<ScrollSequenceManifest[]>(initialScrollSequences);
   const [openFaq, setOpenFaq] = useState<string | null>("faq-1");
   const [activeTestimonial, setActiveTestimonial] = useState(0);
+
+  const kitchenSeq = useMemo(() => sequences.find((s) => s.id === "kitchen-hero") || initialScrollSequences[0], [sequences]);
+  const bedroomsSeq = useMemo(() => sequences.find((s) => s.id === "bedrooms-luxury") || initialScrollSequences[1], [sequences]);
+  const livingSeq = useMemo(() => sequences.find((s) => s.id === "living-furniture") || initialScrollSequences[2], [sequences]);
+  const aluminumSeq = useMemo(() => sequences.find((s) => s.id === "aluminum-kitchens") || initialScrollSequences[3], [sequences]);
+  const claddingSeq = useMemo(() => sequences.find((s) => s.id === "cladding-woodwork") || initialScrollSequences[4], [sequences]);
+  const officeSeq = useMemo(() => sequences.find((s) => s.id === "office-executive") || initialScrollSequences[5], [sequences]);
 
   useEffect(() => {
     const fetchRemoteData = () => {
@@ -95,6 +111,7 @@ export default function HomePage() {
       getFAQs().then((res) => { if (res && res.length > 0) setFaqs(res); });
       getStats().then((res) => { if (res && res.length > 0) setStats(res); });
       getServices().then((res) => { if (res && res.length > 0) setServices(res); });
+      getScrollSequences().then((res) => { if (res && res.length > 0) setSequences(res); });
     };
 
     if (typeof window !== "undefined" && "requestIdleCallback" in window) {
@@ -131,100 +148,13 @@ export default function HomePage() {
   return (
     <div className="space-y-24 sm:space-y-36">
       {/* ============================================================ */}
-      {/* 1. CINEMATIC HERO SECTION                                    */}
+      {/* 1. SCROLL-DRIVEN HERO: CHAPTER 01 KITCHEN ORBIT (PRIORITY 1)  */}
       {/* ============================================================ */}
-      <section className="relative min-h-[95vh] flex items-center justify-center overflow-hidden bg-espresso text-cream -mt-20 pt-24 pb-16">
-        {/* Luxury Architectural Background Layer */}
-        <div className="absolute inset-0 z-0 pointer-events-none">
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(179,139,84,0.18),rgba(28,21,18,0.98))]" />
-          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[500px] bg-gold/10 rounded-full blur-[140px]" />
-          <div className="absolute inset-0 bg-[linear-gradient(to_right,#b38b540a_1px,transparent_1px),linear-gradient(to_bottom,#b38b540a_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)]" />
-        </div>
-
-        <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
-          {/* Eyebrow Pill: Priority for LCP */}
-          <Reveal variant="down" priority={true}>
-            <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-gold/15 text-gold-light border border-gold/40 backdrop-blur-md shadow-lg">
-              <Sparkles className="w-4 h-4 text-gold md:animate-spin-slow" />
-              <span className="text-xs font-bold tracking-widest uppercase">
-                {language === "ar" ? "حرفية استثنائية • لمسات فندقية هادئة" : "Bespoke Egyptian Craftsmanship • Quiet Luxury"}
-              </span>
-            </div>
-          </Reveal>
-
-          {/* Headline with High-Contrast Typography: Priority for LCP */}
-          <div className="space-y-2">
-            <h1 className="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight text-cream leading-[1.15]">
-              <SplitText
-                priority={true}
-                text={language === "ar" ? "حيث يلتقي الإبداع" : "Where Artistry Meets"}
-                className="block text-cream"
-              />
-              <span className="text-gold-gradient font-serif italic block mt-1">
-                {language === "ar" ? "بفخامة التفاصيل الخالدة" : "Architectural Precision"}
-              </span>
-            </h1>
-          </div>
-
-          {/* Subtitle */}
-          <Reveal variant="up" priority={true}>
-            <p className="max-w-2xl mx-auto text-base sm:text-lg text-cream/80 font-normal leading-relaxed">
-              {language === "ar"
-                ? "نبتكر لك مطابخ عصرية، تجاليد كلادينج فاخرة، وقطع موبيليا تُصنع خصيصًا لتعكس ذوقك الرفيع بجودة متوارثة تدوم لأجيال."
-                : "Tailor-made kitchens, architectural wall claddings, and statement furniture crafted to elevate your living and workspaces across Egypt."}
-            </p>
-          </Reveal>
-
-          {/* Magnetic CTA Buttons */}
-          <Reveal variant="up" priority={true}>
-            <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
-              <Magnetic strength={0.25}>
-                <Link
-                  href="/quote"
-                  className="px-8 py-4 rounded-full bg-gold text-espresso font-bold text-sm tracking-wide shadow-2xl hover:bg-gold-light transition-all flex items-center gap-2.5 pulse-gold active:scale-95"
-                >
-                  <Sparkles className="w-4 h-4 text-espresso" />
-                  <span>{language === "ar" ? "اطلب استشارة وتصميم مجاني" : "Request Free Consultation & Quote"}</span>
-                </Link>
-              </Magnetic>
-
-              <Magnetic strength={0.25}>
-                <Link
-                  href="/projects"
-                  className="px-8 py-4 rounded-full bg-cream/10 text-cream font-semibold text-sm hover:bg-cream/20 border border-gold/40 transition-all flex items-center gap-2 backdrop-blur-sm active:scale-95"
-                >
-                  <span>{language === "ar" ? "استكشف أحدث أعمالنا" : "Explore Portfolio"}</span>
-                  <span>{language === "ar" ? "←" : "→"}</span>
-                </Link>
-              </Magnetic>
-            </div>
-          </Reveal>
-
-          {/* Trust Badges */}
-          <Reveal variant="fade" delay={0.35}>
-            <div className="pt-8 flex flex-wrap justify-center items-center gap-6 sm:gap-10 text-xs text-cream/70 border-t border-gold/20 max-w-2xl mx-auto">
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-gold" />
-                {language === "ar" ? "ضمان 10 سنوات معتمد" : "10-Year Certified Warranty"}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-gold" />
-                {language === "ar" ? "توريد وتركيب لكافة المحافظات" : "Nationwide Delivery & Assembly"}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-gold" />
-                {language === "ar" ? "متاحون 24/7 أونلاين" : "Available 24/7 Online"}
-              </span>
-            </div>
-          </Reveal>
-
-          {/* Pulsing Scroll Cue Indicator */}
-          <div className="pt-4 flex justify-center">
-            <div className="w-6 h-10 rounded-full border-2 border-gold/40 flex items-start justify-center p-1.5">
-              <div className="w-1.5 h-2.5 rounded-full bg-gold md:animate-bounce" />
-            </div>
-          </div>
-        </div>
+      <section className="-mt-20">
+        <ScrollVideoSection
+          manifest={kitchenSeq}
+          priority={true}
+        />
       </section>
 
       {/* ============================================================ */}
@@ -315,6 +245,15 @@ export default function HomePage() {
       </div>
 
       {/* ============================================================ */}
+      {/* CHAPTER 02: MASTER BEDROOMS & DRESSING ROOMS                 */}
+      {/* ============================================================ */}
+      {bedroomsSeq && (
+        <section className="relative">
+          <ScrollVideoSectionLazy manifest={bedroomsSeq} />
+        </section>
+      )}
+
+      {/* ============================================================ */}
       {/* 4. PINNED STORYTELLING CATEGORIES                            */}
       {/* ============================================================ */}
       <section className="relative">
@@ -332,6 +271,15 @@ export default function HomePage() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <HorizontalScroll projects={projects} />
       </section>
+
+      {/* ============================================================ */}
+      {/* CHAPTER 03: LUXURY LIVING ROOMS & SALON FURNITURE            */}
+      {/* ============================================================ */}
+      {livingSeq && (
+        <section className="relative">
+          <ScrollVideoSectionLazy manifest={livingSeq} />
+        </section>
+      )}
 
       {/* ============================================================ */}
       {/* 6. BEFORE & AFTER TRANSFORMATION HIGHLIGHT                   */}
@@ -365,6 +313,15 @@ export default function HomePage() {
       </section>
 
       {/* ============================================================ */}
+      {/* CHAPTER 04: MODERN ALUMINUM & GLASS KITCHENS                 */}
+      {/* ============================================================ */}
+      {aluminumSeq && (
+        <section className="relative">
+          <ScrollVideoSectionLazy manifest={aluminumSeq} />
+        </section>
+      )}
+
+      {/* ============================================================ */}
       {/* 7. INTERACTIVE KITCHEN CONFIGURATOR                          */}
       {/* ============================================================ */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -384,6 +341,15 @@ export default function HomePage() {
 
         <KitchenConfigurator />
       </section>
+
+      {/* ============================================================ */}
+      {/* CHAPTER 05: ARCHITECTURAL WALL CLADDING & CONCEALED DOORS     */}
+      {/* ============================================================ */}
+      {claddingSeq && (
+        <section className="relative">
+          <ScrollVideoSectionLazy manifest={claddingSeq} />
+        </section>
+      )}
 
       {/* ============================================================ */}
       {/* 8. OUR SEAMLESS PROCESS (WITH VERTICAL LINE DRAW)             */}
@@ -489,6 +455,15 @@ export default function HomePage() {
           })}
         </RevealStagger>
       </section>
+
+      {/* ============================================================ */}
+      {/* CHAPTER 06: EXECUTIVE OFFICE SUITES & WORKSPACES             */}
+      {/* ============================================================ */}
+      {officeSeq && (
+        <section className="relative">
+          <ScrollVideoSectionLazy manifest={officeSeq} />
+        </section>
+      )}
 
       {/* ============================================================ */}
       {/* 9. STATS COUNTERS                                            */}

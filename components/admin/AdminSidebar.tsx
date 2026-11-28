@@ -20,6 +20,7 @@ import {
   Globe,
   LogOut,
   Sparkles,
+  Film,
 } from "lucide-react";
 
 interface AdminSidebarProps {
@@ -34,6 +35,7 @@ export function AdminSidebar({ onClose }: AdminSidebarProps) {
     { href: "/admin/leads", label: "الوارد والمقايسات • Leads CRM", icon: Users, badge: "جديد" },
     { href: "/admin/settings", label: "إعدادات الموقع • Site Settings", icon: Settings },
     { href: "/admin/sections", label: "منشئ الأقسام • Page Builder", icon: Layers },
+    { href: "/admin/scroll-videos", label: "فيديوهات التمرير • Scroll Videos", icon: Film, badge: "جديد" },
     { href: "/admin/categories", label: "الأقسام • Categories", icon: FolderTree },
     { href: "/admin/products", label: "المنتجات • Products", icon: Package },
     { href: "/admin/projects", label: "أعمالنا • Projects", icon: Briefcase },

@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "sequence": "node scripts/build-sequence.mjs",
+    "sequences:demo": "node scripts/generate-demo-sequences.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

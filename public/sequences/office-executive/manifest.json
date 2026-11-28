@@ -1,0 +1,21 @@
+{
+  "id": "office-executive",
+  "title": {
+    "ar": "أثاث المكاتب ومساحات العمل التنفيذية",
+    "en": "Executive Office Suites & Workspaces"
+  },
+  "frameCount": 90,
+  "width": 1280,
+  "height": 720,
+  "format": "webp",
+  "pattern": "/sequences/office-executive/frame-%03d.webp",
+  "mobile": {
+    "frameCount": 60,
+    "width": 720,
+    "height": 960,
+    "pattern": "/sequences/office-executive/frame-mob-%03d.webp"
+  },
+  "poster": "/sequences/office-executive/poster.webp",
+  "isDemo": true,
+  "updatedAt": "2026-11-28T21:32:39.016Z"
+}
