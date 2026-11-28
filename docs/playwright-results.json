@@ -28,9 +28,6 @@
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
       ]
     },
@@ -97,13 +94,6 @@
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
       ]
     },
@@ -126,6 +116,8 @@
       "route": "/products",
       "viewport": "mobile",
       "errors": [
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
@@ -206,8 +198,8 @@
     "D:\\Teraz\\docs\\screenshots\\home-reduced-motion.png"
   ],
   "metrics": {
-    "domContentLoaded": 224,
-    "loadTime": 231,
-    "fcp": 212
+    "domContentLoaded": 240,
+    "loadTime": 240,
+    "fcp": 220
   }
 }
