@@ -75,6 +75,7 @@ export interface Category {
   isDemo?: boolean;
   createdAt: string;
   updatedAt?: string;
+  sequenceId?: string;
 }
 
 export interface ProductSpec {
@@ -101,6 +102,7 @@ export interface Product {
   isDemo?: boolean;
   createdAt: string;
   updatedAt?: string;
+  sequenceId?: string;
 }
 
 export interface Project {
@@ -222,6 +224,48 @@ export interface MediaItem {
   tags: string[];
   isDemo?: boolean;
   uploadedAt: string;
+}
+
+export interface SequenceOverlay {
+  id: string;
+  progressStart: number; // 0.0 - 1.0 (e.g., 0.1)
+  progressEnd: number;   // 0.0 - 1.0 (e.g., 0.35)
+  headline: LocalizedText;
+  subheadline?: LocalizedText;
+  description?: LocalizedText;
+  badge?: LocalizedText;
+  position?: "top-right" | "top-left" | "center-right" | "center-left" | "center" | "bottom-right" | "bottom-left";
+  ctaText?: LocalizedText;
+  ctaLink?: string;
+}
+
+export interface ScrollSequenceManifest {
+  id: string;
+  title: LocalizedText;
+  subtitle?: LocalizedText;
+  chapterNumber?: string; // e.g. "01"
+  frameCount: number; // Desktop frames, e.g. 90
+  width: number; // e.g. 1280
+  height: number; // e.g. 720
+  format: "webp" | "avif" | "jpeg";
+  pattern: string; // e.g. "/sequences/kitchen-hero/frame-%03d.webp"
+  mobile: {
+    frameCount: number; // e.g. 60
+    width: number; // e.g. 720
+    pattern: string; // e.g. "/sequences/kitchen-hero/frame-mob-%03d.webp"
+  };
+  poster: string; // e.g. "/sequences/kitchen-hero/poster.webp"
+  scrollLengthVh: number; // e.g. 300 (or shorter on mobile)
+  overlays: SequenceOverlay[];
+  mobileMode: "scrub" | "still";
+  enabled: boolean;
+  assignedTo?: "home_hero" | "home_chapter" | "category" | "none";
+  assignedTargetId?: string; // e.g. category ID
+  order?: number;
+  theme?: "espresso" | "cream";
+  isDemo?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface AdminUser {

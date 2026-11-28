@@ -14,6 +14,12 @@ service firebase.storage {
                    && request.resource.contentType.matches('image/.*|video/.*|application/pdf');
     }
 
+    // Scrollytelling video sequences frames and manifests
+    match /sequences/{sequenceId}/{fileName=**} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
     // Public lead upload attachments (e.g. floorplans, kitchen sketches)
     match /attachments/{leadId}/{fileName} {
       allow create: if request.resource.size < 10 * 1024 * 1024

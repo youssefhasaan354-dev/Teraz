@@ -26,6 +26,7 @@ import {
   StatItem,
   Lead,
   MediaItem,
+  ScrollSequenceManifest,
 } from "../types";
 import {
   initialSiteSettings,
@@ -37,6 +38,7 @@ import {
   initialFAQs,
   initialStats,
   initialServices,
+  initialScrollSequences,
 } from "../initial-data";
 
 // In-Memory & LocalStorage Resilient Store for immediate functionality
@@ -50,6 +52,7 @@ class ResilientLocalStore {
   private faqs: FAQItem[] = initialFAQs;
   private stats: StatItem[] = initialStats;
   private services: ServiceItem[] = initialServices;
+  private sequences: ScrollSequenceManifest[] = initialScrollSequences;
   private leads: Lead[] = [
     {
       id: "lead-1",
@@ -170,6 +173,12 @@ class ResilientLocalStore {
 
       const m = localStorage.getItem("teraz_store_media");
       if (m) this.media = JSON.parse(m);
+
+      const sq = localStorage.getItem("teraz_store_sequences");
+      if (sq) {
+        const parsed = JSON.parse(sq);
+        if (Array.isArray(parsed) && parsed.length > 0) this.sequences = parsed;
+      }
     } catch (e) {
       console.warn("Storage hydration error, using initial defaults:", e);
     }
@@ -338,6 +347,28 @@ class ResilientLocalStore {
   deleteMedia(id: string): void {
     this.media = this.media.filter((m) => m.id !== id);
     this.saveToStorage("teraz_store_media", this.media);
+  }
+
+  // Scroll Sequences
+  getSequences(): ScrollSequenceManifest[] {
+    return [...this.sequences].sort((a, b) => (a.order || 0) - (b.order || 0));
+  }
+  getSequenceById(id: string): ScrollSequenceManifest | undefined {
+    return this.sequences.find((s) => s.id === id);
+  }
+  saveSequence(item: ScrollSequenceManifest): ScrollSequenceManifest {
+    const idx = this.sequences.findIndex((s) => s.id === item.id);
+    if (idx >= 0) {
+      this.sequences[idx] = { ...this.sequences[idx], ...item, updatedAt: new Date().toISOString() };
+    } else {
+      this.sequences.push({ ...item, createdAt: new Date().toISOString() });
+    }
+    this.saveToStorage("teraz_store_sequences", this.sequences);
+    return item;
+  }
+  deleteSequence(id: string): void {
+    this.sequences = this.sequences.filter((s) => s.id !== id);
+    this.saveToStorage("teraz_store_sequences", this.sequences);
   }
 }
 
@@ -612,3 +643,56 @@ export async function saveMediaItem(item: MediaItem): Promise<MediaItem> {
 export async function deleteMediaItem(id: string): Promise<void> {
   localStore.deleteMedia(id);
 }
+
+export async function getScrollSequences(): Promise<ScrollSequenceManifest[]> {
+  if (isFirebaseConfigured && db) {
+    try {
+      const q = query(collection(db, "scrollSequences"), orderBy("order", "asc"));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        return snap.docs.map((d) => ({ ...d.data(), id: d.id } as ScrollSequenceManifest));
+      }
+    } catch (e) {
+      console.warn("Firestore scrollSequences read failed, falling back to local:", e);
+    }
+  }
+  const local = localStore.getSequences();
+  return local && local.length > 0 ? local : initialScrollSequences;
+}
+
+export async function getScrollSequenceById(id: string): Promise<ScrollSequenceManifest | undefined> {
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDoc(doc(db, "scrollSequences", id));
+      if (snap.exists()) {
+        return { ...snap.data(), id: snap.id } as ScrollSequenceManifest;
+      }
+    } catch (e) {
+      console.warn(`Firestore scrollSequence ${id} read failed:`, e);
+    }
+  }
+  return localStore.getSequenceById(id);
+}
+
+export async function saveScrollSequence(seq: ScrollSequenceManifest): Promise<ScrollSequenceManifest> {
+  if (isFirebaseConfigured && db) {
+    try {
+      await setDoc(doc(db, "scrollSequences", seq.id), seq, { merge: true });
+    } catch (e) {
+      console.warn("Firestore scrollSequence write failed:", e);
+    }
+  }
+  return localStore.saveSequence(seq);
+}
+
+export async function deleteScrollSequence(id: string): Promise<void> {
+  if (isFirebaseConfigured && db) {
+    try {
+      await deleteDoc(doc(db, "scrollSequences", id));
+    } catch (e) {
+      console.warn("Firestore scrollSequence delete failed:", e);
+    }
+  }
+  localStore.deleteSequence(id);
+}
+
