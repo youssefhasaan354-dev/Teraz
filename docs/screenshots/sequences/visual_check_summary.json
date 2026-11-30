@@ -1,0 +1,487 @@
+{
+  "timestamp": "2026-11-30T21:39:36.127Z",
+  "totalChecked": 60,
+  "blankCount": 0,
+  "details": [
+    {
+      "sequence": "kitchen-hero",
+      "viewport": "desktop",
+      "progress": "0%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "kitchen-hero_desktop_p0.png"
+    },
+    {
+      "sequence": "kitchen-hero",
+      "viewport": "desktop",
+      "progress": "25%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "kitchen-hero_desktop_p25.png"
+    },
+    {
+      "sequence": "kitchen-hero",
+      "viewport": "desktop",
+      "progress": "50%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "kitchen-hero_desktop_p50.png"
+    },
+    {
+      "sequence": "kitchen-hero",
+      "viewport": "desktop",
+      "progress": "75%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "kitchen-hero_desktop_p75.png"
+    },
+    {
+      "sequence": "kitchen-hero",
+      "viewport": "desktop",
+      "progress": "100%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "kitchen-hero_desktop_p100.png"
+    },
+    {
+      "sequence": "bedrooms-luxury",
+      "viewport": "desktop",
+      "progress": "0%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "bedrooms-luxury_desktop_p0.png"
+    },
+    {
+      "sequence": "bedrooms-luxury",
+      "viewport": "desktop",
+      "progress": "25%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "bedrooms-luxury_desktop_p25.png"
+    },
+    {
+      "sequence": "bedrooms-luxury",
+      "viewport": "desktop",
+      "progress": "50%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "bedrooms-luxury_desktop_p50.png"
+    },
+    {
+      "sequence": "bedrooms-luxury",
+      "viewport": "desktop",
+      "progress": "75%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "bedrooms-luxury_desktop_p75.png"
+    },
+    {
+      "sequence": "bedrooms-luxury",
+      "viewport": "desktop",
+      "progress": "100%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "bedrooms-luxury_desktop_p100.png"
+    },
+    {
+      "sequence": "living-furniture",
+      "viewport": "desktop",
+      "progress": "0%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "living-furniture_desktop_p0.png"
+    },
+    {
+      "sequence": "living-furniture",
+      "viewport": "desktop",
+      "progress": "25%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "living-furniture_desktop_p25.png"
+    },
+    {
+      "sequence": "living-furniture",
+      "viewport": "desktop",
+      "progress": "50%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "living-furniture_desktop_p50.png"
+    },
+    {
+      "sequence": "living-furniture",
+      "viewport": "desktop",
+      "progress": "75%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "living-furniture_desktop_p75.png"
+    },
+    {
+      "sequence": "living-furniture",
+      "viewport": "desktop",
+      "progress": "100%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "living-furniture_desktop_p100.png"
+    },
+    {
+      "sequence": "aluminum-kitchens",
+      "viewport": "desktop",
+      "progress": "0%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "aluminum-kitchens_desktop_p0.png"
+    },
+    {
+      "sequence": "aluminum-kitchens",
+      "viewport": "desktop",
+      "progress": "25%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "aluminum-kitchens_desktop_p25.png"
+    },
+    {
+      "sequence": "aluminum-kitchens",
+      "viewport": "desktop",
+      "progress": "50%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "aluminum-kitchens_desktop_p50.png"
+    },
+    {
+      "sequence": "aluminum-kitchens",
+      "viewport": "desktop",
+      "progress": "75%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "aluminum-kitchens_desktop_p75.png"
+    },
+    {
+      "sequence": "aluminum-kitchens",
+      "viewport": "desktop",
+      "progress": "100%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "aluminum-kitchens_desktop_p100.png"
+    },
+    {
+      "sequence": "cladding-woodwork",
+      "viewport": "desktop",
+      "progress": "0%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "cladding-woodwork_desktop_p0.png"
+    },
+    {
+      "sequence": "cladding-woodwork",
+      "viewport": "desktop",
+      "progress": "25%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "cladding-woodwork_desktop_p25.png"
+    },
+    {
+      "sequence": "cladding-woodwork",
+      "viewport": "desktop",
+      "progress": "50%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "cladding-woodwork_desktop_p50.png"
+    },
+    {
+      "sequence": "cladding-woodwork",
+      "viewport": "desktop",
+      "progress": "75%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "cladding-woodwork_desktop_p75.png"
+    },
+    {
+      "sequence": "cladding-woodwork",
+      "viewport": "desktop",
+      "progress": "100%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "cladding-woodwork_desktop_p100.png"
+    },
+    {
+      "sequence": "office-executive",
+      "viewport": "desktop",
+      "progress": "0%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "office-executive_desktop_p0.png"
+    },
+    {
+      "sequence": "office-executive",
+      "viewport": "desktop",
+      "progress": "25%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "office-executive_desktop_p25.png"
+    },
+    {
+      "sequence": "office-executive",
+      "viewport": "desktop",
+      "progress": "50%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "office-executive_desktop_p50.png"
+    },
+    {
+      "sequence": "office-executive",
+      "viewport": "desktop",
+      "progress": "75%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "office-executive_desktop_p75.png"
+    },
+    {
+      "sequence": "office-executive",
+      "viewport": "desktop",
+      "progress": "100%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "office-executive_desktop_p100.png"
+    },
+    {
+      "sequence": "kitchen-hero",
+      "viewport": "mobile",
+      "progress": "0%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "kitchen-hero_mobile_p0.png"
+    },
+    {
+      "sequence": "kitchen-hero",
+      "viewport": "mobile",
+      "progress": "25%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "kitchen-hero_mobile_p25.png"
+    },
+    {
+      "sequence": "kitchen-hero",
+      "viewport": "mobile",
+      "progress": "50%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "kitchen-hero_mobile_p50.png"
+    },
+    {
+      "sequence": "kitchen-hero",
+      "viewport": "mobile",
+      "progress": "75%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "kitchen-hero_mobile_p75.png"
+    },
+    {
+      "sequence": "kitchen-hero",
+      "viewport": "mobile",
+      "progress": "100%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "kitchen-hero_mobile_p100.png"
+    },
+    {
+      "sequence": "bedrooms-luxury",
+      "viewport": "mobile",
+      "progress": "0%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "bedrooms-luxury_mobile_p0.png"
+    },
+    {
+      "sequence": "bedrooms-luxury",
+      "viewport": "mobile",
+      "progress": "25%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "bedrooms-luxury_mobile_p25.png"
+    },
+    {
+      "sequence": "bedrooms-luxury",
+      "viewport": "mobile",
+      "progress": "50%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "bedrooms-luxury_mobile_p50.png"
+    },
+    {
+      "sequence": "bedrooms-luxury",
+      "viewport": "mobile",
+      "progress": "75%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "bedrooms-luxury_mobile_p75.png"
+    },
+    {
+      "sequence": "bedrooms-luxury",
+      "viewport": "mobile",
+      "progress": "100%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "bedrooms-luxury_mobile_p100.png"
+    },
+    {
+      "sequence": "living-furniture",
+      "viewport": "mobile",
+      "progress": "0%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "living-furniture_mobile_p0.png"
+    },
+    {
+      "sequence": "living-furniture",
+      "viewport": "mobile",
+      "progress": "25%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "living-furniture_mobile_p25.png"
+    },
+    {
+      "sequence": "living-furniture",
+      "viewport": "mobile",
+      "progress": "50%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "living-furniture_mobile_p50.png"
+    },
+    {
+      "sequence": "living-furniture",
+      "viewport": "mobile",
+      "progress": "75%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "living-furniture_mobile_p75.png"
+    },
+    {
+      "sequence": "living-furniture",
+      "viewport": "mobile",
+      "progress": "100%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "living-furniture_mobile_p100.png"
+    },
+    {
+      "sequence": "aluminum-kitchens",
+      "viewport": "mobile",
+      "progress": "0%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "aluminum-kitchens_mobile_p0.png"
+    },
+    {
+      "sequence": "aluminum-kitchens",
+      "viewport": "mobile",
+      "progress": "25%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "aluminum-kitchens_mobile_p25.png"
+    },
+    {
+      "sequence": "aluminum-kitchens",
+      "viewport": "mobile",
+      "progress": "50%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "aluminum-kitchens_mobile_p50.png"
+    },
+    {
+      "sequence": "aluminum-kitchens",
+      "viewport": "mobile",
+      "progress": "75%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "aluminum-kitchens_mobile_p75.png"
+    },
+    {
+      "sequence": "aluminum-kitchens",
+      "viewport": "mobile",
+      "progress": "100%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "aluminum-kitchens_mobile_p100.png"
+    },
+    {
+      "sequence": "cladding-woodwork",
+      "viewport": "mobile",
+      "progress": "0%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "cladding-woodwork_mobile_p0.png"
+    },
+    {
+      "sequence": "cladding-woodwork",
+      "viewport": "mobile",
+      "progress": "25%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "cladding-woodwork_mobile_p25.png"
+    },
+    {
+      "sequence": "cladding-woodwork",
+      "viewport": "mobile",
+      "progress": "50%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "cladding-woodwork_mobile_p50.png"
+    },
+    {
+      "sequence": "cladding-woodwork",
+      "viewport": "mobile",
+      "progress": "75%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "cladding-woodwork_mobile_p75.png"
+    },
+    {
+      "sequence": "cladding-woodwork",
+      "viewport": "mobile",
+      "progress": "100%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "cladding-woodwork_mobile_p100.png"
+    },
+    {
+      "sequence": "office-executive",
+      "viewport": "mobile",
+      "progress": "0%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "office-executive_mobile_p0.png"
+    },
+    {
+      "sequence": "office-executive",
+      "viewport": "mobile",
+      "progress": "25%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "office-executive_mobile_p25.png"
+    },
+    {
+      "sequence": "office-executive",
+      "viewport": "mobile",
+      "progress": "50%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "office-executive_mobile_p50.png"
+    },
+    {
+      "sequence": "office-executive",
+      "viewport": "mobile",
+      "progress": "75%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "office-executive_mobile_p75.png"
+    },
+    {
+      "sequence": "office-executive",
+      "viewport": "mobile",
+      "progress": "100%",
+      "canvasStatus": "VALID",
+      "overlayText": "None (between transitions)",
+      "screenshot": "office-executive_mobile_p100.png"
+    }
+  ]
+}

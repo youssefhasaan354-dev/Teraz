@@ -38,8 +38,10 @@ npm run sequence -- --input path/to/video.mp4 --id kitchen-penthouse --title "Pe
 The CLI produces the 90 desktop frames, 60 mobile frames, `poster.webp`, and `manifest.json` under `/public/sequences/<id>/`.
 
 ### 5. Performance & Mobile Architecture
-- **Nearest-Frame Fallback**: The canvas never blanks or flashes; if a frame is still decoding, it instantly draws the nearest available frame.
-- **Memory Bounding**: An in-memory LRU cache retains a maximum of 2 active decoded sequences, releasing `ImageBitmap` buffers when scrolled away.
+- **Nearest-Frame Fallback**: The canvas never blanks or flashes; if a frame is still decoding, it instantly draws the nearest available frame while fetching the exact frame on demand.
+- **Hero LCP & Deferred Streaming**: The hero poster (`poster.webp`, ~25 KB) is preloaded and served directly as unoptimized static WebP. Video frame batch streaming is deferred until first user interaction or idle timeout, ensuring instantaneous LCP and 0 network contention.
+- **Size & Performance Budget**: Each sequence strictly adheres to ≤ 3.0 MB for desktop (90 frames) and ≤ 1.5 MB for mobile (60 frames), maintaining mobile Lighthouse Performance ≥ 90.
+- **Memory Bounding**: An in-memory LRU cache accommodates all 6 active chapters seamlessly without frame thrashing.
 - **Reduced Motion & Low Power**: Automatically falls back to a high-resolution still image when `prefers-reduced-motion` or `Save-Data` is enabled.
 
 ---

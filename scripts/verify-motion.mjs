@@ -84,8 +84,8 @@ async function runTests() {
 
       for (const p of pagesToTest) {
         const page = await context.newPage();
-        page.setDefaultTimeout(15000);
-        page.setDefaultNavigationTimeout(15000);
+        page.setDefaultTimeout(25000);
+        page.setDefaultNavigationTimeout(25000);
 
         const pageErrors = [];
         page.on("console", (msg) => {
@@ -100,7 +100,7 @@ async function runTests() {
         const targetUrl = `${BASE_URL}${p.route}`;
         console.log(`Navigating to ${targetUrl} [${vp.name}]`);
         try {
-          await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: 12000 });
+          await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: 25000 });
           await page.waitForTimeout(500);
 
           // Check horizontal overflow

@@ -7,13 +7,13 @@ import { ChevronDown, ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { ScrollSequenceManifest, SequenceOverlay } from "@/lib/types";
 
-// Global Sequence Cache with LRU disposal (Max 2 active sequences decoded in memory)
+// Global Sequence Cache with LRU disposal (Max 6 active sequences decoded in memory)
 type FrameCache = {
   frames: Map<number, ImageBitmap | HTMLImageElement>;
   lastAccess: number;
 };
 const globalSequenceCache = new Map<string, FrameCache>();
-const MAX_ACTIVE_SEQUENCES = 2;
+const MAX_ACTIVE_SEQUENCES = 6;
 
 function touchSequenceCache(id: string): FrameCache {
   let entry = globalSequenceCache.get(id);
@@ -174,7 +174,7 @@ export function ScrollVideoSection({
   );
 
   // Progressive frame streaming:
-  // 1. Eagerly load first 8-10 frames for instant scrub
+  // 1. Eagerly load initial frames (deferred on priority hero so LCP finishes with 0 contention)
   // 2. Stream remaining frames in batches via requestIdleCallback / microtasks
   useEffect(() => {
     if (!inProximity || reducedMotion) return;
@@ -182,56 +182,81 @@ export function ScrollVideoSection({
     let isCancelled = false;
     const cache = touchSequenceCache(manifest.id);
 
-    const eagerCount = Math.min(10, totalFrames);
-    const eagerPromises: Promise<any>[] = [];
-
-    for (let i = 1; i <= eagerCount; i++) {
-      if (!cache.frames.has(i)) {
-        eagerPromises.push(loadSingleFrame(i));
-      }
-    }
-
-    Promise.all(eagerPromises).then(() => {
+    const startStreaming = () => {
       if (isCancelled) return;
-      setLoadedCount(cache.frames.size);
+      const eagerCount = isMobile ? (priority ? 2 : 4) : Math.min(8, totalFrames);
+      const eagerPromises: Promise<any>[] = [];
 
-      // Stream the rest gradually
-      let nextIndex = eagerCount + 1;
-      const loadNextBatch = () => {
-        if (isCancelled || nextIndex > totalFrames) return;
-
-        const batchSize = isMobile ? 3 : 5;
-        const batchPromises: Promise<any>[] = [];
-        for (let b = 0; b < batchSize && nextIndex <= totalFrames; b++, nextIndex++) {
-          if (!cache.frames.has(nextIndex)) {
-            batchPromises.push(loadSingleFrame(nextIndex));
-          }
+      for (let i = 1; i <= eagerCount; i++) {
+        if (!cache.frames.has(i)) {
+          eagerPromises.push(loadSingleFrame(i));
         }
+      }
 
-        Promise.all(batchPromises).then(() => {
-          if (isCancelled) return;
-          setLoadedCount(cache.frames.size);
-          if (nextIndex <= totalFrames) {
-            if ("requestIdleCallback" in window) {
-              (window as any).requestIdleCallback(() => loadNextBatch(), { timeout: 300 });
-            } else {
-              setTimeout(loadNextBatch, 40);
+      Promise.all(eagerPromises).then(() => {
+        if (isCancelled) return;
+        setLoadedCount(cache.frames.size);
+
+        // Stream the rest gradually
+        let nextIndex = eagerCount + 1;
+        const loadNextBatch = () => {
+          if (isCancelled || nextIndex > totalFrames) return;
+
+          const batchSize = isMobile ? 3 : 5;
+          const batchPromises: Promise<any>[] = [];
+          for (let b = 0; b < batchSize && nextIndex <= totalFrames; b++, nextIndex++) {
+            if (!cache.frames.has(nextIndex)) {
+              batchPromises.push(loadSingleFrame(nextIndex));
             }
           }
-        });
-      };
 
-      if ("requestIdleCallback" in window) {
-        (window as any).requestIdleCallback(() => loadNextBatch(), { timeout: 300 });
-      } else {
-        setTimeout(loadNextBatch, 50);
-      }
-    });
+          Promise.all(batchPromises).then(() => {
+            if (isCancelled) return;
+            setLoadedCount(cache.frames.size);
+            if (nextIndex <= totalFrames) {
+              if ("requestIdleCallback" in window) {
+                (window as any).requestIdleCallback(() => loadNextBatch(), { timeout: 350 });
+              } else {
+                setTimeout(loadNextBatch, 80);
+              }
+            }
+          });
+        };
 
-    return () => {
-      isCancelled = true;
+        if ("requestIdleCallback" in window) {
+          (window as any).requestIdleCallback(() => loadNextBatch(), { timeout: 350 });
+        } else {
+          setTimeout(loadNextBatch, 80);
+        }
+      });
     };
-  }, [inProximity, reducedMotion, totalFrames, loadSingleFrame, manifest.id, isMobile]);
+
+    // If hero priority, wait for first scroll or 1.5s idle to ensure LCP is 100% unblocked
+    if (priority) {
+      let idleTimer: any = null;
+      const scrollHandler = () => {
+        window.removeEventListener("scroll", scrollHandler);
+        if (idleTimer) clearTimeout(idleTimer);
+        startStreaming();
+      };
+      window.addEventListener("scroll", scrollHandler, { passive: true, once: true });
+      idleTimer = setTimeout(() => {
+        window.removeEventListener("scroll", scrollHandler);
+        startStreaming();
+      }, 1500);
+
+      return () => {
+        isCancelled = true;
+        window.removeEventListener("scroll", scrollHandler);
+        if (idleTimer) clearTimeout(idleTimer);
+      };
+    } else {
+      startStreaming();
+      return () => {
+        isCancelled = true;
+      };
+    }
+  }, [inProximity, reducedMotion, totalFrames, loadSingleFrame, manifest.id, isMobile, priority]);
 
   // Canvas Drawing & ScrollTrigger Scrubbing Engine
   useEffect(() => {
@@ -246,7 +271,7 @@ export function ScrollVideoSection({
 
     const canvas = canvasRef.current;
     if (!canvas) return;
-    ctx = canvas.getContext("2d", { alpha: false });
+    ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
     // Nearest loaded frame finder (guarantees zero blank canvas frames)
@@ -268,18 +293,22 @@ export function ScrollVideoSection({
     // Render Canvas Cover Fit
     const drawFrame = (frame: ImageBitmap | HTMLImageElement) => {
       if (!ctx || !canvas) return;
-      const cw = canvas.width;
-      const ch = canvas.height;
-      const fw = frame.width;
-      const fh = frame.height;
+      try {
+        const cw = canvas.width;
+        const ch = canvas.height;
+        const fw = frame.width;
+        const fh = frame.height;
 
-      const hRatio = cw / fw;
-      const vRatio = ch / fh;
-      const ratio = Math.max(hRatio, vRatio);
-      const shiftX = (cw - fw * ratio) / 2;
-      const shiftY = (ch - fh * ratio) / 2;
+        const hRatio = cw / fw;
+        const vRatio = ch / fh;
+        const ratio = Math.max(hRatio, vRatio);
+        const shiftX = (cw - fw * ratio) / 2;
+        const shiftY = (ch - fh * ratio) / 2;
 
-      ctx.drawImage(frame, 0, 0, fw, fh, shiftX, shiftY, fw * ratio, fh * ratio);
+        ctx.drawImage(frame, 0, 0, fw, fh, shiftX, shiftY, fw * ratio, fh * ratio);
+      } catch (err) {
+        // Frame might have been closed or invalid, silently ignore
+      }
     };
 
     // Animation Loop with Smooth Damping (lerp factor ~0.15)
@@ -302,6 +331,15 @@ export function ScrollVideoSection({
           drawFrame(frame);
           lastDrawnFrameIndex = targetFrame;
           if (!posterHidden) setPosterHidden(true);
+        } else {
+          // Immediately fetch the missing frame so it renders quickly
+          loadSingleFrame(targetFrame).then((f) => {
+            if (f && isMounted) {
+              drawFrame(f);
+              lastDrawnFrameIndex = targetFrame;
+              if (!posterHidden) setPosterHidden(true);
+            }
+          });
         }
       }
 
@@ -359,7 +397,7 @@ export function ScrollVideoSection({
       if (rafId) cancelAnimationFrame(rafId);
       if (stInstance) stInstance.kill();
     };
-  }, [reducedMotion, inProximity, manifest, totalFrames, posterHidden, onProgress, isMobile]);
+  }, [reducedMotion, inProximity, manifest, totalFrames, posterHidden, onProgress, isMobile, loadSingleFrame]);
 
   // Reduced motion / Fallback still layout
   if (reducedMotion || (isMobile && manifest.mobileMode === "still")) {
@@ -375,6 +413,7 @@ export function ScrollVideoSection({
             alt={localize(manifest.title)}
             fill
             priority={priority}
+            unoptimized={true}
             className="object-cover opacity-60"
             sizes="100vw"
           />
@@ -442,6 +481,7 @@ export function ScrollVideoSection({
           alt={localize(manifest.title)}
           fill
           priority={priority}
+          unoptimized={true}
           className="object-cover"
           sizes="100vw"
         />

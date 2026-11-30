@@ -60,3 +60,14 @@ Thumbs.db
 # Temporary / Local storage dumps
 *.tmp
 *.bak
+
+# Source Videos & Raw Media Dumps
+*.mp4
+*.webm
+*.mov
+*.mkv
+*.avi
+/videos/
+/TerazVideos/
+TerazVideos/
+docs/screenshots/sequences/*.png

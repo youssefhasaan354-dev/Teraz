@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://teraaz-webb.vercel.app";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://teraz-eg.vercel.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -71,9 +71,10 @@ export default function RootLayout({
         <link rel="icon" href="/brand/logo-mark.svg" type="image/svg+xml" />
         <link
           rel="preload"
-          href="/brand/hero-kitchen.svg"
+          href="/sequences/kitchen-hero/poster.webp"
           as="image"
-          type="image/svg+xml"
+          type="image/webp"
+          fetchPriority="high"
         />
         <meta name="theme-color" content="#1C1512" />
       </head>

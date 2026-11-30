@@ -967,7 +967,7 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     assignedTo: "home_hero",
     order: 1,
     theme: "espresso",
-    isDemo: true,
+    isDemo: false,
     overlays: [
       {
         id: "ov-kitchen-1",
@@ -1020,7 +1020,7 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     assignedTo: "home_chapter",
     order: 2,
     theme: "espresso",
-    isDemo: true,
+    isDemo: false,
     overlays: [
       {
         id: "ov-bed-1",
@@ -1073,7 +1073,7 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     assignedTo: "home_chapter",
     order: 3,
     theme: "espresso",
-    isDemo: true,
+    isDemo: false,
     overlays: [
       {
         id: "ov-liv-1",
@@ -1126,7 +1126,7 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     assignedTo: "home_chapter",
     order: 4,
     theme: "espresso",
-    isDemo: true,
+    isDemo: false,
     overlays: [
       {
         id: "ov-alum-1",
@@ -1179,7 +1179,7 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     assignedTo: "home_chapter",
     order: 5,
     theme: "espresso",
-    isDemo: true,
+    isDemo: false,
     overlays: [
       {
         id: "ov-clad-1",
@@ -1232,7 +1232,7 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     assignedTo: "home_chapter",
     order: 6,
     theme: "espresso",
-    isDemo: true,
+    isDemo: false,
     overlays: [
       {
         id: "ov-off-1",

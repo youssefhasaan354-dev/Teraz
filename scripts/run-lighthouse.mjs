@@ -91,6 +91,11 @@ async function main() {
     console.log("\n==================== LIGHTHOUSE MOBILE HOME REPORT ====================");
     console.table([report]);
 
+    const lcpElement = lhr.audits["largest-contentful-paint-element"]?.details?.items?.[0];
+    if (lcpElement) {
+      console.log("LCP Element:", lcpElement.node?.snippet || lcpElement.node?.nodeLabel);
+    }
+
     fs.writeFileSync("docs/lighthouse-latest.json", JSON.stringify(report, null, 2));
     console.log("Written latest audit to docs/lighthouse-latest.json");
   } catch (err) {
