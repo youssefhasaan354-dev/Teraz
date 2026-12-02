@@ -66,10 +66,10 @@ async function runVisualCheck() {
 
     const progressPoints = [
       { pct: 0, label: "0%" },
-      { pct: 0.25, label: "25%" },
+      { pct: 0.15, label: "15%" },
       { pct: 0.50, label: "50%" },
-      { pct: 0.75, label: "75%" },
-      { pct: 1.00, label: "100%" },
+      { pct: 0.85, label: "85%" },
+      { pct: 0.99, label: "99%" },
     ];
 
     for (const vp of viewports) {
@@ -105,6 +105,15 @@ async function runVisualCheck() {
           continue;
         }
 
+        // Scroll section into view so proximity IntersectionObserver triggers GSAP pin-spacer
+        await section.scrollIntoViewIfNeeded();
+        await page.waitForFunction(
+          (el) => Boolean(el.querySelector(".pin-spacer")),
+          section,
+          { timeout: 3000 }
+        ).catch(() => {});
+        await page.waitForTimeout(250);
+
         const scrollData = await page.evaluate((el) => {
           const rect = el.getBoundingClientRect();
           const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
@@ -113,6 +122,7 @@ async function runVisualCheck() {
           const maxScroll = height - window.innerHeight;
           return { top, height, maxScroll };
         }, section);
+        console.log(`   Measured section height: ${scrollData.height}px (pin scroll distance: ${scrollData.maxScroll}px)`);
 
         for (const pt of progressPoints) {
           const targetY = scrollData.top + pt.pct * Math.max(0, scrollData.maxScroll);
@@ -169,14 +179,18 @@ async function runVisualCheck() {
             }
           }, section);
 
-          // Check overlay visibility
-          const overlayText = await page.evaluate((el) => {
-            const overlay = el.querySelector(".bg-espresso\\/80");
-            if (overlay && window.getComputedStyle(overlay).opacity !== "0") {
-              const h = overlay.querySelector("h1, h2, h3");
-              return h ? h.innerText.trim() : "Overlay Active";
+          // Check overlay visibility & non-overlap
+          const overlayCheck = await page.evaluate((el) => {
+            const wrappers = el.querySelectorAll("[aria-hidden]");
+            const visibleHeadlines = [];
+            for (const w of wrappers) {
+              const st = window.getComputedStyle(w);
+              if (st.visibility !== "hidden" && parseFloat(st.opacity) > 0.05) {
+                const h = w.querySelector("h1, h2, h3");
+                if (h) visibleHeadlines.push(h.innerText.trim());
+              }
             }
-            return null;
+            return { visibleCount: visibleHeadlines.length, overlayText: visibleHeadlines.join(" | ") };
           }, section);
 
           const shotName = `${seqId}_${vp.name}_p${Math.round(pt.pct * 100)}.png`;
@@ -188,7 +202,8 @@ async function runVisualCheck() {
             viewport: vp.name,
             progress: pt.label,
             canvasStatus: canvasCheck.isBlank ? "BLANK_WARNING" : "VALID",
-            overlayText: overlayText || "None (between transitions)",
+            overlayCount: overlayCheck.visibleCount,
+            overlayText: overlayCheck.overlayText || "None (between transitions)",
             screenshot: shotName,
           };
 

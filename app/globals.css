@@ -4,13 +4,21 @@
 
 :root {
   --color-espresso: #1C1512;
+  --rgb-espresso: 28 21 18;
   --color-cream: #F7F2EA;
+  --rgb-cream: 247 242 234;
   --color-cream-light: #FAF7F2;
+  --rgb-cream-light: 250 247 242;
   --color-cream-dark: #EDE3D3;
+  --rgb-cream-dark: 237 227 211;
   --color-gold: #825A24; /* Accessible high-contrast warm bronze gold on cream (WCAG AA compliant >= 4.6:1) */
+  --rgb-gold: 130 90 36;
   --color-gold-accent: #B38B54; /* Signature brushed gold for dark backgrounds & hairlines */
+  --rgb-gold-accent: 179 139 84;
   --color-gold-light: #D9B97E;
+  --rgb-gold-light: 217 185 126;
   --color-taupe: #5C4B3A; /* High-contrast readable taupe on cream (contrast ratio >= 5.5:1) */
+  --rgb-taupe: 92 75 58;
   --radius-luxury: 12px;
 }
 
@@ -44,7 +52,7 @@ body {
   background-color: var(--color-cream);
   color: var(--color-espresso);
   font-family: var(--font-cairo), 'Cairo', system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

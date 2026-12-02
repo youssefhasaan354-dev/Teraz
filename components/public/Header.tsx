@@ -70,8 +70,8 @@ export function Header() {
           isVisible ? "translate-y-0" : "-translate-y-full"
         } ${
           isScrolled
-            ? "bg-cream/92 backdrop-blur-md shadow-md py-2.5 border-b border-gold/20"
-            : "bg-transparent py-4"
+            ? "bg-cream/95 backdrop-blur-md shadow-md py-2.5 border-b border-gold/25"
+            : "bg-cream/90 backdrop-blur-md py-3.5 border-b border-gold/15 shadow-sm"
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

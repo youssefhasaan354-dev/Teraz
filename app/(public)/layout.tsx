@@ -16,7 +16,7 @@ export default function PublicLayout({
 }) {
   return (
     <SmoothScrollProvider>
-      <div className="relative min-h-screen flex flex-col justify-between overflow-x-hidden selection:bg-gold selection:text-white">
+      <div className="relative min-h-screen flex flex-col justify-between overflow-x-clip selection:bg-gold selection:text-white">
         {/* Route Change Architectural Curtain Transition */}
         <PageTransition />
 

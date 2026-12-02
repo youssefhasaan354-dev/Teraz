@@ -55,6 +55,43 @@ interface ScrollVideoSectionProps {
   onProgress?: (progress: number) => void;
 }
 
+function computeOverlayVisualState(
+  progress: number,
+  start: number,
+  end: number,
+  isInitialVisible: boolean
+): { opacity: number; translateYOffset: number; active: boolean } {
+  if (progress < start || progress > end) {
+    return { opacity: 0, translateYOffset: 10, active: false };
+  }
+
+  const span = Math.max(0.05, end - start);
+  const edge = Math.min(0.045, span * 0.22);
+
+  // Edge fade-in (skipped if this overlay sits at progress 0.00 so hero text shows on load)
+  if (!isInitialVisible && progress < start + edge) {
+    const t = Math.max(0, Math.min(1, (progress - start) / edge));
+    return {
+      opacity: t,
+      translateYOffset: (1 - t) * 12,
+      active: t > 0.15,
+    };
+  }
+
+  // Edge fade-out
+  if (progress > end - edge) {
+    const t = Math.max(0, Math.min(1, (end - progress) / edge));
+    return {
+      opacity: t,
+      translateYOffset: (1 - t) * -8,
+      active: t > 0.15,
+    };
+  }
+
+  // Long static HOLD plateau (at least 56% - 80% of the overlay's progress window)
+  return { opacity: 1, translateYOffset: 0, active: true };
+}
+
 export function ScrollVideoSection({
   manifest,
   priority = false,
@@ -311,13 +348,13 @@ export function ScrollVideoSection({
       }
     };
 
-    // Animation Loop with Smooth Damping (lerp factor ~0.15)
+    // Animation Loop with Calm Luxury Damping (lerp factor ~0.075)
     const renderLoop = () => {
       if (!isMounted) return;
 
       const diff = targetProgress - lerpedProgress;
-      if (Math.abs(diff) > 0.0005) {
-        lerpedProgress += diff * 0.15;
+      if (Math.abs(diff) > 0.0004) {
+        lerpedProgress += diff * 0.075;
       } else {
         lerpedProgress = targetProgress;
       }
@@ -368,18 +405,31 @@ export function ScrollVideoSection({
       const ScrollTrigger = stMod.ScrollTrigger;
       gsap.registerPlugin(ScrollTrigger);
 
-      const scrollDistance = isMobile
-        ? `${Math.round(manifest.scrollLengthVh * 0.65)}vh`
-        : `${manifest.scrollLengthVh}vh`;
+      const desktopVh = Math.max(480, manifest.scrollLengthVh || 480);
+      const mobileVh = Math.max(360, Math.round(desktopVh * 0.78));
+      const targetVh = isMobile ? mobileVh : desktopVh;
 
       stInstance = ScrollTrigger.create({
         trigger: containerRef.current,
         start: "top top",
-        end: `+=${scrollDistance}`,
+        end: () => `+=${Math.round((window.innerHeight * targetVh) / 100)}`,
         pin: true,
         pinSpacing: true,
-        scrub: 1.0,
+        invalidateOnRefresh: true,
+        scrub: 1.35,
         anticipatePin: 1,
+        snap: {
+          snapTo: (value: number) => {
+            if (value > 0 && value < 0.025) return 0;
+            if (value >= 0.84 && value <= 0.94) return 0.87;
+            if (value > 0.965 && value < 1) return 1;
+            return value;
+          },
+          duration: { min: 0.25, max: 0.55 },
+          delay: 0.22,
+          ease: "power2.out",
+          inertia: false,
+        },
         onUpdate: (self: any) => {
           if (!isMounted) return;
           targetProgress = self.progress;
@@ -389,13 +439,16 @@ export function ScrollVideoSection({
       });
 
       triggerRef.current = stInstance;
+      requestAnimationFrame(() => {
+        if (isMounted) ScrollTrigger.refresh();
+      });
     });
 
     return () => {
       isMounted = false;
       window.removeEventListener("resize", resizeCanvas);
       if (rafId) cancelAnimationFrame(rafId);
-      if (stInstance) stInstance.kill();
+      if (stInstance) stInstance.kill(true);
     };
   }, [reducedMotion, inProximity, manifest, totalFrames, posterHidden, onProgress, isMobile, loadSingleFrame]);
 
@@ -488,39 +541,43 @@ export function ScrollVideoSection({
       </div>
 
       {/* 3. Luxury Espresso Vignette & Gradient Scrim */}
-      <div className="absolute inset-0 z-20 pointer-events-none bg-gradient-to-t from-espresso via-transparent to-espresso/60 opacity-80" />
-      <div className="absolute inset-0 z-20 pointer-events-none bg-radial-vignette opacity-50" />
+      <div className="absolute inset-0 z-20 pointer-events-none bg-gradient-to-t from-espresso/90 via-espresso/30 to-espresso/65" />
+      <div className="absolute inset-0 z-20 pointer-events-none bg-radial-vignette opacity-60" />
 
       {/* 4. Architectural Chapter HUD & Progress Bar */}
       <div className="absolute top-24 md:top-28 inset-x-0 z-30 px-6 md:px-12 flex items-center justify-between pointer-events-none">
         {manifest.chapterNumber && (
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-espresso/70 backdrop-blur-md border border-gold/30 text-gold text-xs font-bold tracking-wider shadow-lg">
-            <Sparkles className="w-3 h-3 text-gold" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-espresso/80 backdrop-blur-md border border-gold-light/35 text-gold-light text-xs font-bold tracking-wider shadow-lg">
+            <Sparkles className="w-3 h-3 text-gold-light" />
             <span>{isRtl ? `فصل ${manifest.chapterNumber}` : `CH ${manifest.chapterNumber}`}</span>
-            <span className="text-gold/40">•</span>
-            <span className="text-cream/90 font-medium">{localize(manifest.title)}</span>
+            <span className="text-gold-light/40">•</span>
+            <span className="text-cream/95 font-medium">{localize(manifest.title)}</span>
           </div>
         )}
 
         {/* Minimalist Gold Scrollytelling Progress Hairline */}
-        <div className="flex items-center gap-3">
-          <div className="w-24 md:w-36 h-[2px] bg-cream/15 rounded-full overflow-hidden">
+        <div className="flex items-center gap-3 px-3 py-1.5 rounded-full bg-espresso/75 backdrop-blur-md border border-gold-light/25 shadow-md">
+          <div className="w-20 md:w-32 h-[2px] bg-cream/20 rounded-full overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-gold to-gold-light transition-all duration-75 ease-out rounded-full"
+              className="h-full bg-gradient-to-r from-gold-accent to-gold-light transition-all duration-75 ease-out rounded-full"
               style={{ width: `${Math.round(currentProgress * 100)}%` }}
             />
           </div>
-          <span className="text-[11px] font-mono text-gold/90 font-bold">
+          <span className="text-[11px] font-mono text-gold-light font-bold">
             {String(Math.round(currentProgress * 100)).padStart(2, "0")}%
           </span>
         </div>
       </div>
 
-      {/* 5. Progress-Synced Text Overlays */}
+      {/* 5. Progress-Synced Text Overlays (Hold-Static, Zero Overlap) */}
       <div className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-center px-6 md:px-16 lg:px-24">
         {manifest.overlays.map((overlay, idx) => {
-          const isActive =
-            currentProgress >= overlay.progressStart && currentProgress <= overlay.progressEnd;
+          const { opacity, translateYOffset, active } = computeOverlayVisualState(
+            currentProgress,
+            overlay.progressStart,
+            overlay.progressEnd,
+            idx === 0 && overlay.progressStart <= 0.02
+          );
 
           // Position styles
           const positionClass =
@@ -539,46 +596,58 @@ export function ScrollVideoSection({
           return (
             <div
               key={overlay.id}
-              className={`absolute inset-x-6 md:inset-x-16 lg:inset-x-24 top-1/2 -translate-y-1/2 flex flex-col transition-all duration-700 ease-out ${positionClass} ${
-                isActive
-                  ? "opacity-100 translate-y-[-50%] scale-100 pointer-events-auto"
-                  : "opacity-0 translate-y-[-42%] scale-95 pointer-events-none"
+              aria-hidden={!active}
+              style={{
+                opacity,
+                transform: `translate3d(0, calc(-50% + ${translateYOffset}px), 0)`,
+                visibility: opacity > 0.01 ? "visible" : "hidden",
+              }}
+              className={`absolute inset-x-4 sm:inset-x-6 md:inset-x-16 lg:inset-x-24 top-1/2 flex flex-col ${positionClass} ${
+                active ? "pointer-events-auto" : "pointer-events-none"
               }`}
             >
-              {overlay.badge && (
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/20 border border-gold/40 text-gold text-xs font-semibold mb-4 backdrop-blur-md shadow-md">
-                  <Sparkles className="w-3 h-3" />
-                  <span>{localize(overlay.badge)}</span>
-                </div>
-              )}
+              <div
+                className={`bg-espresso/75 backdrop-blur-md border border-gold-light/25 rounded-3xl px-6 py-6 sm:px-9 sm:py-8 shadow-2xl max-w-full flex flex-col ${
+                  overlay.position === "center" || !overlay.position
+                    ? "items-center text-center"
+                    : "items-start text-start"
+                }`}
+              >
+                {overlay.badge && (
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-light/15 border border-gold-light/40 text-gold-light text-xs font-semibold mb-4 shadow-sm">
+                    <Sparkles className="w-3 h-3" />
+                    <span>{localize(overlay.badge)}</span>
+                  </div>
+                )}
 
-              {priority && idx === 0 ? (
-                <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-serif font-bold text-cream mb-4 leading-[1.15] drop-shadow-md">
-                  {localize(overlay.headline)}
-                </h1>
-              ) : (
-                <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-serif font-bold text-cream mb-4 leading-[1.15] drop-shadow-md">
-                  {localize(overlay.headline)}
-                </h2>
-              )}
+                {priority && idx === 0 ? (
+                  <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-serif font-bold text-cream mb-3.5 leading-[1.18] drop-shadow-md">
+                    {localize(overlay.headline)}
+                  </h1>
+                ) : (
+                  <h2 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-serif font-bold text-cream mb-3.5 leading-[1.18] drop-shadow-md">
+                    {localize(overlay.headline)}
+                  </h2>
+                )}
 
-              {overlay.description && (
-                <p className="text-sm sm:text-base md:text-lg text-cream/85 leading-relaxed max-w-xl mb-6 font-sans drop-shadow">
-                  {localize(overlay.description)}
-                </p>
-              )}
+                {overlay.description && (
+                  <p className="text-sm sm:text-base md:text-lg text-cream/90 leading-relaxed max-w-xl mb-5 font-sans">
+                    {localize(overlay.description)}
+                  </p>
+                )}
 
-              {overlay.ctaText && overlay.ctaLink && (
-                <div className="mt-2">
-                  <Link
-                    href={overlay.ctaLink}
-                    className="inline-flex items-center gap-3 px-8 py-4 rounded-full bg-gold hover:bg-gold-light text-espresso font-bold text-sm md:text-base shadow-xl hover:shadow-gold/20 hover:scale-105 transition-all duration-300 pointer-events-auto"
-                  >
-                    <span>{localize(overlay.ctaText)}</span>
-                    {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
-                  </Link>
-                </div>
-              )}
+                {overlay.ctaText && overlay.ctaLink && (
+                  <div className="mt-2">
+                    <Link
+                      href={overlay.ctaLink}
+                      className="inline-flex items-center gap-3 px-8 py-4 rounded-full bg-gold-light hover:bg-cream text-espresso font-bold text-sm md:text-base shadow-xl hover:shadow-gold/20 hover:scale-105 transition-all duration-300 pointer-events-auto"
+                    >
+                      <span>{localize(overlay.ctaText)}</span>
+                      {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
+                    </Link>
+                  </div>
+                )}
+              </div>
             </div>
           );
         })}
@@ -587,14 +656,14 @@ export function ScrollVideoSection({
       {/* 6. Subtle Scroll-Down Cue (Disappears after 15% progress) */}
       <div
         className={`absolute bottom-8 inset-x-0 z-30 flex flex-col items-center justify-center transition-opacity duration-500 pointer-events-none ${
-          currentProgress < 0.15 ? "opacity-90" : "opacity-0"
+          currentProgress < 0.12 ? "opacity-95" : "opacity-0"
         }`}
       >
-        <div className="flex flex-col items-center gap-1.5 text-gold/80 animate-bounce">
+        <div className="inline-flex flex-col items-center gap-1 px-4 py-2 rounded-full bg-espresso/75 backdrop-blur-md border border-gold-light/25 text-gold-light shadow-lg">
           <span className="text-[11px] font-medium tracking-widest uppercase">
-            {isRtl ? "مرر لأسفل للاستكشاف" : "Scroll to Explore"}
+            {isRtl ? "مرر للأسفل للاستكشاف" : "Scroll to Explore"}
           </span>
-          <ChevronDown className="w-4 h-4 text-gold" />
+          <ChevronDown className="w-4 h-4 text-gold-light animate-bounce" />
         </div>
       </div>
     </div>

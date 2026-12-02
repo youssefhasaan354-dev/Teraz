@@ -303,7 +303,7 @@ async function run() {
       ...(existingManifest.mobile || {}),
     },
     poster: `/sequences/${sequenceId}/poster.webp`,
-    scrollLengthVh: existingManifest.scrollLengthVh || 280,
+    scrollLengthVh: existingManifest.scrollLengthVh || 480,
     isDemo: false,
     updatedAt: new Date().toISOString(),
   };

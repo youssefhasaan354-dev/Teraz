@@ -24,6 +24,7 @@ async function runTests() {
     consoleErrors: [],
     overflowDetected: [],
     footerReachable: [],
+    blankGapsDetected: [],
     reducedMotionPassed: false,
     screenshots: [],
     metrics: {},
@@ -118,18 +119,62 @@ async function runTests() {
           await page.screenshot({ path: topShot });
           results.screenshots.push(topShot);
 
-          // Safe bounded scroll through page
-          await page.evaluate(async () => {
-            const distance = 500;
-            const delay = 50;
-            let count = 0;
-            while (window.scrollY + window.innerHeight < document.documentElement.scrollHeight && count < 25) {
-              window.scrollBy(0, distance);
-              await new Promise((r) => setTimeout(r, delay));
-              count++;
+          // For Home page, run strict 400px scroll step check to fail on any empty viewport gap
+          if (p.route === "/") {
+            await page.waitForTimeout(1000);
+            let totalH = await page.evaluate(() => document.documentElement.scrollHeight);
+            let sy = 0;
+            while (sy <= totalH) {
+              await page.evaluate((pos) => window.scrollTo({ top: pos, behavior: "instant" }), sy);
+              await page.waitForTimeout(110);
+              totalH = await page.evaluate(() => document.documentElement.scrollHeight);
+              const stepInfo = await page.evaluate(() => {
+                const vh = window.innerHeight;
+                let textChars = 0;
+                const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+                let node;
+                while ((node = walker.nextNode())) {
+                  const txt = node.textContent?.trim();
+                  if (!txt) continue;
+                  const el = node.parentElement;
+                  if (!el || el.classList.contains("sr-only") || el.closest(".sr-only") || el.closest("header") || el.closest("[class*='fixed']")) continue;
+                  const st = window.getComputedStyle(el);
+                  if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) < 0.05) continue;
+                  const r = el.getBoundingClientRect();
+                  if (r.width > 0 && r.height > 0 && r.bottom > 80 && r.top < vh) textChars += txt.length;
+                }
+                let mediaCount = 0;
+                for (const m of document.querySelectorAll("img, canvas, svg")) {
+                  if (m.closest("header") || m.closest("[class*='fixed']")) continue;
+                  const st = window.getComputedStyle(m);
+                  if (st.display === "none" || st.visibility === "hidden" || parseFloat(st.opacity) < 0.05) continue;
+                  const r = m.getBoundingClientRect();
+                  if (r.width >= 60 && r.height >= 60 && r.bottom > 80 && r.top < vh) mediaCount++;
+                }
+                return { textChars, mediaCount };
+              });
+              if (stepInfo.textChars <= 5 && stepInfo.mediaCount === 0) {
+                console.error(`[BLANK_GAP] No content visible on / (${vp.name}) at y=${sy}`);
+                results.blankGapsDetected.push({ viewport: vp.name, y: sy });
+              }
+              sy += 400;
+              if (sy > 60000) break;
             }
-          });
+          } else {
+            // Safe bounded scroll through other pages
+            await page.evaluate(async () => {
+              const distance = 500;
+              const delay = 50;
+              let count = 0;
+              while (window.scrollY + window.innerHeight < document.documentElement.scrollHeight && count < 40) {
+                window.scrollBy(0, distance);
+                await new Promise((r) => setTimeout(r, delay));
+                count++;
+              }
+            });
+          }
 
+          await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
           await page.waitForTimeout(300);
 
           // Check if footer reached
@@ -243,6 +288,10 @@ async function runTests() {
   // Save report
   fs.writeFileSync("docs/playwright-results.json", JSON.stringify(results, null, 2));
   console.log("Playwright results written to docs/playwright-results.json");
+  if (results.blankGapsDetected.length > 0) {
+    console.error(`FAILED: ${results.blankGapsDetected.length} blank viewport gaps detected!`);
+    process.exit(1);
+  }
   process.exit(0);
 }
 

@@ -14,8 +14,12 @@ interface PinnedStoryProps {
 export function PinnedStory({ categories }: PinnedStoryProps) {
   const { language, localize } = useLanguage();
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
-  const [isReducedMotion, setIsReducedMotion] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(max-width: 768px)").matches : false
+  );
+  const [isReducedMotion, setIsReducedMotion] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : false
+  );
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -32,6 +36,11 @@ export function PinnedStory({ categories }: PinnedStoryProps) {
     checkMedia();
     motionQuery.addEventListener("change", checkMedia);
     mobileQuery.addEventListener("change", checkMedia);
+
+    // Ensure GSAP ScrollTrigger positions below PinnedStory recalculate after mount
+    import("gsap/ScrollTrigger").then(({ ScrollTrigger }) => {
+      setTimeout(() => ScrollTrigger.refresh(), 80);
+    }).catch(() => {});
 
     // On mobile or reduced motion, disable heavy scroll listening
     if (mobileQuery.matches || motionQuery.matches) {
@@ -54,6 +63,7 @@ export function PinnedStory({ categories }: PinnedStoryProps) {
       }
     };
 
+    handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", handleScroll);
@@ -69,9 +79,9 @@ export function PinnedStory({ categories }: PinnedStoryProps) {
   return (
     <div
       ref={containerRef}
-      className="relative w-full"
+      className="relative w-full bg-espresso"
       style={{
-        height: isMobile || isReducedMotion ? "auto" : `${categories.length * 90}vh`,
+        height: isMobile || isReducedMotion ? "auto" : `${categories.length * 70}vh`,
       }}
     >
       {/* Sticky Viewport on Desktop; Clean section on Mobile */}
@@ -158,7 +168,7 @@ export function PinnedStory({ categories }: PinnedStoryProps) {
             {currentCategory.subcategories &&
               currentCategory.subcategories.length > 0 && (
                 <div className="space-y-2">
-                  <span className="text-xs uppercase tracking-wider text-taupe block font-semibold">
+                  <span className="text-xs uppercase tracking-wider text-gold-light/90 block font-semibold">
                     {language === "ar"
                       ? "أبرز التشطيبات والخيارات:"
                       : "Key Finishes & Options:"}

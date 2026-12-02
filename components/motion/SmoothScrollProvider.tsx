@@ -58,6 +58,9 @@ export function SmoothScrollProvider({
     let instance: any = null;
     let tickerCallback: any = null;
     let gsapRef: any = null;
+    let resizeObserver: ResizeObserver | null = null;
+    let refreshTimeout: ReturnType<typeof setTimeout> | null = null;
+    let loadHandler: (() => void) | null = null;
 
     // Dynamically load Lenis and GSAP ScrollTrigger on desktop only to avoid main-thread TBT on mobile
     Promise.all([
@@ -69,13 +72,13 @@ export function SmoothScrollProvider({
       gsapRef = gsap;
 
       instance = new LenisClass({
-        duration: 1.15,
-        easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // luxury exponential deceleration
+        duration: 1.5,
+        easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // calm luxury deceleration
         orientation: "vertical",
         gestureOrientation: "vertical",
         smoothWheel: true,
-        wheelMultiplier: 0.95,
-        touchMultiplier: 1.15,
+        wheelMultiplier: 0.68,
+        touchMultiplier: 0.95,
         infinite: false,
       });
 
@@ -90,11 +93,30 @@ export function SmoothScrollProvider({
 
       gsap.ticker.add(tickerCallback);
       gsap.ticker.lagSmoothing(0);
+
+      // Keep ScrollTrigger boundaries synchronized when lazy/dynamic sections or images alter height
+      const scheduleRefresh = () => {
+        if (refreshTimeout) clearTimeout(refreshTimeout);
+        refreshTimeout = setTimeout(() => {
+          ScrollTrigger.refresh();
+        }, 150);
+      };
+
+      if (typeof ResizeObserver !== "undefined") {
+        resizeObserver = new ResizeObserver(scheduleRefresh);
+        resizeObserver.observe(document.body);
+      }
+
+      loadHandler = scheduleRefresh;
+      window.addEventListener("load", loadHandler);
     });
 
     return () => {
       motionQuery.removeEventListener("change", updateMedia);
       mobileQuery.removeEventListener("change", updateMedia);
+      if (refreshTimeout) clearTimeout(refreshTimeout);
+      if (resizeObserver) resizeObserver.disconnect();
+      if (loadHandler) window.removeEventListener("load", loadHandler);
       if (gsapRef && tickerCallback) {
         gsapRef.ticker.remove(tickerCallback);
       }

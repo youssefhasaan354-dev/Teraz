@@ -16,14 +16,20 @@
   "consoleErrors": [],
   "overflowDetected": [],
   "footerReachable": [
+    "/ (desktop)",
     "/categories (desktop)",
+    "/products (desktop)",
     "/projects (desktop)",
     "/configurator (desktop)",
     "/contact (desktop)",
+    "/ (mobile)",
+    "/categories (mobile)",
+    "/products (mobile)",
     "/projects (mobile)",
     "/configurator (mobile)",
     "/contact (mobile)"
   ],
+  "blankGapsDetected": [],
   "reducedMotionPassed": true,
   "screenshots": [
     "D:\\Teraz\\docs\\screenshots\\home-desktop-top.png",
@@ -53,8 +59,8 @@
     "D:\\Teraz\\docs\\screenshots\\home-reduced-motion.png"
   ],
   "metrics": {
-    "domContentLoaded": 652,
+    "domContentLoaded": 519,
     "loadTime": 0,
-    "fcp": 680
+    "fcp": 556
   }
 }

@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-30T21:39:36.127Z",
+  "timestamp": "2026-12-02T22:19:53.447Z",
   "totalChecked": 60,
   "blankCount": 0,
   "details": [
@@ -8,480 +8,540 @@
       "viewport": "desktop",
       "progress": "0%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "عِش الأناقة • مطابخ صُنعت لتبهر الأجيال",
       "screenshot": "kitchen-hero_desktop_p0.png"
     },
     {
       "sequence": "kitchen-hero",
       "viewport": "desktop",
-      "progress": "25%",
+      "progress": "15%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "kitchen-hero_desktop_p25.png"
+      "overlayCount": 1,
+      "overlayText": "عِش الأناقة • مطابخ صُنعت لتبهر الأجيال",
+      "screenshot": "kitchen-hero_desktop_p15.png"
     },
     {
       "sequence": "kitchen-hero",
       "viewport": "desktop",
       "progress": "50%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "هندسة ذكية تخفي كل ما هو تقليدي",
       "screenshot": "kitchen-hero_desktop_p50.png"
     },
     {
       "sequence": "kitchen-hero",
       "viewport": "desktop",
-      "progress": "75%",
+      "progress": "85%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "kitchen-hero_desktop_p75.png"
+      "overlayCount": 1,
+      "overlayText": "مطبخك الخاص يبدأ برؤية مخصصة",
+      "screenshot": "kitchen-hero_desktop_p85.png"
     },
     {
       "sequence": "kitchen-hero",
       "viewport": "desktop",
-      "progress": "100%",
+      "progress": "99%",
       "canvasStatus": "VALID",
+      "overlayCount": 0,
       "overlayText": "None (between transitions)",
-      "screenshot": "kitchen-hero_desktop_p100.png"
+      "screenshot": "kitchen-hero_desktop_p99.png"
     },
     {
       "sequence": "bedrooms-luxury",
       "viewport": "desktop",
       "progress": "0%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "هدوء هندسي يلامس أرقى معايير الضيافة",
       "screenshot": "bedrooms-luxury_desktop_p0.png"
     },
     {
       "sequence": "bedrooms-luxury",
       "viewport": "desktop",
-      "progress": "25%",
+      "progress": "15%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "bedrooms-luxury_desktop_p25.png"
+      "overlayCount": 1,
+      "overlayText": "هدوء هندسي يلامس أرقى معايير الضيافة",
+      "screenshot": "bedrooms-luxury_desktop_p15.png"
     },
     {
       "sequence": "bedrooms-luxury",
       "viewport": "desktop",
       "progress": "50%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "دريسنج روم ذكي بإضاءة سحرية متصلة",
       "screenshot": "bedrooms-luxury_desktop_p50.png"
     },
     {
       "sequence": "bedrooms-luxury",
       "viewport": "desktop",
-      "progress": "75%",
+      "progress": "85%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "bedrooms-luxury_desktop_p75.png"
+      "overlayCount": 1,
+      "overlayText": "حوّل غرفة نومك إلى جناح فندقي فاخر",
+      "screenshot": "bedrooms-luxury_desktop_p85.png"
     },
     {
       "sequence": "bedrooms-luxury",
       "viewport": "desktop",
-      "progress": "100%",
+      "progress": "99%",
       "canvasStatus": "VALID",
+      "overlayCount": 0,
       "overlayText": "None (between transitions)",
-      "screenshot": "bedrooms-luxury_desktop_p100.png"
+      "screenshot": "bedrooms-luxury_desktop_p99.png"
     },
     {
       "sequence": "living-furniture",
       "viewport": "desktop",
       "progress": "0%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "حضور لافت يعبر عن فخامة منزلك",
       "screenshot": "living-furniture_desktop_p0.png"
     },
     {
       "sequence": "living-furniture",
       "viewport": "desktop",
-      "progress": "25%",
+      "progress": "15%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "living-furniture_desktop_p25.png"
+      "overlayCount": 1,
+      "overlayText": "حضور لافت يعبر عن فخامة منزلك",
+      "screenshot": "living-furniture_desktop_p15.png"
     },
     {
       "sequence": "living-furniture",
       "viewport": "desktop",
       "progress": "50%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "طاولات الترافرتين وكونسولات النحاس الفاخر",
       "screenshot": "living-furniture_desktop_p50.png"
     },
     {
       "sequence": "living-furniture",
       "viewport": "desktop",
-      "progress": "75%",
+      "progress": "85%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "living-furniture_desktop_p75.png"
+      "overlayCount": 1,
+      "overlayText": "أثاث يُصنع ليكون إرثاً تتوارثه العائلة",
+      "screenshot": "living-furniture_desktop_p85.png"
     },
     {
       "sequence": "living-furniture",
       "viewport": "desktop",
-      "progress": "100%",
+      "progress": "99%",
       "canvasStatus": "VALID",
+      "overlayCount": 0,
       "overlayText": "None (between transitions)",
-      "screenshot": "living-furniture_desktop_p100.png"
+      "screenshot": "living-furniture_desktop_p99.png"
     },
     {
       "sequence": "aluminum-kitchens",
       "viewport": "desktop",
       "progress": "0%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "ثورة هندسية في عالم المطابخ العصرية",
       "screenshot": "aluminum-kitchens_desktop_p0.png"
     },
     {
       "sequence": "aluminum-kitchens",
       "viewport": "desktop",
-      "progress": "25%",
+      "progress": "15%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "aluminum-kitchens_desktop_p25.png"
+      "overlayCount": 1,
+      "overlayText": "ثورة هندسية في عالم المطابخ العصرية",
+      "screenshot": "aluminum-kitchens_desktop_p15.png"
     },
     {
       "sequence": "aluminum-kitchens",
       "viewport": "desktop",
       "progress": "50%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "واجهات زجاجية عاكسة ومقابض جولا خفية",
       "screenshot": "aluminum-kitchens_desktop_p50.png"
     },
     {
       "sequence": "aluminum-kitchens",
       "viewport": "desktop",
-      "progress": "75%",
+      "progress": "85%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "aluminum-kitchens_desktop_p75.png"
+      "overlayCount": 1,
+      "overlayText": "الجمع الأكمل بين الصلابة الفائقة والأناقة المعاصرة",
+      "screenshot": "aluminum-kitchens_desktop_p85.png"
     },
     {
       "sequence": "aluminum-kitchens",
       "viewport": "desktop",
-      "progress": "100%",
+      "progress": "99%",
       "canvasStatus": "VALID",
+      "overlayCount": 0,
       "overlayText": "None (between transitions)",
-      "screenshot": "aluminum-kitchens_desktop_p100.png"
+      "screenshot": "aluminum-kitchens_desktop_p99.png"
     },
     {
       "sequence": "cladding-woodwork",
       "viewport": "desktop",
       "progress": "0%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "تحويل الجدران الصامتة إلى أعمال فنية",
       "screenshot": "cladding-woodwork_desktop_p0.png"
     },
     {
       "sequence": "cladding-woodwork",
       "viewport": "desktop",
-      "progress": "25%",
+      "progress": "15%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "cladding-woodwork_desktop_p25.png"
+      "overlayCount": 1,
+      "overlayText": "تحويل الجدران الصامتة إلى أعمال فنية",
+      "screenshot": "cladding-woodwork_desktop_p15.png"
     },
     {
       "sequence": "cladding-woodwork",
       "viewport": "desktop",
       "progress": "50%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "أبواب مخفية ممتدة حتى السقف بانسيابية تامة",
       "screenshot": "cladding-woodwork_desktop_p50.png"
     },
     {
       "sequence": "cladding-woodwork",
       "viewport": "desktop",
-      "progress": "75%",
+      "progress": "85%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "cladding-woodwork_desktop_p75.png"
+      "overlayCount": 1,
+      "overlayText": "أضف دفء الخشب وأناقته إلى مساحتك",
+      "screenshot": "cladding-woodwork_desktop_p85.png"
     },
     {
       "sequence": "cladding-woodwork",
       "viewport": "desktop",
-      "progress": "100%",
+      "progress": "99%",
       "canvasStatus": "VALID",
+      "overlayCount": 0,
       "overlayText": "None (between transitions)",
-      "screenshot": "cladding-woodwork_desktop_p100.png"
+      "screenshot": "cladding-woodwork_desktop_p99.png"
     },
     {
       "sequence": "office-executive",
       "viewport": "desktop",
       "progress": "0%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "مساحات قيادية تليق بصناع القرار",
       "screenshot": "office-executive_desktop_p0.png"
     },
     {
       "sequence": "office-executive",
       "viewport": "desktop",
-      "progress": "25%",
+      "progress": "15%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "office-executive_desktop_p25.png"
+      "overlayCount": 1,
+      "overlayText": "مساحات قيادية تليق بصناع القرار",
+      "screenshot": "office-executive_desktop_p15.png"
     },
     {
       "sequence": "office-executive",
       "viewport": "desktop",
       "progress": "50%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "كراسي طبية مريحة وحلول كابلات ذكية مخفية",
       "screenshot": "office-executive_desktop_p50.png"
     },
     {
       "sequence": "office-executive",
       "viewport": "desktop",
-      "progress": "75%",
+      "progress": "85%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "office-executive_desktop_p75.png"
+      "overlayCount": 1,
+      "overlayText": "جهّز مقر شركتك بأعلى معايير الفخامة",
+      "screenshot": "office-executive_desktop_p85.png"
     },
     {
       "sequence": "office-executive",
       "viewport": "desktop",
-      "progress": "100%",
+      "progress": "99%",
       "canvasStatus": "VALID",
+      "overlayCount": 0,
       "overlayText": "None (between transitions)",
-      "screenshot": "office-executive_desktop_p100.png"
+      "screenshot": "office-executive_desktop_p99.png"
     },
     {
       "sequence": "kitchen-hero",
       "viewport": "mobile",
       "progress": "0%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "عِش الأناقة • مطابخ صُنعت لتبهر الأجيال",
       "screenshot": "kitchen-hero_mobile_p0.png"
     },
     {
       "sequence": "kitchen-hero",
       "viewport": "mobile",
-      "progress": "25%",
+      "progress": "15%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "kitchen-hero_mobile_p25.png"
+      "overlayCount": 1,
+      "overlayText": "عِش الأناقة • مطابخ صُنعت لتبهر الأجيال",
+      "screenshot": "kitchen-hero_mobile_p15.png"
     },
     {
       "sequence": "kitchen-hero",
       "viewport": "mobile",
       "progress": "50%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "هندسة ذكية تخفي كل ما هو تقليدي",
       "screenshot": "kitchen-hero_mobile_p50.png"
     },
     {
       "sequence": "kitchen-hero",
       "viewport": "mobile",
-      "progress": "75%",
+      "progress": "85%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "kitchen-hero_mobile_p75.png"
+      "overlayCount": 1,
+      "overlayText": "مطبخك الخاص يبدأ برؤية مخصصة",
+      "screenshot": "kitchen-hero_mobile_p85.png"
     },
     {
       "sequence": "kitchen-hero",
       "viewport": "mobile",
-      "progress": "100%",
+      "progress": "99%",
       "canvasStatus": "VALID",
+      "overlayCount": 0,
       "overlayText": "None (between transitions)",
-      "screenshot": "kitchen-hero_mobile_p100.png"
+      "screenshot": "kitchen-hero_mobile_p99.png"
     },
     {
       "sequence": "bedrooms-luxury",
       "viewport": "mobile",
       "progress": "0%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "هدوء هندسي يلامس أرقى معايير الضيافة",
       "screenshot": "bedrooms-luxury_mobile_p0.png"
     },
     {
       "sequence": "bedrooms-luxury",
       "viewport": "mobile",
-      "progress": "25%",
+      "progress": "15%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "bedrooms-luxury_mobile_p25.png"
+      "overlayCount": 1,
+      "overlayText": "هدوء هندسي يلامس أرقى معايير الضيافة",
+      "screenshot": "bedrooms-luxury_mobile_p15.png"
     },
     {
       "sequence": "bedrooms-luxury",
       "viewport": "mobile",
       "progress": "50%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "دريسنج روم ذكي بإضاءة سحرية متصلة",
       "screenshot": "bedrooms-luxury_mobile_p50.png"
     },
     {
       "sequence": "bedrooms-luxury",
       "viewport": "mobile",
-      "progress": "75%",
+      "progress": "85%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "bedrooms-luxury_mobile_p75.png"
+      "overlayCount": 1,
+      "overlayText": "حوّل غرفة نومك إلى جناح فندقي فاخر",
+      "screenshot": "bedrooms-luxury_mobile_p85.png"
     },
     {
       "sequence": "bedrooms-luxury",
       "viewport": "mobile",
-      "progress": "100%",
+      "progress": "99%",
       "canvasStatus": "VALID",
+      "overlayCount": 0,
       "overlayText": "None (between transitions)",
-      "screenshot": "bedrooms-luxury_mobile_p100.png"
+      "screenshot": "bedrooms-luxury_mobile_p99.png"
     },
     {
       "sequence": "living-furniture",
       "viewport": "mobile",
       "progress": "0%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "حضور لافت يعبر عن فخامة منزلك",
       "screenshot": "living-furniture_mobile_p0.png"
     },
     {
       "sequence": "living-furniture",
       "viewport": "mobile",
-      "progress": "25%",
+      "progress": "15%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "living-furniture_mobile_p25.png"
+      "overlayCount": 1,
+      "overlayText": "حضور لافت يعبر عن فخامة منزلك",
+      "screenshot": "living-furniture_mobile_p15.png"
     },
     {
       "sequence": "living-furniture",
       "viewport": "mobile",
       "progress": "50%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "طاولات الترافرتين وكونسولات النحاس الفاخر",
       "screenshot": "living-furniture_mobile_p50.png"
     },
     {
       "sequence": "living-furniture",
       "viewport": "mobile",
-      "progress": "75%",
+      "progress": "85%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "living-furniture_mobile_p75.png"
+      "overlayCount": 1,
+      "overlayText": "أثاث يُصنع ليكون إرثاً تتوارثه العائلة",
+      "screenshot": "living-furniture_mobile_p85.png"
     },
     {
       "sequence": "living-furniture",
       "viewport": "mobile",
-      "progress": "100%",
+      "progress": "99%",
       "canvasStatus": "VALID",
+      "overlayCount": 0,
       "overlayText": "None (between transitions)",
-      "screenshot": "living-furniture_mobile_p100.png"
+      "screenshot": "living-furniture_mobile_p99.png"
     },
     {
       "sequence": "aluminum-kitchens",
       "viewport": "mobile",
       "progress": "0%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "ثورة هندسية في عالم المطابخ العصرية",
       "screenshot": "aluminum-kitchens_mobile_p0.png"
     },
     {
       "sequence": "aluminum-kitchens",
       "viewport": "mobile",
-      "progress": "25%",
+      "progress": "15%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "aluminum-kitchens_mobile_p25.png"
+      "overlayCount": 1,
+      "overlayText": "ثورة هندسية في عالم المطابخ العصرية",
+      "screenshot": "aluminum-kitchens_mobile_p15.png"
     },
     {
       "sequence": "aluminum-kitchens",
       "viewport": "mobile",
       "progress": "50%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "واجهات زجاجية عاكسة ومقابض جولا خفية",
       "screenshot": "aluminum-kitchens_mobile_p50.png"
     },
     {
       "sequence": "aluminum-kitchens",
       "viewport": "mobile",
-      "progress": "75%",
+      "progress": "85%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "aluminum-kitchens_mobile_p75.png"
+      "overlayCount": 1,
+      "overlayText": "الجمع الأكمل بين الصلابة الفائقة والأناقة المعاصرة",
+      "screenshot": "aluminum-kitchens_mobile_p85.png"
     },
     {
       "sequence": "aluminum-kitchens",
       "viewport": "mobile",
-      "progress": "100%",
+      "progress": "99%",
       "canvasStatus": "VALID",
+      "overlayCount": 0,
       "overlayText": "None (between transitions)",
-      "screenshot": "aluminum-kitchens_mobile_p100.png"
+      "screenshot": "aluminum-kitchens_mobile_p99.png"
     },
     {
       "sequence": "cladding-woodwork",
       "viewport": "mobile",
       "progress": "0%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "تحويل الجدران الصامتة إلى أعمال فنية",
       "screenshot": "cladding-woodwork_mobile_p0.png"
     },
     {
       "sequence": "cladding-woodwork",
       "viewport": "mobile",
-      "progress": "25%",
+      "progress": "15%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "cladding-woodwork_mobile_p25.png"
+      "overlayCount": 1,
+      "overlayText": "تحويل الجدران الصامتة إلى أعمال فنية",
+      "screenshot": "cladding-woodwork_mobile_p15.png"
     },
     {
       "sequence": "cladding-woodwork",
       "viewport": "mobile",
       "progress": "50%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "أبواب مخفية ممتدة حتى السقف بانسيابية تامة",
       "screenshot": "cladding-woodwork_mobile_p50.png"
     },
     {
       "sequence": "cladding-woodwork",
       "viewport": "mobile",
-      "progress": "75%",
+      "progress": "85%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "cladding-woodwork_mobile_p75.png"
+      "overlayCount": 1,
+      "overlayText": "أضف دفء الخشب وأناقته إلى مساحتك",
+      "screenshot": "cladding-woodwork_mobile_p85.png"
     },
     {
       "sequence": "cladding-woodwork",
       "viewport": "mobile",
-      "progress": "100%",
+      "progress": "99%",
       "canvasStatus": "VALID",
+      "overlayCount": 0,
       "overlayText": "None (between transitions)",
-      "screenshot": "cladding-woodwork_mobile_p100.png"
+      "screenshot": "cladding-woodwork_mobile_p99.png"
     },
     {
       "sequence": "office-executive",
       "viewport": "mobile",
       "progress": "0%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "مساحات قيادية تليق بصناع القرار",
       "screenshot": "office-executive_mobile_p0.png"
     },
     {
       "sequence": "office-executive",
       "viewport": "mobile",
-      "progress": "25%",
+      "progress": "15%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "office-executive_mobile_p25.png"
+      "overlayCount": 1,
+      "overlayText": "مساحات قيادية تليق بصناع القرار",
+      "screenshot": "office-executive_mobile_p15.png"
     },
     {
       "sequence": "office-executive",
       "viewport": "mobile",
       "progress": "50%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
+      "overlayCount": 1,
+      "overlayText": "كراسي طبية مريحة وحلول كابلات ذكية مخفية",
       "screenshot": "office-executive_mobile_p50.png"
     },
     {
       "sequence": "office-executive",
       "viewport": "mobile",
-      "progress": "75%",
+      "progress": "85%",
       "canvasStatus": "VALID",
-      "overlayText": "None (between transitions)",
-      "screenshot": "office-executive_mobile_p75.png"
+      "overlayCount": 1,
+      "overlayText": "جهّز مقر شركتك بأعلى معايير الفخامة",
+      "screenshot": "office-executive_mobile_p85.png"
     },
     {
       "sequence": "office-executive",
       "viewport": "mobile",
-      "progress": "100%",
+      "progress": "99%",
       "canvasStatus": "VALID",
+      "overlayCount": 0,
       "overlayText": "None (between transitions)",
-      "screenshot": "office-executive_mobile_p100.png"
+      "screenshot": "office-executive_mobile_p99.png"
     }
   ]
 }
