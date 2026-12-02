@@ -1,9 +1,11 @@
 import { spawn } from "child_process";
 import fs from "fs";
 
-const scriptToRun = process.argv[2] || "scripts/visual-check-sequences.mjs";
+const args = process.argv.slice(2);
+const scriptToRun = args[0] || "scripts/visual-check-sequences.mjs";
+const scriptArgs = args.slice(1);
 
-console.log(`Starting Next.js production server for: ${scriptToRun}`);
+console.log(`Starting Next.js production server for: ${scriptToRun} ${scriptArgs.join(" ")}`);
 const server = spawn("npx", ["next", "start", "-p", "3000"], {
   stdio: "inherit",
   shell: true,
@@ -32,8 +34,8 @@ async function main() {
     process.exit(1);
   }
 
-  console.log(`Running: node ${scriptToRun}`);
-  const child = spawn("node", [scriptToRun], {
+  console.log(`Running: node ${scriptToRun} ${scriptArgs.join(" ")}`);
+  const child = spawn("node", [scriptToRun, ...scriptArgs], {
     stdio: "inherit",
     shell: true,
     env: { ...process.env, PORT: "3000" },

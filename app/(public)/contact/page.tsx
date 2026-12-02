@@ -68,15 +68,19 @@ export default function ContactPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
+    <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
       {/* Header */}
-      <div className="text-center space-y-4 max-w-3xl mx-auto">
+      <div className="text-center space-y-5 max-w-3xl mx-auto">
         <Reveal variant="down" priority={true}>
-          <span className="text-xs font-bold text-gold uppercase tracking-widest block">
+          <span
+            className={`text-xs font-bold text-gold block ${
+              language === "en" ? "uppercase tracking-widest" : ""
+            }`}
+          >
             {language === "ar" ? "تواصل دائم ومباشر" : "Direct Communication"}
           </span>
         </Reveal>
-        <h1 className="text-3xl sm:text-5xl font-extrabold text-espresso">
+        <h1 className={`page-display-h1 font-extrabold text-espresso ${language === "ar" ? "leading-[1.38]" : "leading-[1.15]"}`}>
           <SplitText
             priority={true}
             text={language === "ar" ? "نحن في خدمتك دائمًا 24/7" : "Always At Your Service 24/7"}
@@ -108,7 +112,7 @@ export default function ContactPage() {
                   <h2 className="text-xl font-bold text-cream">
                     {language === "ar" ? "خدمة أونلاين وتوريد مباشر لكافة المحافظات" : "Online Service & Nationwide Assembly"}
                   </h2>
-                  <p className="text-xs text-cream/70 leading-relaxed pt-1">
+                  <p className="text-xs text-cream/85 leading-relaxed pt-1">
                     {language === "ar"
                       ? "نعمل بدون معرض ثابت لنوفر لك أعلى خامة بأفضل تكلفة تنفيذية. ينتقل مهندسنا المتخصص إليك لرفع المقاسات بالليزر واطلاعك على عينات الأخشاب والرخام في موقعك."
                       : "We operate direct-to-client without showroom markups. Our engineer visits your site for laser spatial measurements and presents real finish samples directly to you."}
@@ -329,7 +333,7 @@ export default function ContactPage() {
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full py-3.5 rounded-xl bg-gold text-espresso font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:bg-gold-light transition-all shadow-lg disabled:opacity-50 active:scale-95"
+                      className="w-full py-3.5 rounded-xl bg-gold-light text-espresso font-bold text-xs flex items-center justify-center gap-2 hover:bg-cream transition-all shadow-lg disabled:opacity-50 active:scale-95"
                     >
                       <Send className="w-4 h-4" />
                       <span>

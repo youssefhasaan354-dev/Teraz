@@ -35,14 +35,22 @@ export default function ProductsPage() {
       : products.filter((p) => p.categoryId === selectedCategory);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
-      <div className="text-center space-y-4 max-w-3xl mx-auto">
+    <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+      <div className="text-center space-y-5 max-w-3xl mx-auto">
         <Reveal variant="down" priority={true}>
-          <span className="text-xs font-bold text-gold uppercase tracking-widest block">
+          <span
+            className={`text-xs font-bold text-gold block ${
+              language === "en" ? "uppercase tracking-widest" : ""
+            }`}
+          >
             {language === "ar" ? "كتالوج التصاميم الفاخرة" : "Bespoke Collection"}
           </span>
         </Reveal>
-        <h1 className="text-3xl sm:text-5xl font-extrabold text-espresso">
+        <h1
+          className={`page-display-h1 font-extrabold text-espresso ${
+            language === "ar" ? "leading-[1.38]" : "leading-[1.15]"
+          }`}
+        >
           <SplitText
             priority={true}
             text={
@@ -53,7 +61,7 @@ export default function ProductsPage() {
           />
         </h1>
         <Reveal variant="up" delay={0.15}>
-          <p className="text-sm sm:text-base text-taupe leading-relaxed">
+          <p className="prose-measure mx-auto text-sm sm:text-base text-taupe leading-relaxed">
             {language === "ar"
               ? "تصفح مجموعة تصاميم المطابخ، تجاليد الكلادينج، والأثاث الراقي. كل قطعة تُصنع بمقاسات وألوان وخامات مخصصة بالكامل."
               : "Explore our curated catalog of custom kitchens, wall claddings, and furniture. Each piece is engineered to bespoke dimensions and finishes."}
@@ -66,7 +74,7 @@ export default function ProductsPage() {
       </div>
 
       {/* Category Filter Pills with Layout Indicator */}
-      <div className="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar pb-2">
+      <div className="flex flex-wrap items-center justify-center gap-2 pb-2">
         <button
           onClick={() => setSelectedCategory("all")}
           className={`relative px-5 py-2 rounded-full text-xs font-bold transition-colors ${

@@ -1,7 +1,14 @@
-/* eslint-disable @next/next/no-page-custom-font */
 import type { Metadata } from "next";
 import "./globals.css";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
+import {
+  ibmPlexSansArabic,
+  amiriHeading,
+  notoNaskhHeading,
+  cormorantGaramond,
+  manropeBody,
+  arefRuqaaAccent,
+} from "./fonts";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://teraz-eg.vercel.app";
 
@@ -54,20 +61,18 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const fontVars = [
+    ibmPlexSansArabic.variable,
+    amiriHeading.variable,
+    notoNaskhHeading.variable,
+    cormorantGaramond.variable,
+    manropeBody.variable,
+    arefRuqaaAccent.variable,
+  ].join(" ");
+
   return (
-    <html lang="ar" dir="rtl">
+    <html lang="ar" dir="rtl" className={fontVars}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="preload"
-          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap"
-          as="style"
-        />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap"
-        />
         <link rel="icon" href="/brand/logo-mark.svg" type="image/svg+xml" />
         <link
           rel="preload"

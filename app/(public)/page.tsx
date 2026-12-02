@@ -165,10 +165,10 @@ export default function HomePage() {
       {/* ============================================================ */}
       {/* 3. BRAND EDITORIAL INTRO & CRAFTSMANSHIP (SCRUB HIGHLIGHT)   */}
       {/* ============================================================ */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-6 space-y-6">
-            <span className="text-xs font-bold text-gold uppercase tracking-widest block">
+            <span className={`text-xs font-bold text-gold block ${language === "en" ? "uppercase tracking-widest" : ""}`}>
               {language === "ar" ? "فلسفة طِراز (TERAZ)" : "The TERAZ Philosophy"}
             </span>
 
@@ -268,7 +268,7 @@ export default function HomePage() {
       {/* ============================================================ */}
       {/* 5. FEATURED PROJECTS (HORIZONTAL SCROLL)                     */}
       {/* ============================================================ */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
         <HorizontalScroll projects={projects} />
       </section>
 
@@ -286,7 +286,7 @@ export default function HomePage() {
       {/* ============================================================ */}
       <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center space-y-3 mb-8">
-          <span className="text-xs font-bold text-gold uppercase tracking-widest">
+          <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
             {language === "ar" ? "المقارنة الحية" : "Visual Transformation"}
           </span>
           <h2 className="text-3xl font-bold text-espresso">
@@ -324,9 +324,9 @@ export default function HomePage() {
       {/* ============================================================ */}
       {/* 7. INTERACTIVE KITCHEN CONFIGURATOR                          */}
       {/* ============================================================ */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center space-y-3 mb-10">
-          <span className="text-xs font-bold text-gold uppercase tracking-widest">
+          <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
             {language === "ar" ? "المحاكي التفاعلي الذكي" : "Interactive Studio"}
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-espresso">
@@ -354,9 +354,9 @@ export default function HomePage() {
       {/* ============================================================ */}
       {/* 8. OUR SEAMLESS PROCESS (WITH VERTICAL LINE DRAW)             */}
       {/* ============================================================ */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center space-y-3 mb-12">
-          <span className="text-xs font-bold text-gold uppercase tracking-widest">
+          <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
             {language === "ar" ? "خطوات العمل المنظمة" : "Our Seamless Workflow"}
           </span>
           <h2 className="text-3xl sm:text-4xl font-bold text-espresso">
@@ -473,16 +473,16 @@ export default function HomePage() {
           {language === "ar" ? "أرقام وإنجازات طراز" : "Key Milestones & Numbers"}
         </h2>
         <div className="absolute inset-0 bg-gold/5 pointer-events-none" />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
             {stats.map((s) => (
               <div key={s.id} className="space-y-2">
-                <div className="text-4xl sm:text-5xl font-bold font-serif text-gold-gradient">
+                <div className="text-4xl sm:text-5xl font-bold font-serif text-gold-light">
                   <Counter to={s.value} suffix={s.suffix} />
                 </div>
                 <h3 className="text-xs sm:text-sm font-bold text-cream">{localize(s.label)}</h3>
                 {s.description && (
-                  <p className="text-[11px] text-cream/60 max-w-[180px] mx-auto">
+                  <p className="text-xs text-cream/85 max-w-[200px] mx-auto leading-relaxed">
                     {localize(s.description)}
                   </p>
                 )}
@@ -495,10 +495,10 @@ export default function HomePage() {
       {/* ============================================================ */}
       {/* 10. CLIENT TESTIMONIALS (WITH SMOOTH SLIDER)                */}
       {/* ============================================================ */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-12">
           <div className="text-center sm:text-start space-y-2">
-            <span className="text-xs font-bold text-gold uppercase tracking-widest">
+            <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
               {language === "ar" ? "شهادات نعتز بها" : "Client Voices"}
             </span>
             <h2 className="text-3xl font-bold text-espresso">
@@ -563,7 +563,7 @@ export default function HomePage() {
       {/* ============================================================ */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center space-y-3 mb-10">
-          <span className="text-xs font-bold text-gold uppercase tracking-widest">
+          <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
             {language === "ar" ? "الأسئلة الشائعة" : "Frequently Asked Questions"}
           </span>
           <h2 className="text-3xl font-bold text-espresso">
@@ -607,7 +607,7 @@ export default function HomePage() {
       {/* ============================================================ */}
       {/* 12. FINAL CTA BANNER (PARALLAX + PULSE)                     */}
       {/* ============================================================ */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+      <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 pb-12">
         <Reveal
           variant="clip"
           className="relative rounded-3xl overflow-hidden bg-espresso text-cream p-8 sm:p-14 lg:p-16 border border-gold/40 shadow-2xl text-center space-y-6"
@@ -627,11 +627,11 @@ export default function HomePage() {
           </div>
 
           <div className="relative z-10 max-w-2xl mx-auto space-y-6">
-            <span className="text-xs font-bold text-gold-light uppercase tracking-widest inline-block">
+            <span className={`text-xs font-bold text-gold-light inline-block ${language === "en" ? "uppercase tracking-widest" : ""}`}>
               {language === "ar" ? "ابدأ اليوم • عِش الأناقة" : "Begin Today • Live in Elegance"}
             </span>
 
-            <h2 className="text-3xl sm:text-5xl font-extrabold text-cream leading-tight">
+            <h2 className={`page-display-h1 font-extrabold text-cream ${language === "ar" ? "leading-[1.35]" : "leading-[1.15]"}`}>
               <SplitText
                 text={
                   language === "ar"
@@ -641,7 +641,7 @@ export default function HomePage() {
               />
             </h2>
 
-            <p className="text-sm sm:text-base text-cream/80">
+            <p className="prose-measure mx-auto text-sm sm:text-base text-cream/85">
               {language === "ar"
                 ? "تواصل مع مهندسينا الآن لطلب المعاينة المجانية، رفع المقاسات الهندسية، والحصول على عرض سعر مفصل."
                 : "Connect with our engineering team now for a free spatial survey, consultation, and tailored estimate."}
@@ -651,7 +651,7 @@ export default function HomePage() {
               <Magnetic strength={0.3}>
                 <Link
                   href="/quote"
-                  className="px-8 py-3.5 rounded-full bg-gold text-espresso font-bold text-xs uppercase tracking-wider hover:bg-gold-light transition-all flex items-center gap-2 shadow-xl pulse-gold active:scale-95"
+                  className="px-8 py-3.5 rounded-full bg-gold-light text-espresso font-bold text-xs hover:bg-cream transition-all flex items-center gap-2 shadow-xl pulse-gold active:scale-95"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>{language === "ar" ? "طلب عرض سعر ومقايسة مجانية" : "Request a Quote & Survey"}</span>

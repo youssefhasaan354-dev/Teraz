@@ -49,9 +49,11 @@ const config: Config = {
         },
       },
       fontFamily: {
-        arabic: ["Cairo", "Tajawal", "sans-serif"],
-        display: ["Playfair Display", "Cormorant Garamond", "Georgia", "serif"],
-        sans: ["Cairo", "Inter", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        arabic: ["var(--font-ar-body)", "system-ui", "sans-serif"],
+        display: ["var(--font-ar-heading)", "var(--font-en-serif)", "Georgia", "serif"],
+        serif: ["var(--font-ar-heading)", "var(--font-en-serif)", "Georgia", "serif"],
+        sans: ["var(--font-ar-body)", "var(--font-en-body)", "system-ui", "sans-serif"],
+        accent: ["var(--font-ar-ruqaa)", "var(--font-ar-heading)", "serif"],
       },
       animation: {
         "spin-slow": "spin 20s linear infinite",

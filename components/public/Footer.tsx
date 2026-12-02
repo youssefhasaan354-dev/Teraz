@@ -78,7 +78,7 @@ export function Footer() {
             </div>
 
             {/* Online only notice */}
-            <p className="text-xs text-cream/50 pt-1">
+            <p className="text-xs text-cream/80 pt-1">
               {language === "ar"
                 ? "نخدمكم بنظام الأونلاين والتوريد المباشر — نوصّل ونركّب في جميع محافظات مصر."
                 : "Serving you online with direct nationwide delivery & assembly across Egypt."}
@@ -87,10 +87,10 @@ export function Footer() {
 
           {/* Column 2: Categories */}
           <Reveal variant="up" staggerIndex={1}>
-            <h3 className="text-xs font-bold uppercase tracking-widest text-gold-light mb-4">
+            <h3 className={`text-xs font-bold text-gold-light mb-4 ${language === "en" ? "uppercase tracking-widest" : ""}`}>
               {language === "ar" ? "أقسامنا" : "Disciplines"}
             </h3>
-            <ul className="space-y-2.5 text-sm text-cream/70">
+            <ul className="space-y-2.5 text-sm text-cream/85">
               {categories.map((c) => (
                 <li key={c.id}>
                   <Link
@@ -98,7 +98,7 @@ export function Footer() {
                     className="hover:text-gold-light transition-colors flex items-center justify-between group"
                   >
                     <span>{localize(c.name)}</span>
-                    <span className="opacity-0 group-hover:opacity-100 transition-opacity text-xs text-gold">
+                    <span className="opacity-0 group-hover:opacity-100 transition-opacity text-xs text-gold-light">
                       →
                     </span>
                   </Link>
@@ -109,17 +109,17 @@ export function Footer() {
 
           {/* Column 3: Quick Links */}
           <Reveal variant="up" staggerIndex={2}>
-            <h3 className="text-xs font-bold uppercase tracking-widest text-gold-light mb-4">
+            <h3 className={`text-xs font-bold text-gold-light mb-4 ${language === "en" ? "uppercase tracking-widest" : ""}`}>
               {language === "ar" ? "روابط سريعة" : "Quick Links"}
             </h3>
-            <ul className="space-y-2.5 text-sm text-cream/70">
+            <ul className="space-y-2.5 text-sm text-cream/85">
               <li>
                 <Link href="/projects" className="hover:text-gold-light transition-colors">
                   {language === "ar" ? "أعمالنا المنفذة" : "Our Portfolio"}
                 </Link>
               </li>
               <li>
-                <Link href="/configurator" className="hover:text-gold-light transition-colors text-gold">
+                <Link href="/configurator" className="hover:text-cream transition-colors text-gold-light font-semibold">
                   {language === "ar" ? "محاكي تصميم المطابخ" : "Kitchen Configurator"}
                 </Link>
               </li>
@@ -210,7 +210,7 @@ export function Footer() {
         </RevealStagger>
 
         {/* Bottom Bar: Copyright & Back to Top with Circular Progress */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-cream/50">
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-cream/80">
           <p>
             {language === "ar"
               ? "جميع الحقوق محفوظة © طراز للأثاث والمطابخ (TERAZ) 2026. عِش الأناقة."
@@ -229,7 +229,7 @@ export function Footer() {
             <button
               onClick={scrollToTop}
               aria-label={language === "ar" ? "العودة إلى أعلى الصفحة" : "Scroll to top of page"}
-              className="relative w-11 h-11 min-h-[44px] min-w-[44px] rounded-full bg-cream/10 border border-gold/40 flex items-center justify-center text-gold hover:bg-gold hover:text-espresso transition-all shadow-md active:scale-95 group"
+              className="relative w-11 h-11 min-h-[44px] min-w-[44px] rounded-full bg-cream/10 border border-gold-light/40 flex items-center justify-center text-gold-light hover:bg-gold-light hover:text-espresso transition-all shadow-md active:scale-95 group"
             >
               <svg className="w-11 h-11 absolute inset-0 -rotate-90 pointer-events-none" viewBox="0 0 36 36">
                 <circle

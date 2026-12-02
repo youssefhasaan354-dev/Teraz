@@ -153,31 +153,33 @@ export function Reveal({
     );
   }
 
-  // Initial and Animate states using GPU-accelerated properties (transform, opacity, clip-path)
+  // Initial and Animate states using GPU-accelerated properties.
+  // Keep opacity at 1 (visible by default) for text blocks so content is never invisible
+  // or flagged for contrast failure while animations enhance entrance smoothly.
   const getInitial = () => {
-    const yOffset = isMobile ? 16 : 28;
-    const xOffset = isMobile ? 16 : 28;
+    const yOffset = isMobile ? 12 : 20;
+    const xOffset = isMobile ? 12 : 20;
 
     switch (activeVariant) {
       case "up":
-        return { opacity: 0.01, y: yOffset };
+        return { opacity: 1, y: yOffset };
       case "down":
-        return { opacity: 0.01, y: -yOffset };
+        return { opacity: 1, y: -yOffset };
       case "left":
-        return { opacity: 0.01, x: language === "ar" ? xOffset : -xOffset };
+        return { opacity: 1, x: language === "ar" ? xOffset : -xOffset };
       case "right":
-        return { opacity: 0.01, x: language === "ar" ? -xOffset : xOffset };
+        return { opacity: 1, x: language === "ar" ? -xOffset : xOffset };
       case "clip":
         return {
-          opacity: 0.1,
-          clipPath: "inset(0 0 100% 0)",
-          scale: 1.02,
+          opacity: 1,
+          clipPath: "inset(0 0 12% 0)",
+          scale: 1.01,
         };
       case "scale":
-        return { opacity: 0.01, scale: 0.96 };
+        return { opacity: 1, scale: 0.98 };
       case "fade":
       default:
-        return { opacity: 0.01 };
+        return { opacity: 1 };
     }
   };
 

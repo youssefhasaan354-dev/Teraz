@@ -16,15 +16,19 @@ export default function AboutPage() {
   const { language } = useLanguage();
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
+    <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-16">
       {/* Hero Heading */}
-      <div className="text-center space-y-4 max-w-3xl mx-auto">
+      <div className="text-center space-y-5 max-w-3xl mx-auto">
         <Reveal variant="down" priority={true}>
-          <span className="text-xs font-bold text-gold uppercase tracking-widest block">
+          <span
+            className={`text-xs font-bold text-gold block ${
+              language === "en" ? "uppercase tracking-widest" : ""
+            }`}
+          >
             {language === "ar" ? "قصة طِراز وعراقة الحرفة" : "Our Heritage & Story"}
           </span>
         </Reveal>
-        <h1 className="text-3xl sm:text-5xl font-extrabold text-espresso">
+        <h1 className={`page-display-h1 font-extrabold text-espresso ${language === "ar" ? "leading-[1.38]" : "leading-[1.15]"}`}>
           <SplitText
             priority={true}
             text={language === "ar" ? "حيث تُصنع الفخامة بأيدي حرفيين مصريين" : "Quiet Luxury Handcrafted in Egypt"}
@@ -147,7 +151,7 @@ export default function AboutPage() {
           <h2 className="text-2xl sm:text-3xl font-bold text-cream">
             {language === "ar" ? "يسعدنا أن نكون جزءًا من تأثيث منزلك القادم" : "We Welcome the Honor of Crafting Your Home"}
           </h2>
-          <p className="text-xs sm:text-sm text-cream/70 max-w-xl mx-auto">
+          <p className="text-xs sm:text-sm text-cream/85 max-w-xl mx-auto">
             {language === "ar"
               ? "احصل على استشارة هندسية ومقايسة مجانية لمساحتك اليوم."
               : "Book a complimentary laser spatial survey and consultation today."}
@@ -156,7 +160,7 @@ export default function AboutPage() {
             <Magnetic strength={0.3}>
               <Link
                 href="/quote"
-                className="inline-flex items-center gap-2 px-8 py-3 rounded-full bg-gold text-espresso font-bold text-xs uppercase tracking-wider hover:bg-gold-light transition-all shadow-xl active:scale-95 pulse-gold"
+                className="inline-flex items-center gap-2 px-8 py-3 rounded-full bg-gold-light text-espresso font-bold text-xs hover:bg-cream transition-all shadow-xl active:scale-95 pulse-gold"
               >
                 <Sparkles className="w-3.5 h-3.5 text-espresso" />
                 <span>{language === "ar" ? "اطلب عرض سعر مجاني" : "Request Free Quote"}</span>

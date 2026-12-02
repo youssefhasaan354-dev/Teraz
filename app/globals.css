@@ -11,14 +11,15 @@
   --rgb-cream-light: 250 247 242;
   --color-cream-dark: #EDE3D3;
   --rgb-cream-dark: 237 227 211;
-  --color-gold: #825A24; /* Accessible high-contrast warm bronze gold on cream (WCAG AA compliant >= 4.6:1) */
-  --rgb-gold: 130 90 36;
+  --color-gold: #78511E; /* High-contrast antique bronze on cream & cream-dark (>= 5.3:1 WCAG AA) */
+  --rgb-gold: 120 81 30;
   --color-gold-accent: #B38B54; /* Signature brushed gold for dark backgrounds & hairlines */
   --rgb-gold-accent: 179 139 84;
   --color-gold-light: #D9B97E;
   --rgb-gold-light: 217 185 126;
-  --color-taupe: #5C4B3A; /* High-contrast readable taupe on cream (contrast ratio >= 5.5:1) */
-  --rgb-taupe: 92 75 58;
+  --color-taupe: #544434; /* High-contrast warm taupe on cream & cream-dark (>= 7.4:1) */
+  --rgb-taupe: 84 68 52;
+  --font-ar-heading: var(--font-ar-amiri);
   --radius-luxury: 12px;
 }
 
@@ -51,10 +52,74 @@ html.lenis, html.lenis body {
 body {
   background-color: var(--color-cream);
   color: var(--color-espresso);
-  font-family: var(--font-cairo), 'Cairo', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-ar-body), var(--font-en-body), system-ui, -apple-system, sans-serif;
+  font-size: clamp(1rem, 0.96rem + 0.25vw, 1.125rem);
+  line-height: 1.75;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+[dir="ltr"] body {
+  font-family: var(--font-en-body), system-ui, -apple-system, sans-serif;
+  line-height: 1.65;
+}
+
+/* Luxury Editorial Headings & Prose Rules */
+h1, h2, h3, .font-serif, .font-display {
+  font-family: var(--font-ar-heading), var(--font-en-serif), Georgia, serif;
+  text-wrap: balance;
+}
+
+[dir="ltr"] h1, [dir="ltr"] h2, [dir="ltr"] h3, [dir="ltr"] .font-serif, [dir="ltr"] .font-display {
+  font-family: var(--font-en-serif), Georgia, serif;
+}
+
+[dir="rtl"] h1 {
+  line-height: 1.38;
+}
+
+[dir="rtl"] h2, [dir="rtl"] h3 {
+  line-height: 1.42;
+}
+
+[dir="ltr"] h1 {
+  line-height: 1.15;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* NEVER apply letter-spacing to Arabic text (preserves cursive letter joining) */
+[dir="rtl"] h1,
+[dir="rtl"] h2,
+[dir="rtl"] h3,
+[dir="rtl"] h4,
+[dir="rtl"] p,
+[dir="rtl"] span,
+[dir="rtl"] a,
+[dir="rtl"] button,
+[dir="rtl"] li,
+[dir="rtl"] label {
+  letter-spacing: 0 !important;
+}
+
+[dir="rtl"] .font-mono,
+[dir="rtl"] [dir="ltr"] {
+  letter-spacing: 0.04em !important;
+}
+
+.hero-display-h1 {
+  font-size: clamp(2.1rem, 4.6vw, 4.25rem);
+}
+
+.page-display-h1 {
+  font-size: clamp(2rem, 4vw, 3.35rem);
+}
+
+.prose-measure {
+  max-width: 65ch;
 }
 
 /* Text Selection */

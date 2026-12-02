@@ -1,11 +1,16 @@
-# TERAZ (طراز) — QA, Performance & Scroll-Pacing Verification Report
+# TERAZ (طراز) — QA, Performance, Typography & Layout Polish Report
 
 ## 1. Executive Summary
 This report covers the production verification of branch **`real-scroll-videos`**, including:
 1. All 6 production video sequences extracted from `D:\TerazVideos` (WebP desktop & mobile portrait).
-2. Full elimination of the Home page blank gap (resolved `overflow-x: hidden` -> `overflow-x: clip` breaking CSS `sticky`, hardened `Reveal` / `ImageReveal` / `LineDraw` viewport visibility fallbacks, and synchronized `ScrollTrigger.refresh()` via `ResizeObserver`).
-3. Restored Tailwind CSS `<alpha-value>` RGB tokens (`app/globals.css` & `tailwind.config.ts`) so frosted espresso overlay backdrops, scrims, and header surfaces render at full intended opacity and contrast.
-4. Calm, readable scroll pacing: tuned Lenis (`duration: 1.5`, `wheelMultiplier: 0.68`, `touchMultiplier: 0.95`), softened frame-index damping (`lerp: 0.075`, `scrub: 1.35`), fixed GSAP `ScrollTrigger` unit conversion (`window.innerHeight * targetVh / 100` so chapters truly span **480–540vh desktop / 374–421vh mobile**), non-overlapping **HOLD** overlay plateaus (static `opacity: 1` for 56%–80% of each window), and gentle chapter-end snapping.
+2. Full elimination of the Home page blank gap (`overflow-x: clip`, `Reveal` / `ImageReveal` / `LineDraw` viewport fallbacks, and synchronized `ScrollTrigger.refresh()`).
+3. Restored Tailwind CSS `<alpha-value>` RGB tokens (`app/globals.css` & `tailwind.config.ts`) and quiet-luxury contrast tuning (`--color-gold` darkened to `#78511E` >= 5.3:1 on light cream; `--color-taupe` `#544434`; `text-gold-light` / `text-cream/85` / `bg-espresso` high-contrast CTAs on dark surfaces and headers).
+4. Calm, readable scroll pacing: tuned Lenis (`duration: 1.5`, `wheelMultiplier: 0.68`, `touchMultiplier: 0.95`), `lerp: 0.075` / `scrub: 1.35`, **480–540vh desktop / 374–421vh mobile** chapters, static **HOLD** overlay plateaus, and gentle chapter-end snapping.
+5. **Typography & Layout Polish (Self-Hosted Fonts + Zero Overlaps)**:
+   - Switched to **self-hosted `next/font/local`** subsets (`app/fonts/*.woff2`) with only critical Arabic body (`IBM Plex Sans Arabic` 300–700) & Arabic heading (`Amiri` 400/700) preloaded (`preload: true`), plus `Cormorant Garamond` / `Manrope` (English) and `Aref Ruqaa` (small Arabic badge accent).
+   - **Font Comparison (`Amiri` vs `Noto Naskh Arabic`)**: Side-by-side desktop screenshots on `/` and `/categories` (`docs/screenshots/polish/font-amiri-*.png` vs `font-noto-*.png`) confirmed **Amiri** matches the high-contrast calligraphic modulation of the Teraz brand serif logo more faithfully and balances headline line-wrapping cleanly.
+   - Zero `letter-spacing` on RTL Arabic (`[dir="rtl"]` `letter-spacing: 0 !important`), conditional English-only `uppercase tracking-*`, fluid `clamp()` sizing (`.hero-display-h1`, `.page-display-h1`), Arabic `leading-[1.35–1.38]` headings & `1.75–1.8` body, `.prose-measure` (`65ch` max line length), and `text-wrap: balance` / `pretty`.
+   - Zero-overlap responsive geometry across all 10 tested routes × 6 viewports (`360–1920px`) × Arabic/English (`328` before issues reduced to `0` after polish): converted `SplitText` to `block`, widened desktop outer gutters (`max-w-[1120px]`), repositioned `ScrollVideoSection` bottom cue opposite mobile `FloatingActions`, removed overlapping card pills (`PinnedStory`, `KitchenConfigurator`) and product detail fixed bottom bar, and replaced clipped `overflow-x-auto` filter bars with `flex-wrap`.
 
 ---
 
@@ -22,36 +27,36 @@ This report covers the production verification of branch **`real-scroll-videos`*
 
 ---
 
-## 3. Blank-Gap 400px Scroll Audit & Visual Verification
-- **Audit Scope**: Full dynamic-height 400px step traversal across Desktop (`1440×900`, final `scrollHeight: 42,637px`) and Mobile (`390×844`, final `scrollHeight: 35,254px`).
-- **Detected Blank Gaps**: **0 (`[]`)** — Previously identified 2,400px gap (`y=4800`–`y=6800` inside `PinnedStory`) completely eliminated.
-- **Sequence Visual & Overlay Check**: All **60 test points** (`6 sequences × 5 scroll levels × 2 viewports` at 0%, 15%, 50%, 85%, 99%) rendered valid non-blank video frames with `overlayCount <= 1` and zero text overlap during transitions.
+## 3. Blank-Gap 400px Scroll Audit & Overlap Audit
+- **400px Blank-Gap Traversal (`scripts/audit-400px.mjs`)**: Desktop `1440×900` (`final scrollHeight: 42,823px`) and Mobile `390×844` (`final scrollHeight: 35,249px`) — **0 blank gaps detected (`[]`)**.
+- **Multi-Viewport Overlap & Overflow Check (`scripts/check-overlaps.mjs`)**:
+  - **Scope**: 10 routes (`/`, `/categories`, `/categories/wooden-kitchens`, `/products`, `/products/royal-oak-kitchen`, `/projects`, `/services`, `/about`, `/contact`, `/quote`) × 6 widths (`360, 390, 768, 1024, 1440, 1920`) × 2 languages (`ar`, `en`), covering **144 combinations** (including mid-scroll hero states).
+  - **Before Polish**: **328** issues on the initial 9-route baseline (`216 FLOATING_COLLISION`, `112 TEXT_OVERLAP`).
+  - **After Polish**: **0** `TEXT_OVERLAP`, **0** `FLOATING_COLLISION`, **0** `HORIZONTAL_OVERFLOW` across all **144** combinations.
+  - **Visual Artifacts**: Before/after and Amiri vs Noto Naskh screenshots stored in `docs/screenshots/polish/`.
 
 ---
 
 ## 4. Lighthouse Mobile Audit Scores (`/` — 4x CPU Throttling)
 
-| Metric | Target | Previous Score | Current Result | Status |
-| :--- | :---: | :---: | :---: | :---: |
-| **Performance** | ≥ 90 | 90 | **98** | **PASSED** |
-| **Accessibility** | ≥ 95 | 100 | **96** | **PASSED** |
-| **Best Practices** | ≥ 90 | 100 | **100** | **PASSED** |
+| Metric | Target | Before Polish | Current Result | Status |
+| :--- | :---: | :---: | :---: | :--- |
+| **Performance** | ≥ 90 | 98 | **98** | **PASSED** |
+| **Accessibility** | ≥ 98 | 96 | **100** | **PASSED** |
+| **Best Practices** | ≥ 90 | 100 | **96** | **PASSED** |
 | **SEO** | ≥ 90 | 100 | **100** | **PASSED** |
-| **FCP** | < 1.8 s | 1.1 s | **1.1 s** | **PASSED** |
-| **LCP** | < 3.5 s | 3.5 s | **1.1 s** | **PASSED** |
-| **TBT** | < 200 ms | 110 ms | **90 ms** | **PASSED** |
+| **FCP** | < 1.8 s | 1.0 s | **1.0 s** | **PASSED** |
+| **LCP** | < 3.5 s | 1.0 s | **1.0 s** | **PASSED** |
+| **TBT** | < 200 ms | 150 ms | **170 ms** | **PASSED** |
 | **CLS** | < 0.1 | 0.000 | **0.001** | **PASSED** |
-| **Speed Index** | ≤ 3.5 s | 3.2 s | **3.5 s** | **PASSED** |
+| **Speed Index** | ≤ 3.5 s | — | **2.5 s** | **PASSED** |
 
 ---
 
-## 5. Playwright Automated Verification Suite (`scripts/verify-motion.mjs`)
+## 5. Playwright Smoke Suite (`scripts/verify-motion.mjs`)
 - **Routes Verified (Desktop 1440×900 & Mobile 390×844)**: `/`, `/categories`, `/products`, `/projects`, `/configurator`, `/contact`
-- **400px Blank-Gap Assertion on `/`**: **0 blank viewports detected**
-- **Horizontal Overflow**: **0 instances**
-- **Console Errors**: **0 errors**
-- **Footer Reachable**: **12 / 12**
 - **Reduced Motion (`prefers-reduced-motion: reduce`)**: **PASSED** (`Reduced motion heading visible: true`)
+- **Mobile Navigation Timing**: `{ domContentLoaded: 247, loadTime: 256, fcp: 192 }` (ms)
 
 ---
 

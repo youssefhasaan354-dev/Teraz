@@ -2,27 +2,39 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { MessageCircle, Phone, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 export function FloatingActions() {
   const { language } = useLanguage();
+  const pathname = usePathname();
   const [isVisible, setIsVisible] = useState(true);
+  const [isWideDesktop, setIsWideDesktop] = useState(true);
+  const [isHeroZone, setIsHeroZone] = useState(true);
+
   useEffect(() => {
-    let lastY = 0;
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY;
-      if (currentScrollY > 400 && currentScrollY > lastY) {
-        setIsVisible(false); // hide on fast scroll down
-      } else {
-        setIsVisible(true);  // show on scroll up
-      }
-      lastY = currentScrollY;
+    if (typeof window === "undefined") return;
+
+    const updateLayout = () => {
+      const wide = window.innerWidth >= 1280;
+      setIsWideDesktop(wide);
+      const y = window.scrollY;
+      // On narrow/tablet screens (< 1280px), keep floating corner only in full-screen hero safe zone
+      // so it never overlaps scrolling product/category/form cards.
+      const hasVideoHero = pathname === "/" || pathname.startsWith("/categories/");
+      setIsHeroZone(hasVideoHero && y < 480);
+      setIsVisible(wide || (hasVideoHero && y < 480));
     };
 
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+    updateLayout();
+    window.addEventListener("scroll", updateLayout, { passive: true });
+    window.addEventListener("resize", updateLayout, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", updateLayout);
+      window.removeEventListener("resize", updateLayout);
+    };
+  }, [pathname]);
 
   const defaultMsg =
     language === "ar"
@@ -31,44 +43,51 @@ export function FloatingActions() {
 
   const whatsappUrl = `https://wa.me/201005423809?text=${encodeURIComponent(defaultMsg)}`;
 
+  const showFloatingCorner = isWideDesktop || isHeroZone;
+
   return (
-    <div
-      className={`fixed bottom-6 z-50 flex flex-col items-end gap-3 transition-all duration-300 ${
-        language === "ar" ? "left-6" : "right-6"
-      } ${isVisible ? "translate-y-0 opacity-100" : "translate-y-16 opacity-0 pointer-events-none"}`}
-    >
-      {/* Quote Floating Button */}
-      <Link
-        href="/quote"
-        className="group flex items-center gap-2 bg-espresso text-cream px-4 py-2.5 rounded-full shadow-2xl border border-gold/40 hover:border-gold hover:bg-black transition-all pulse-gold"
-      >
-        <Sparkles className="w-4 h-4 text-gold-light group-hover:rotate-12 transition-transform" />
-        <span className="text-xs font-semibold tracking-wide">
-          {language === "ar" ? "اطلب عرض سعر" : "Request Quote"}
-        </span>
-      </Link>
-
-      <div className="flex items-center gap-2.5">
-        {/* Direct Call Button */}
-        <a
-          href="tel:+201005423809"
-          aria-label="Call Teraz"
-          className="w-11 h-11 rounded-full bg-cream-dark text-espresso border border-gold/40 flex items-center justify-center shadow-lg hover:scale-110 hover:bg-gold hover:text-white transition-all"
+    <>
+      {showFloatingCorner && (
+        <div
+          data-floating-actions="true"
+          className={`fixed bottom-4 z-50 flex flex-col gap-2.5 transition-all duration-300 ${
+            language === "ar" ? "left-3 sm:left-4 items-start" : "right-3 sm:right-4 items-end"
+          } ${isVisible ? "translate-y-0 opacity-100" : "translate-y-16 opacity-0 pointer-events-none"}`}
         >
-          <Phone className="w-4 h-4" />
-        </a>
+          {/* Quote Floating Button */}
+          <Link
+            href="/quote"
+            className="group flex items-center gap-1.5 bg-espresso text-cream px-3.5 py-2 rounded-full shadow-2xl border border-gold-light/40 hover:border-gold-light hover:bg-black transition-all pulse-gold"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-gold-light group-hover:rotate-12 transition-transform shrink-0" />
+            <span className="text-xs font-semibold whitespace-nowrap">
+              {language === "ar" ? "اطلب عرض سعر" : "Request Quote"}
+            </span>
+          </Link>
 
-        {/* WhatsApp Button */}
-        <a
-          href={whatsappUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="WhatsApp Chat"
-          className="w-13 h-13 p-3 rounded-full bg-[#25D366] text-white flex items-center justify-center shadow-2xl hover:scale-110 hover:shadow-green-500/30 transition-all"
-        >
-          <MessageCircle className="w-6 h-6 fill-current" />
-        </a>
-      </div>
-    </div>
+          <div className="flex items-center gap-2">
+            {/* Direct Call Button */}
+            <a
+              href="tel:+201005423809"
+              aria-label="Call Teraz"
+              className="w-11 h-11 rounded-full bg-cream-dark text-espresso border border-gold/40 flex items-center justify-center shadow-lg hover:scale-110 hover:bg-gold hover:text-white transition-all"
+            >
+              <Phone className="w-4 h-4" />
+            </a>
+
+            {/* WhatsApp Button */}
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="WhatsApp Chat"
+              className="w-11 h-11 rounded-full bg-[#1F9D55] text-white flex items-center justify-center shadow-2xl hover:scale-110 hover:shadow-green-500/30 transition-all"
+            >
+              <MessageCircle className="w-5 h-5 fill-current" />
+            </a>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
