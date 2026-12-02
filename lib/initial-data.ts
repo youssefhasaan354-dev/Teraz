@@ -10,6 +10,7 @@ import {
   StatItem,
   ScrollSequenceManifest,
 } from "./types";
+import { MOTION_CONFIG } from "./motion-config";
 
 export const initialSiteSettings: SiteSettings = {
   brandName: {
@@ -961,7 +962,7 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
       pattern: "/sequences/kitchen-hero/frame-mob-%03d.webp",
     },
     poster: "/sequences/kitchen-hero/poster.webp",
-    scrollLengthVh: 540,
+    scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.hero.desktopVh,
     mobileMode: "scrub",
     enabled: true,
     assignedTo: "home_hero",
@@ -1014,7 +1015,7 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
       pattern: "/sequences/bedrooms-luxury/frame-mob-%03d.webp",
     },
     poster: "/sequences/bedrooms-luxury/poster.webp",
-    scrollLengthVh: 480,
+    scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
     mobileMode: "scrub",
     enabled: true,
     assignedTo: "home_chapter",
@@ -1067,7 +1068,7 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
       pattern: "/sequences/living-furniture/frame-mob-%03d.webp",
     },
     poster: "/sequences/living-furniture/poster.webp",
-    scrollLengthVh: 480,
+    scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
     mobileMode: "scrub",
     enabled: true,
     assignedTo: "home_chapter",
@@ -1120,7 +1121,7 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
       pattern: "/sequences/aluminum-kitchens/frame-mob-%03d.webp",
     },
     poster: "/sequences/aluminum-kitchens/poster.webp",
-    scrollLengthVh: 480,
+    scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
     mobileMode: "scrub",
     enabled: true,
     assignedTo: "home_chapter",
@@ -1173,7 +1174,7 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
       pattern: "/sequences/cladding-woodwork/frame-mob-%03d.webp",
     },
     poster: "/sequences/cladding-woodwork/poster.webp",
-    scrollLengthVh: 480,
+    scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
     mobileMode: "scrub",
     enabled: true,
     assignedTo: "home_chapter",
@@ -1226,7 +1227,7 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
       pattern: "/sequences/office-executive/frame-mob-%03d.webp",
     },
     poster: "/sequences/office-executive/poster.webp",
-    scrollLengthVh: 480,
+    scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
     mobileMode: "scrub",
     enabled: true,
     assignedTo: "home_chapter",

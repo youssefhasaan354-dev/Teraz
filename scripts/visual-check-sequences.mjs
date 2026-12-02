@@ -65,10 +65,12 @@ async function runVisualCheck() {
     ];
 
     const progressPoints = [
-      { pct: 0, label: "0%" },
-      { pct: 0.15, label: "15%" },
-      { pct: 0.50, label: "50%" },
-      { pct: 0.85, label: "85%" },
+      { pct: 0, label: "0%", expectHold: true },
+      { pct: 0.15, label: "15%", expectHold: true },
+      { pct: 0.32, label: "32%", expectGap: true },
+      { pct: 0.50, label: "50%", expectHold: true },
+      { pct: 0.66, label: "66%", expectGap: true },
+      { pct: 0.85, label: "85%", expectHold: true },
       { pct: 0.99, label: "99%" },
     ];
 
@@ -179,23 +181,34 @@ async function runVisualCheck() {
             }
           }, section);
 
-          // Check overlay visibility & non-overlap
+          // Check overlay visibility, static HOLD opacity & non-overlap
           const overlayCheck = await page.evaluate((el) => {
             const wrappers = el.querySelectorAll("[aria-hidden]");
             const visibleHeadlines = [];
+            const opacities = [];
             for (const w of wrappers) {
               const st = window.getComputedStyle(w);
-              if (st.visibility !== "hidden" && parseFloat(st.opacity) > 0.05) {
+              const op = parseFloat(st.opacity);
+              if (st.visibility !== "hidden" && op > 0.05) {
                 const h = w.querySelector("h1, h2, h3");
                 if (h) visibleHeadlines.push(h.innerText.trim());
+                opacities.push(Number(op.toFixed(2)));
               }
             }
-            return { visibleCount: visibleHeadlines.length, overlayText: visibleHeadlines.join(" | ") };
+            return {
+              visibleCount: visibleHeadlines.length,
+              overlayText: visibleHeadlines.join(" | "),
+              maxOpacity: opacities.length > 0 ? Math.max(...opacities) : 0,
+            };
           }, section);
 
           const shotName = `${seqId}_${vp.name}_p${Math.round(pt.pct * 100)}.png`;
           const shotPath = path.join(OUT_DIR, shotName);
           await page.screenshot({ path: shotPath });
+
+          const overlapError = overlayCheck.visibleCount > 1;
+          const holdError = Boolean(pt.expectHold && (overlayCheck.visibleCount !== 1 || overlayCheck.maxOpacity < 0.99));
+          const gapError = Boolean(pt.expectGap && overlayCheck.visibleCount !== 0);
 
           const record = {
             sequence: seqId,
@@ -203,12 +216,14 @@ async function runVisualCheck() {
             progress: pt.label,
             canvasStatus: canvasCheck.isBlank ? "BLANK_WARNING" : "VALID",
             overlayCount: overlayCheck.visibleCount,
+            maxOpacity: overlayCheck.maxOpacity,
             overlayText: overlayCheck.overlayText || "None (between transitions)",
+            holdStatus: overlapError ? "OVERLAP_ERROR" : holdError ? "HOLD_BROKEN" : gapError ? "GAP_LEAK" : "OK",
             screenshot: shotName,
           };
 
           sequenceReport.push(record);
-          console.log(`   [${pt.label}] Canvas: ${record.canvasStatus} | Overlay: "${record.overlayText}" -> ${shotName}`);
+          console.log(`   [${pt.label}] Canvas: ${record.canvasStatus} | Hold: ${record.holdStatus} (op=${record.maxOpacity}, cnt=${record.overlayCount}) | Overlay: "${record.overlayText}"`);
         }
       }
 
@@ -218,18 +233,28 @@ async function runVisualCheck() {
     console.log(`\n======================================================`);
     console.log(`Visual Check Summary:`);
     const blankWarnings = sequenceReport.filter((r) => r.canvasStatus === "BLANK_WARNING");
+    const holdIssues = sequenceReport.filter((r) => r.holdStatus !== "OK");
     if (blankWarnings.length > 0) {
       console.warn(`WARNING: ${blankWarnings.length} frames reported as blank:`);
       blankWarnings.forEach((w) => console.warn(` - ${w.sequence} @ ${w.progress} (${w.viewport})`));
     } else {
-      console.log(`✓ All 60 test points (6 sequences x 5 progress levels x 2 viewports) rendered valid video frames!`);
+      console.log(`✓ All ${sequenceReport.length} test points rendered valid video frames!`);
+    }
+    if (holdIssues.length > 0) {
+      console.error(`ERROR: ${holdIssues.length} overlay HOLD/overlap issues:`);
+      holdIssues.forEach((h) => console.error(` - ${h.sequence} @ ${h.progress} (${h.viewport}): ${h.holdStatus}`));
+    } else {
+      console.log(`✓ Overlay HOLD & non-overlap check PASSED across all ${sequenceReport.length} points!`);
     }
     console.log(`======================================================\n`);
 
     fs.writeFileSync(
       path.join(OUT_DIR, "visual_check_summary.json"),
-      JSON.stringify({ timestamp: new Date().toISOString(), totalChecked: sequenceReport.length, blankCount: blankWarnings.length, details: sequenceReport }, null, 2)
+      JSON.stringify({ timestamp: new Date().toISOString(), totalChecked: sequenceReport.length, blankCount: blankWarnings.length, holdIssueCount: holdIssues.length, details: sequenceReport }, null, 2)
     );
+    if (blankWarnings.length > 0 || holdIssues.length > 0) {
+      process.exit(1);
+    }
   } finally {
     if (browser) await browser.close();
     clearTimeout(watchdog);

@@ -38,6 +38,9 @@
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
       ]
     },
@@ -202,8 +205,8 @@
     "D:\\Teraz\\docs\\screenshots\\home-reduced-motion.png"
   ],
   "metrics": {
-    "domContentLoaded": 247,
-    "loadTime": 256,
-    "fcp": 192
+    "domContentLoaded": 246,
+    "loadTime": 254,
+    "fcp": 176
   }
 }

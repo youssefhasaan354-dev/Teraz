@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ChevronDown, ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { ScrollSequenceManifest, SequenceOverlay } from "@/lib/types";
+import { MOTION_CONFIG, getChapterScrollLengthVh } from "@/lib/motion-config";
 
 // Global Sequence Cache with LRU disposal (Max 6 active sequences decoded in memory)
 type FrameCache = {
@@ -65,16 +66,17 @@ function computeOverlayVisualState(
     return { opacity: 0, translateYOffset: 10, active: false };
   }
 
-  const span = Math.max(0.05, end - start);
-  const edge = Math.min(0.045, span * 0.22);
+  const overlayCfg = MOTION_CONFIG.scrollVideo.overlay;
+  const span = Math.max(overlayCfg.minSpan, end - start);
+  const edge = Math.min(overlayCfg.maxEdgeFade, span * overlayCfg.edgeRatioOfSpan);
 
   // Edge fade-in (skipped if this overlay sits at progress 0.00 so hero text shows on load)
   if (!isInitialVisible && progress < start + edge) {
     const t = Math.max(0, Math.min(1, (progress - start) / edge));
     return {
       opacity: t,
-      translateYOffset: (1 - t) * 12,
-      active: t > 0.15,
+      translateYOffset: (1 - t) * overlayCfg.enterTranslateY,
+      active: t > overlayCfg.activeOpacityThreshold,
     };
   }
 
@@ -83,12 +85,12 @@ function computeOverlayVisualState(
     const t = Math.max(0, Math.min(1, (end - progress) / edge));
     return {
       opacity: t,
-      translateYOffset: (1 - t) * -8,
-      active: t > 0.15,
+      translateYOffset: (1 - t) * overlayCfg.exitTranslateY,
+      active: t > overlayCfg.activeOpacityThreshold,
     };
   }
 
-  // Long static HOLD plateau (at least 56% - 80% of the overlay's progress window)
+  // Long static HOLD plateau (>= 56% of the overlay's progress window; well above 35%)
   return { opacity: 1, translateYOffset: 0, active: true };
 }
 
@@ -348,13 +350,14 @@ export function ScrollVideoSection({
       }
     };
 
-    // Animation Loop with Calm Luxury Damping (lerp factor ~0.075)
+    // Animation Loop with Centralized Luxury Damping
+    const { frameDamping, frameEpsilon } = MOTION_CONFIG.scrollVideo;
     const renderLoop = () => {
       if (!isMounted) return;
 
       const diff = targetProgress - lerpedProgress;
-      if (Math.abs(diff) > 0.0004) {
-        lerpedProgress += diff * 0.075;
+      if (Math.abs(diff) > frameEpsilon) {
+        lerpedProgress += diff * frameDamping;
       } else {
         lerpedProgress = targetProgress;
       }
@@ -405,9 +408,13 @@ export function ScrollVideoSection({
       const ScrollTrigger = stMod.ScrollTrigger;
       gsap.registerPlugin(ScrollTrigger);
 
-      const desktopVh = Math.max(480, manifest.scrollLengthVh || 480);
-      const mobileVh = Math.max(360, Math.round(desktopVh * 0.78));
-      const targetVh = isMobile ? mobileVh : desktopVh;
+      const targetVh = getChapterScrollLengthVh(
+        manifest.id,
+        isMobile,
+        manifest.scrollLengthVh,
+        manifest.assignedTo === "home_hero"
+      );
+      const { scrub, snap: snapCfg } = MOTION_CONFIG.scrollVideo;
 
       stInstance = ScrollTrigger.create({
         trigger: containerRef.current,
@@ -416,18 +423,18 @@ export function ScrollVideoSection({
         pin: true,
         pinSpacing: true,
         invalidateOnRefresh: true,
-        scrub: 1.35,
+        scrub,
         anticipatePin: 1,
         snap: {
           snapTo: (value: number) => {
-            if (value > 0 && value < 0.025) return 0;
-            if (value >= 0.84 && value <= 0.94) return 0.87;
-            if (value > 0.965 && value < 1) return 1;
+            if (value > 0 && value < snapCfg.startSnapBelow) return 0;
+            if (value >= snapCfg.ctaZoneStart && value <= snapCfg.ctaZoneEnd) return snapCfg.ctaStopProgress;
+            if (value > snapCfg.endSnapAbove && value < 1) return 1;
             return value;
           },
-          duration: { min: 0.25, max: 0.55 },
-          delay: 0.22,
-          ease: "power2.out",
+          duration: { min: snapCfg.durationMin, max: snapCfg.durationMax },
+          delay: snapCfg.delay,
+          ease: snapCfg.ease,
           inertia: false,
         },
         onUpdate: (self: any) => {

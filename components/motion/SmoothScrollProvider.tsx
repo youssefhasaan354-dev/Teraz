@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from "react";
 import { usePathname } from "next/navigation";
 import type Lenis from "lenis";
+import { MOTION_CONFIG } from "@/lib/motion-config";
 
 interface SmoothScrollContextType {
   lenis: Lenis | null;
@@ -72,13 +73,13 @@ export function SmoothScrollProvider({
       gsapRef = gsap;
 
       instance = new LenisClass({
-        duration: 1.5,
+        duration: MOTION_CONFIG.lenis.duration,
         easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // calm luxury deceleration
         orientation: "vertical",
         gestureOrientation: "vertical",
-        smoothWheel: true,
-        wheelMultiplier: 0.68,
-        touchMultiplier: 0.95,
+        smoothWheel: MOTION_CONFIG.lenis.smoothWheel,
+        wheelMultiplier: MOTION_CONFIG.lenis.wheelMultiplier,
+        touchMultiplier: MOTION_CONFIG.lenis.touchMultiplier,
         infinite: false,
       });
 
