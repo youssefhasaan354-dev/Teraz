@@ -1,19 +1,18 @@
-# TERAZ (طراز) — QA, Performance, Typography & Scroll Pacing Report
+# TERAZ (طراز) — QA, Performance, Typography & Hero Smoothness Report
 
 ## 1. Executive Summary
-This report covers the production verification of branch **`real-scroll-videos`**, including:
-1. All 6 production video sequences extracted from `D:\TerazVideos` (WebP desktop & mobile portrait).
-2. Full elimination of the Home page blank gap (`overflow-x: clip`, `Reveal` / `ImageReveal` / `LineDraw` viewport fallbacks, and synchronized `ScrollTrigger.refresh()`).
-3. Restored Tailwind CSS `<alpha-value>` RGB tokens (`app/globals.css` & `tailwind.config.ts`) and quiet-luxury contrast tuning (`--color-gold` darkened to `#78511E` >= 5.3:1 on light cream; `--color-taupe` `#544434`; `text-gold-light` / `text-cream/85` / `bg-espresso` high-contrast CTAs on dark surfaces and headers).
-4. **Centralized Snappier Luxury Scroll Pacing (`lib/motion-config.ts`)**:
-   - All scroll & scrollytelling tuning values moved into `lib/motion-config.ts` (`MOTION_CONFIG` + `getChapterScrollLengthVh()`):
-     - **Lenis Desktop**: `duration: 1.25` (from `1.5`), `wheelMultiplier: 0.85` (from `0.68`), `touchMultiplier: 1.1` (from `0.95`).
-     - **`ScrollVideoSection` Scrubbing**: `frameDamping: 0.10` (from `0.075`), `scrub: 1.1` (from `1.35`).
-     - **Pinned Chapter Lengths**: Hero (`kitchen-hero`) **420vh desktop / 330vh mobile**; Chapters `02–06` **370vh desktop / 290vh mobile**.
-     - **Overlay Hold & Gentle Snap**: static `opacity: 1` **HOLD** plateau covers >= 70% of each 0.30 progress window (`maxEdgeFade: 0.045`, `edgeRatioOfSpan: 0.22`, strictly above 35%), zero multi-overlay collisions, and gentle chapter-end snapping (`ctaZoneStart: 0.84` -> `ctaStopProgress: 0.87`, `endSnapAbove: 0.965`).
-5. **Typography & Layout Polish (Self-Hosted Fonts + Zero Overlaps)**:
-   - Self-hosted `next/font/local` (`app/fonts/*.woff2`) with critical Arabic body (`IBM Plex Sans Arabic` 300–700) & Arabic heading (`Amiri` 400/700, chosen over `Noto Naskh Arabic` via side-by-side comparison) preloaded (`preload: true`).
-   - Zero `letter-spacing` on RTL Arabic, conditional English-only `uppercase tracking-*`, fluid `clamp()` headings, `.prose-measure` (`65ch`), and zero overlaps across all 144 multi-viewport test combinations.
+This report covers the production verification of branch **`hero-video-upgrade`** (branched from `real-scroll-videos`), including:
+1. **Upgraded Hero Sequence (`kitchen-hero`)**: Extracted from `D:\TerazVideos\kitchen-hero-new.mp4` (`8.04s`, 16:9 HD) using the upgraded CLI ([build-sequence.mjs](file:///d:/Teraz/scripts/build-sequence.mjs)):
+   - **Desktop (`1280×720` WebP, q=72)**: **140 frames**, total **3.43 MB** (budget `≤ 4.5 MB`).
+   - **Mobile (`720×960` portrait center-crop WebP, q=66)**: **80 frames**, total **1.19 MB** (budget `≤ 2.0 MB`).
+   - **Poster (`poster.webp`)**: **19.7 KB** (budget `≤ 120 KB`), preloaded in `<head>` with `fetchPriority="high"` as the LCP element.
+   - Kept `isDemo: false`, `scrollLengthVh: 420`, and all existing overlays, CTAs, and ordering.
+2. **Ultra-Smooth Canvas Cross-Frame Blending & Cache Optimization (`ScrollVideoSection`)**:
+   - **Fractional Frame Blending**: Draws `frame i` (`globalAlpha = 1`) + optional `frame i+1` (`globalAlpha = fractional part` when `0.015 < alpha < 0.985`, strictly falling back to current-only when `i+1` is not yet decoded) — at most **one** canvas draw pass per `requestAnimationFrame`.
+   - **LRU Bitmap Cache (`MAX_ACTIVE_SEQUENCES = 2`)**: Closes evicted bitmaps & clears map entries cleanly, guarding background batching and idle RAF work so off-screen chapters never thrash the active cache.
+   - **Zero-React-Rerender Scroll Loop**: Updates progress hairline, percentage readout, scroll cue, and overlay transform/opacity directly via cached `DOM refs` during scroll (`alpha: false` 2D context locked to native sequence dimensions so CSS `object-cover` GPU-scales cleanly) and uses crisp `bg-espresso/82 backdrop-blur-[4px]` overlay scrims.
+   - **Hero Progressive Loading Queue (`buildProgressiveFrameOrder`)**: Loads poster immediately, then frames `0–20` (`1..21` on desktop; lighter `1..12` on mobile `80`-frame set; poster-only on `prefers-reduced-motion` / `Save-Data`), followed by every 4th frame across the sequence, then remaining frames in idle 2-frame batches.
+3. **Typography, Pacing & Layout Polish**: Preserved `lib/motion-config.ts` (`Lenis duration: 1.25`, `wheelMultiplier: 0.85`, `touchMultiplier: 1.1`, `frameDamping: 0.10`, `scrub: 1.1`, hero `420vh/330vh`, chapters `02–06` `370vh/290vh`), self-hosted fonts (`Amiri` + `IBM Plex Sans Arabic`), `100` Accessibility contrast, and zero overlaps.
 
 ---
 
@@ -21,7 +20,7 @@ This report covers the production verification of branch **`real-scroll-videos`*
 
 | Sequence ID | Chapter & Title | Desktop Frames | Desktop Size | Mobile Frames | Mobile Size | Poster | Status |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **`kitchen-hero`** | Ch. 01: Bespoke Natural Wood Kitchens | 90 | **2.22 MB** | 60 | **0.81 MB** | **25.2 KB** | `isDemo: false` (420vh / 330vh) |
+| **`kitchen-hero`** | Ch. 01: Bespoke Natural Wood Kitchens | **140** | **3.43 MB** | **80** | **1.19 MB** | **19.7 KB** | `isDemo: false` (420vh / 330vh) |
 | **`bedrooms-luxury`** | Ch. 02: Master Bedrooms & Walk-In Closets | 90 | **2.69 MB** | 60 | **1.31 MB** | **25.7 KB** | `isDemo: false` (370vh / 290vh) |
 | **`living-furniture`** | Ch. 03: Luxury Living Rooms & Salon Furniture | 90 | **2.80 MB** | 60 | **1.42 MB** | **25.0 KB** | `isDemo: false` (370vh / 290vh) |
 | **`aluminum-kitchens`** | Ch. 04: Modern Aluminum & Glass Kitchens | 90 | **2.72 MB** | 60 | **1.19 MB** | **26.0 KB** | `isDemo: false` (370vh / 290vh) |
@@ -30,42 +29,45 @@ This report covers the production verification of branch **`real-scroll-videos`*
 
 ---
 
-## 3. Blank-Gap 400px Audit, Overlay HOLD Check & Overlap Audit
+## 3. Hero Scroll Smoothness Benchmark (`scripts/test-hero-smoothness.mjs` — Desktop 1440×900)
+
+| Speed Pass | Measured Frames | Avg Frame Time | p95 Frame Time | Max Frame Time | Frames > 33 ms | Target (≤ 5.0%) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Slow** | 214 | **18.07 ms** | 33.3 ms | 50.0 ms | 12 (**5.61%**) | — |
+| **Medium** | 170 | **17.16 ms** | 16.8 ms | 33.4 ms | 3 (**1.76%**) | — |
+| **Fast** | 97 | **16.67 ms** | 16.7 ms | 16.8 ms | 0 (**0.00%**) | — |
+| **Total Desktop** | **481** | **17.47 ms** | — | — | **15 (3.12%)** | **PASSED** |
+
+---
+
+## 4. Blank-Gap 400px Audit, Overlay HOLD & No-Overlap Audits
 - **400px Blank-Gap Traversal (`scripts/audit-400px.mjs`)**:
   - **Desktop (`1440×900`)**: `Final scrollHeight: 36,793px` (initial `20,143px`) — **0 blank gaps (`[]`)**.
   - **Mobile (`390×844`)**: `Final scrollHeight: 30,936px` (initial `18,696px`) — **0 blank gaps (`[]`)**.
 - **Overlay HOLD & Non-Overlap Check (`scripts/visual-check-sequences.mjs`)**:
-  - **84 test points** (`6 sequences × 7 progress stops: 0%, 15%, 32%, 50%, 66%, 85%, 99% × 2 viewports`):
-  - **Blank canvas warnings**: **0**.
-  - **HOLD / non-overlap errors**: **0** — every HOLD stop (`0%`, `15%`, `50%`, `85%`) rendered exactly `1` overlay at `opacity = 1`, and transition gap stops (`32%`, `66%`) rendered `0` overlays (`cnt = 0`).
-- **Multi-Viewport Overlap & Overflow Check (`scripts/check-overlaps.mjs`)**:
-  - Verified **144 combinations** (10 routes × 6 widths `360–1920px` × `ar/en`) with **0** `TEXT_OVERLAP`, **0** `FLOATING_COLLISION`, and **0** `HORIZONTAL_OVERFLOW`.
+  - **84 test points** (`6 sequences × 7 progress stops × 2 viewports`): **0** blank canvas warnings, **0** HOLD/overlap errors.
+- **Multi-Viewport No-Overlap & Overflow Check (`scripts/check-overlaps.mjs after`)**:
+  - **144 combinations** (10 routes × 6 widths `360–1920px` × `ar/en`): **0** `TEXT_OVERLAP`, **0** `FLOATING_COLLISION`, **0** `HORIZONTAL_OVERFLOW`.
 
 ---
 
-## 4. Lighthouse Mobile Audit Scores (`/` — 4x CPU Throttling)
+## 5. Lighthouse Mobile Audit Scores (`/` — 4x CPU Throttling)
 
-| Metric | Target | Previous Result | Current Result | Status |
-| :--- | :---: | :---: | :---: | :--- |
-| **Performance** | ≥ 90 | 98 | **99** | **PASSED** |
-| **Accessibility** | ≥ 98 | 100 | **100** | **PASSED** |
-| **Best Practices** | ≥ 90 | 96 | **96** | **PASSED** |
-| **SEO** | ≥ 90 | 100 | **100** | **PASSED** |
-| **FCP** | < 1.8 s | 1.0 s | **1.0 s** | **PASSED** |
-| **LCP** | < 3.5 s | 1.0 s | **1.0 s** | **PASSED** |
-| **TBT** | < 200 ms | 170 ms | **110 ms** | **PASSED** |
-| **CLS** | < 0.1 | 0.001 | **0.001** | **PASSED** |
-| **Speed Index** | ≤ 3.5 s | 2.5 s | **2.4 s** | **PASSED** |
-
----
-
-## 5. Playwright Smoke Suite (`scripts/verify-motion.mjs`)
-- **Routes Verified (Desktop 1440×900 & Mobile 390×844)**: `/`, `/categories`, `/products`, `/projects`, `/configurator`, `/contact`
-- **Reduced Motion (`prefers-reduced-motion: reduce`)**: **PASSED** (`Reduced motion heading visible: true`)
-- **Mobile Navigation Timing**: `{ domContentLoaded: 246, loadTime: 254, fcp: 176 }` (ms)
+| Metric | Target | Current Result | Status |
+| :--- | :---: | :---: | :---: |
+| **Performance** | ≥ 90 | **98** | **PASSED** |
+| **Accessibility** | ≥ 98 | **100** | **PASSED** |
+| **Best Practices** | ≥ 90 | **96** | **PASSED** |
+| **SEO** | ≥ 90 | **100** | **PASSED** |
+| **FCP** | < 1.8 s | **1.0 s** | **PASSED** |
+| **LCP** | < 3.5 s | **1.0 s** | **PASSED** |
+| **TBT** | < 200 ms | **150 ms** | **PASSED** |
+| **CLS** | < 0.1 | **0.001** | **PASSED** |
+| **Speed Index** | ≤ 3.5 s | **2.3 s** | **PASSED** |
 
 ---
 
-## 6. Build Quality
+## 6. Playwright Smoke & Build Quality
+- **`scripts/verify-motion.mjs`**: **PASSED** (`Command exited with code 0`, `{ domContentLoaded: 309, loadTime: 318, fcp: 212 }`, reduced-motion visible `true`).
 - **`npm run lint`**: **✔ No ESLint warnings or errors**
 - **`npm run build`**: **✓ Compiled successfully (33/33 static & dynamic routes)**

@@ -1,0 +1,37 @@
+{
+  "timestamp": "2026-12-03T21:24:15.275Z",
+  "passes": [
+    {
+      "label": "slow",
+      "count": 214,
+      "avgMs": 18.07,
+      "p95Ms": 33.3,
+      "maxMs": 50,
+      "over33Count": 12,
+      "over33Pct": 5.61
+    },
+    {
+      "label": "medium",
+      "count": 170,
+      "avgMs": 17.16,
+      "p95Ms": 16.8,
+      "maxMs": 33.4,
+      "over33Count": 3,
+      "over33Pct": 1.76
+    },
+    {
+      "label": "fast",
+      "count": 97,
+      "avgMs": 16.67,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "over33Count": 0,
+      "over33Pct": 0
+    }
+  ],
+  "totalFrames": 481,
+  "weightedAvgMs": 17.47,
+  "totalOver33": 15,
+  "totalOver33Pct": 3.12,
+  "passed": true
+}

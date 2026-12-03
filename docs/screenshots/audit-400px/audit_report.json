@@ -105,8 +105,8 @@
       "y": 3600,
       "hasContent": true,
       "scrollY": 3600,
-      "docH": 23473,
-      "pct": 16,
+      "docH": 20143,
+      "pct": 19,
       "visibleTextChars": 169,
       "visibleMediaCount": 1,
       "centerInfo": "P.prose-measure text-sm sm:text-base md:text-lg text-cream/90 "
@@ -116,9 +116,9 @@
       "y": 4000,
       "hasContent": true,
       "scrollY": 4000,
-      "docH": 23473,
-      "pct": 18,
-      "visibleTextChars": 351,
+      "docH": 20143,
+      "pct": 21,
+      "visibleTextChars": 373,
       "visibleMediaCount": 1,
       "centerInfo": "DIV.relative w-full h-screen overflow-hidden bg-espresso select-"
     },
@@ -162,9 +162,9 @@
       "scrollY": 5600,
       "docH": 23473,
       "pct": 25,
-      "visibleTextChars": 171,
+      "visibleTextChars": 184,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.relative w-full h-screen overflow-hidden bg-espresso select-"
+      "centerInfo": "H2.text-[clamp(1.65rem,3.8vw,3.25rem)] font-serif font-bold tex"
     },
     {
       "viewport": "desktop",
@@ -317,7 +317,7 @@
       "docH": 23473,
       "pct": 50,
       "visibleTextChars": 347,
-      "visibleMediaCount": 3,
+      "visibleMediaCount": 4,
       "centerInfo": "DIV.relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 "
     },
     {
@@ -347,8 +347,8 @@
       "y": 12400,
       "hasContent": true,
       "scrollY": 12400,
-      "docH": 26803,
-      "pct": 48,
+      "docH": 23473,
+      "pct": 55,
       "visibleTextChars": 323,
       "visibleMediaCount": 3,
       "centerInfo": "DIV.relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 "
@@ -490,8 +490,8 @@
       "y": 17600,
       "hasContent": true,
       "scrollY": 17600,
-      "docH": 30133,
-      "pct": 60,
+      "docH": 26803,
+      "pct": 68,
       "visibleTextChars": 188,
       "visibleMediaCount": 1,
       "centerInfo": "P.prose-measure text-sm sm:text-base md:text-lg text-cream/90 "
@@ -503,7 +503,7 @@
       "scrollY": 18000,
       "docH": 30133,
       "pct": 62,
-      "visibleTextChars": 185,
+      "visibleTextChars": 162,
       "visibleMediaCount": 3,
       "centerInfo": "DIV.relative w-full h-screen overflow-hidden bg-espresso select-"
     },
@@ -633,8 +633,8 @@
       "y": 22800,
       "hasContent": true,
       "scrollY": 22800,
-      "docH": 33463,
-      "pct": 70,
+      "docH": 30133,
+      "pct": 78,
       "visibleTextChars": 180,
       "visibleMediaCount": 1,
       "centerInfo": "H2.text-[clamp(1.65rem,3.8vw,3.25rem)] font-serif font-bold tex"
@@ -776,8 +776,8 @@
       "y": 28000,
       "hasContent": true,
       "scrollY": 28000,
-      "docH": 36793,
-      "pct": 78,
+      "docH": 33463,
+      "pct": 86,
       "visibleTextChars": 158,
       "visibleMediaCount": 1,
       "centerInfo": "P.prose-measure text-sm sm:text-base md:text-lg text-cream/90 "
@@ -987,7 +987,7 @@
       "scrollY": 35600,
       "docH": 36793,
       "pct": 99,
-      "visibleTextChars": 483,
+      "visibleTextChars": 492,
       "visibleMediaCount": 1,
       "centerInfo": "SPAN.inline-block mx-1.5"
     },
@@ -1106,8 +1106,8 @@
       "y": 3200,
       "hasContent": true,
       "scrollY": 3200,
-      "docH": 21144,
-      "pct": 16,
+      "docH": 18696,
+      "pct": 18,
       "visibleTextChars": 441,
       "visibleMediaCount": 1,
       "centerInfo": "DIV.relative w-full h-screen overflow-hidden bg-espresso select-"
@@ -1154,7 +1154,7 @@
       "pct": 24,
       "visibleTextChars": 171,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.bg-espresso/75 backdrop-blur-md border border-gold-light/25 "
+      "centerInfo": "DIV.bg-espresso/82 backdrop-blur-[4px] border border-gold-light/"
     },
     {
       "viewport": "mobile",
@@ -1187,7 +1187,7 @@
       "pct": 30,
       "visibleTextChars": 167,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.bg-espresso/75 backdrop-blur-md border border-gold-light/25 "
+      "centerInfo": "DIV.bg-espresso/82 backdrop-blur-[4px] border border-gold-light/"
     },
     {
       "viewport": "mobile",
@@ -1249,8 +1249,8 @@
       "y": 8400,
       "hasContent": true,
       "scrollY": 8400,
-      "docH": 23592,
-      "pct": 37,
+      "docH": 21144,
+      "pct": 41,
       "visibleTextChars": 320,
       "visibleMediaCount": 2,
       "centerInfo": "A.px-6 py-3 rounded-full bg-gold text-espresso font-bold text-"
@@ -1308,7 +1308,7 @@
       "pct": 46,
       "visibleTextChars": 192,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.bg-espresso/75 backdrop-blur-md border border-gold-light/25 "
+      "centerInfo": "DIV.bg-espresso/82 backdrop-blur-[4px] border border-gold-light/"
     },
     {
       "viewport": "mobile",
@@ -1330,7 +1330,7 @@
       "pct": 49,
       "visibleTextChars": 176,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.bg-espresso/75 backdrop-blur-md border border-gold-light/25 "
+      "centerInfo": "DIV.bg-espresso/82 backdrop-blur-[4px] border border-gold-light/"
     },
     {
       "viewport": "mobile",
@@ -1341,15 +1341,15 @@
       "pct": 51,
       "visibleTextChars": 176,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.bg-espresso/75 backdrop-blur-md border border-gold-light/25 "
+      "centerInfo": "DIV.bg-espresso/82 backdrop-blur-[4px] border border-gold-light/"
     },
     {
       "viewport": "mobile",
       "y": 12000,
       "hasContent": true,
       "scrollY": 12000,
-      "docH": 26040,
-      "pct": 48,
+      "docH": 23592,
+      "pct": 53,
       "visibleTextChars": 188,
       "visibleMediaCount": 1,
       "centerInfo": "P.prose-measure text-sm sm:text-base md:text-lg text-cream/90 "
@@ -1359,8 +1359,8 @@
       "y": 12400,
       "hasContent": true,
       "scrollY": 12400,
-      "docH": 26040,
-      "pct": 49,
+      "docH": 23592,
+      "pct": 55,
       "visibleTextChars": 188,
       "visibleMediaCount": 1,
       "centerInfo": "P.prose-measure text-sm sm:text-base md:text-lg text-cream/90 "
@@ -1372,7 +1372,7 @@
       "scrollY": 12800,
       "docH": 26040,
       "pct": 51,
-      "visibleTextChars": 86,
+      "visibleTextChars": 63,
       "visibleMediaCount": 1,
       "centerInfo": "DIV.relative w-full h-screen overflow-hidden bg-espresso select-"
     },
@@ -1405,9 +1405,9 @@
       "scrollY": 14000,
       "docH": 26040,
       "pct": 56,
-      "visibleTextChars": 193,
+      "visibleTextChars": 180,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.bg-espresso/75 backdrop-blur-md border border-gold-light/25 "
+      "centerInfo": "DIV.bg-espresso/82 backdrop-blur-[4px] border border-gold-light/"
     },
     {
       "viewport": "mobile",
@@ -1418,7 +1418,7 @@
       "pct": 57,
       "visibleTextChars": 193,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.bg-espresso/75 backdrop-blur-md border border-gold-light/25 "
+      "centerInfo": "DIV.bg-espresso/82 backdrop-blur-[4px] border border-gold-light/"
     },
     {
       "viewport": "mobile",
@@ -1440,7 +1440,7 @@
       "pct": 60,
       "visibleTextChars": 167,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.bg-espresso/75 backdrop-blur-md border border-gold-light/25 "
+      "centerInfo": "DIV.bg-espresso/82 backdrop-blur-[4px] border border-gold-light/"
     },
     {
       "viewport": "mobile",
@@ -1480,9 +1480,9 @@
       "y": 16800,
       "hasContent": true,
       "scrollY": 16800,
-      "docH": 28488,
-      "pct": 61,
-      "visibleTextChars": 168,
+      "docH": 26040,
+      "pct": 67,
+      "visibleTextChars": 185,
       "visibleMediaCount": 1,
       "centerInfo": "DIV.relative w-full h-screen overflow-hidden bg-espresso select-"
     },
@@ -1561,7 +1561,7 @@
       "pct": 71,
       "visibleTextChars": 178,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.bg-espresso/75 backdrop-blur-md border border-gold-light/25 "
+      "centerInfo": "DIV.bg-espresso/82 backdrop-blur-[4px] border border-gold-light/"
     },
     {
       "viewport": "mobile",
@@ -1572,7 +1572,7 @@
       "pct": 72,
       "visibleTextChars": 178,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.bg-espresso/75 backdrop-blur-md border border-gold-light/25 "
+      "centerInfo": "DIV.bg-espresso/82 backdrop-blur-[4px] border border-gold-light/"
     },
     {
       "viewport": "mobile",
@@ -1612,8 +1612,8 @@
       "y": 21600,
       "hasContent": true,
       "scrollY": 21600,
-      "docH": 30936,
-      "pct": 72,
+      "docH": 28488,
+      "pct": 78,
       "visibleTextChars": 244,
       "visibleMediaCount": 1,
       "centerInfo": "SPAN.text-xs font-bold text-gold "
@@ -1671,7 +1671,7 @@
       "pct": 78,
       "visibleTextChars": 203,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.bg-espresso/75 backdrop-blur-md border border-gold-light/25 "
+      "centerInfo": "DIV.bg-espresso/82 backdrop-blur-[4px] border border-gold-light/"
     },
     {
       "viewport": "mobile",
@@ -1682,7 +1682,7 @@
       "pct": 80,
       "visibleTextChars": 203,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.bg-espresso/75 backdrop-blur-md border border-gold-light/25 "
+      "centerInfo": "DIV.bg-espresso/82 backdrop-blur-[4px] border border-gold-light/"
     },
     {
       "viewport": "mobile",
@@ -1704,7 +1704,7 @@
       "pct": 82,
       "visibleTextChars": 179,
       "visibleMediaCount": 1,
-      "centerInfo": "DIV.bg-espresso/75 backdrop-blur-md border border-gold-light/25 "
+      "centerInfo": "DIV.bg-espresso/82 backdrop-blur-[4px] border border-gold-light/"
     },
     {
       "viewport": "mobile",

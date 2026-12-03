@@ -8,13 +8,13 @@ import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { ScrollSequenceManifest, SequenceOverlay } from "@/lib/types";
 import { MOTION_CONFIG, getChapterScrollLengthVh } from "@/lib/motion-config";
 
-// Global Sequence Cache with LRU disposal (Max 6 active sequences decoded in memory)
+// Global Sequence Cache with LRU disposal (Max 2 active sequences decoded in memory)
 type FrameCache = {
   frames: Map<number, ImageBitmap | HTMLImageElement>;
   lastAccess: number;
 };
 const globalSequenceCache = new Map<string, FrameCache>();
-const MAX_ACTIVE_SEQUENCES = 6;
+const MAX_ACTIVE_SEQUENCES = 2;
 
 function touchSequenceCache(id: string): FrameCache {
   let entry = globalSequenceCache.get(id);
@@ -37,6 +37,7 @@ function touchSequenceCache(id: string): FrameCache {
               (bitmap as ImageBitmap).close();
             }
           });
+          evicted.frames.clear();
         }
         globalSequenceCache.delete(oldestId);
       }
@@ -47,6 +48,51 @@ function touchSequenceCache(id: string): FrameCache {
     entry.lastAccess = Date.now();
   }
   return entry;
+}
+
+/**
+ * Builds progressive loading queue:
+ * - Priority Hero: frames 1..21 (scroll start 0-20) first, then every 4th frame across
+ *   the whole sequence, then all remaining frames sequentially.
+ * - Standard chapters / mobile: compact start window, then every 4th frame, then the rest.
+ */
+function buildProgressiveFrameOrder(
+  totalFrames: number,
+  isPriority: boolean,
+  isMobile: boolean
+): number[] {
+  const seen = new Set<number>();
+  const order: number[] = [];
+
+  const pushUnique = (idx: number) => {
+    if (idx >= 1 && idx <= totalFrames && !seen.has(idx)) {
+      seen.add(idx);
+      order.push(idx);
+    }
+  };
+
+  // 1. Favor scroll start (frames 0-20 => 1..21 on disk for desktop hero; compact lighter set on mobile)
+  const startCount = isPriority ? (isMobile ? 12 : 21) : isMobile ? 4 : 8;
+  for (let i = 1; i <= startCount; i++) {
+    pushUnique(i);
+  }
+
+  // 2. Every 4th frame across the whole sequence so rapid flicks always land near a decoded frame
+  for (let i = 1; i <= totalFrames; i += 4) {
+    pushUnique(i);
+  }
+
+  // 3. Fill in all remaining frames sequentially
+  for (let i = 1; i <= totalFrames; i++) {
+    pushUnique(i);
+  }
+
+  return order;
+}
+
+function getPriorityEagerCount(isPriority: boolean, isMobile: boolean, queueLength: number): number {
+  const desired = isPriority ? (isMobile ? 12 : 21) : isMobile ? 4 : 8;
+  return Math.min(desired, queueLength);
 }
 
 interface ScrollVideoSectionProps {
@@ -106,13 +152,19 @@ export function ScrollVideoSection({
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const triggerRef = useRef<any>(null);
+  const progressBarRef = useRef<HTMLDivElement>(null);
+  const progressTextRef = useRef<HTMLSpanElement>(null);
+  const scrollCueRef = useRef<HTMLDivElement>(null);
+  const overlayRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const overlayCacheRef = useRef<
+    Array<{ opacity: string; transform: string; vis: string; active: boolean }>
+  >([]);
+  const lastPctRef = useRef<number>(-1);
 
   const [isMobile, setIsMobile] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [inProximity, setInProximity] = useState(priority);
-  const [loadedCount, setLoadedCount] = useState(0);
   const [posterHidden, setPosterHidden] = useState(false);
-  const [currentProgress, setCurrentProgress] = useState(0);
 
   // Derive active settings based on viewport
   const totalFrames = useMemo(() => {
@@ -169,7 +221,7 @@ export function ScrollVideoSection({
           observer.disconnect();
         }
       },
-      { rootMargin: "150% 0px 150% 0px", threshold: 0 }
+      { rootMargin: "85% 0px 85% 0px", threshold: 0 }
     );
 
     observer.observe(container);
@@ -213,64 +265,67 @@ export function ScrollVideoSection({
   );
 
   // Progressive frame streaming:
-  // 1. Eagerly load initial frames (deferred on priority hero so LCP finishes with 0 contention)
-  // 2. Stream remaining frames in batches via requestIdleCallback / microtasks
+  // 1. Poster loads immediately as priority LCP element
+  // 2. Priority hero favors scroll start (frames 0-20 first on desktop / lighter start on mobile),
+  //    then every 4th frame across the clip, then remaining frames via idle batches.
   useEffect(() => {
     if (!inProximity || reducedMotion) return;
 
     let isCancelled = false;
-    const cache = touchSequenceCache(manifest.id);
+    const frameQueue = buildProgressiveFrameOrder(totalFrames, priority, isMobile);
 
     const startStreaming = () => {
       if (isCancelled) return;
-      const eagerCount = isMobile ? (priority ? 2 : 4) : Math.min(8, totalFrames);
+      const cache = touchSequenceCache(manifest.id);
+      const eagerCount = getPriorityEagerCount(priority, isMobile, frameQueue.length);
+      const eagerSlice = frameQueue.slice(0, eagerCount);
       const eagerPromises: Promise<any>[] = [];
 
-      for (let i = 1; i <= eagerCount; i++) {
-        if (!cache.frames.has(i)) {
-          eagerPromises.push(loadSingleFrame(i));
+      for (const idx of eagerSlice) {
+        if (!cache.frames.has(idx)) {
+          eagerPromises.push(loadSingleFrame(idx));
         }
       }
 
       Promise.all(eagerPromises).then(() => {
         if (isCancelled) return;
-        setLoadedCount(cache.frames.size);
 
-        // Stream the rest gradually
-        let nextIndex = eagerCount + 1;
+        let queuePos = eagerCount;
         const loadNextBatch = () => {
-          if (isCancelled || nextIndex > totalFrames) return;
+          if (isCancelled || queuePos >= frameQueue.length) return;
 
-          const batchSize = isMobile ? 3 : 5;
+          const activeCache = globalSequenceCache.get(manifest.id);
+          if (!activeCache) return;
+          const batchSize = 2;
           const batchPromises: Promise<any>[] = [];
-          for (let b = 0; b < batchSize && nextIndex <= totalFrames; b++, nextIndex++) {
-            if (!cache.frames.has(nextIndex)) {
-              batchPromises.push(loadSingleFrame(nextIndex));
+          for (let b = 0; b < batchSize && queuePos < frameQueue.length; b++, queuePos++) {
+            const idx = frameQueue[queuePos];
+            if (!activeCache.frames.has(idx)) {
+              batchPromises.push(loadSingleFrame(idx));
             }
           }
 
           Promise.all(batchPromises).then(() => {
             if (isCancelled) return;
-            setLoadedCount(cache.frames.size);
-            if (nextIndex <= totalFrames) {
+            if (queuePos < frameQueue.length) {
               if ("requestIdleCallback" in window) {
-                (window as any).requestIdleCallback(() => loadNextBatch(), { timeout: 350 });
+                (window as any).requestIdleCallback(() => loadNextBatch(), { timeout: 250 });
               } else {
-                setTimeout(loadNextBatch, 80);
+                setTimeout(loadNextBatch, 60);
               }
             }
           });
         };
 
         if ("requestIdleCallback" in window) {
-          (window as any).requestIdleCallback(() => loadNextBatch(), { timeout: 350 });
+          (window as any).requestIdleCallback(() => loadNextBatch(), { timeout: 250 });
         } else {
-          setTimeout(loadNextBatch, 80);
+          setTimeout(loadNextBatch, 60);
         }
       });
     };
 
-    // If hero priority, wait for first scroll or 1.5s idle to ensure LCP is 100% unblocked
+    // If hero priority, load start frames immediately on first scroll or short post-LCP delay
     if (priority) {
       let idleTimer: any = null;
       const scrollHandler = () => {
@@ -282,7 +337,7 @@ export function ScrollVideoSection({
       idleTimer = setTimeout(() => {
         window.removeEventListener("scroll", scrollHandler);
         startStreaming();
-      }, 1500);
+      }, isMobile ? 1200 : 450);
 
       return () => {
         isCancelled = true;
@@ -297,7 +352,7 @@ export function ScrollVideoSection({
     }
   }, [inProximity, reducedMotion, totalFrames, loadSingleFrame, manifest.id, isMobile, priority]);
 
-  // Canvas Drawing & ScrollTrigger Scrubbing Engine
+  // Canvas Drawing & ScrollTrigger Scrubbing Engine (fractional frame cross-blend, <= 1 draw per RAF)
   useEffect(() => {
     if (reducedMotion || !inProximity || typeof window === "undefined") return;
 
@@ -305,21 +360,24 @@ export function ScrollVideoSection({
     let rafId: number | null = null;
     let targetProgress = 0;
     let lerpedProgress = 0;
-    let lastDrawnFrameIndex = -1;
+    let lastDrawnFloatPos = -1;
+    let lastDrawnHadB = false;
+    let hasDrawnOnce = false;
+    let forceRedraw = true;
+    let posterDismissed = false;
     let isMounted = true;
+    const inFlightFetches = new Set<number>();
 
     const canvas = canvasRef.current;
     if (!canvas) return;
-    ctx = canvas.getContext("2d", { alpha: true });
+    ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
 
-    // Nearest loaded frame finder (guarantees zero blank canvas frames)
-    const findNearestLoadedFrame = (targetIndex: number) => {
-      const cache = touchSequenceCache(manifest.id);
+    // Nearest loaded frame fallback (guarantees zero blank canvas frames)
+    const findNearestLoadedFrame = (cache: FrameCache, targetIndex: number) => {
       if (cache.frames.has(targetIndex)) {
         return cache.frames.get(targetIndex)!;
       }
-      // Outward search
       for (let offset = 1; offset < totalFrames; offset++) {
         const left = targetIndex - offset;
         const right = targetIndex + offset;
@@ -329,28 +387,61 @@ export function ScrollVideoSection({
       return null;
     };
 
-    // Render Canvas Cover Fit
-    const drawFrame = (frame: ImageBitmap | HTMLImageElement) => {
+    const scheduleFrameFetch = (idx: number) => {
+      if (idx < 1 || idx > totalFrames || inFlightFetches.has(idx)) return;
+      inFlightFetches.add(idx);
+      loadSingleFrame(idx).then((loaded) => {
+        inFlightFetches.delete(idx);
+        if (loaded && isMounted) {
+          forceRedraw = true;
+        }
+      });
+    };
+
+    // Draw one image with cover fit
+    const drawCover = (frame: ImageBitmap | HTMLImageElement) => {
+      if (!ctx || !canvas) return;
+      const cw = canvas.width;
+      const ch = canvas.height;
+      const fw = frame.width;
+      const fh = frame.height;
+      if (!cw || !ch || !fw || !fh) return;
+
+      const hRatio = cw / fw;
+      const vRatio = ch / fh;
+      const ratio = Math.max(hRatio, vRatio);
+      const shiftX = (cw - fw * ratio) / 2;
+      const shiftY = (ch - fh * ratio) / 2;
+
+      ctx.drawImage(frame, 0, 0, fw, fh, shiftX, shiftY, fw * ratio, fh * ratio);
+    };
+
+    // Draw frame i and optional frame i+1 blended with globalAlpha = fractional part (single pass per RAF)
+    const drawBlendedFrames = (
+      frameA: ImageBitmap | HTMLImageElement,
+      frameB: ImageBitmap | HTMLImageElement | null,
+      blendAlpha: number
+    ) => {
       if (!ctx || !canvas) return;
       try {
-        const cw = canvas.width;
-        const ch = canvas.height;
-        const fw = frame.width;
-        const fh = frame.height;
-
-        const hRatio = cw / fw;
-        const vRatio = ch / fh;
-        const ratio = Math.max(hRatio, vRatio);
-        const shiftX = (cw - fw * ratio) / 2;
-        const shiftY = (ch - fh * ratio) / 2;
-
-        ctx.drawImage(frame, 0, 0, fw, fh, shiftX, shiftY, fw * ratio, fh * ratio);
+        if (frameB && blendAlpha >= 0.985) {
+          ctx.globalAlpha = 1;
+          drawCover(frameB);
+          return;
+        }
+        ctx.globalAlpha = 1;
+        drawCover(frameA);
+        if (frameB && blendAlpha > 0.015) {
+          ctx.globalAlpha = blendAlpha;
+          drawCover(frameB);
+          ctx.globalAlpha = 1;
+        }
       } catch (err) {
-        // Frame might have been closed or invalid, silently ignore
+        if (ctx) ctx.globalAlpha = 1;
       }
     };
 
-    // Animation Loop with Centralized Luxury Damping
+    // Animation Loop with Centralized Luxury Damping & Fractional Cross-Frame Blending
     const { frameDamping, frameEpsilon } = MOTION_CONFIG.scrollVideo;
     const renderLoop = () => {
       if (!isMounted) return;
@@ -362,38 +453,113 @@ export function ScrollVideoSection({
         lerpedProgress = targetProgress;
       }
 
-      // Calculate frame index (1 to totalFrames)
-      const targetFrame = Math.max(1, Math.min(totalFrames, Math.round(lerpedProgress * (totalFrames - 1)) + 1));
+      const maxIdxZero = Math.max(0, totalFrames - 1);
+      const floatPos = Math.max(0, Math.min(maxIdxZero, lerpedProgress * maxIdxZero));
+      const baseZeroIdx = Math.floor(floatPos);
+      const frameAIdx = Math.max(1, Math.min(totalFrames, baseZeroIdx + 1));
+      const frameBIdx = Math.min(totalFrames, frameAIdx + 1);
+      const alpha = frameBIdx > frameAIdx ? Math.max(0, Math.min(1, floatPos - baseZeroIdx)) : 0;
 
-      if (targetFrame !== lastDrawnFrameIndex) {
-        const frame = findNearestLoadedFrame(targetFrame);
-        if (frame) {
-          drawFrame(frame);
-          lastDrawnFrameIndex = targetFrame;
-          if (!posterHidden) setPosterHidden(true);
-        } else {
-          // Immediately fetch the missing frame so it renders quickly
-          loadSingleFrame(targetFrame).then((f) => {
-            if (f && isMounted) {
-              drawFrame(f);
-              lastDrawnFrameIndex = targetFrame;
-              if (!posterHidden) setPosterHidden(true);
-            }
-          });
+      const posChanged = Math.abs(floatPos - lastDrawnFloatPos) > 0.002;
+      const isActive = !hasDrawnOnce || forceRedraw || posChanged || Math.abs(diff) > frameEpsilon;
+      const cache = isActive ? touchSequenceCache(manifest.id) : globalSequenceCache.get(manifest.id);
+
+      if (cache) {
+        const hasExactA = cache.frames.has(frameAIdx);
+        const frameA = hasExactA ? cache.frames.get(frameAIdx)! : findNearestLoadedFrame(cache, frameAIdx);
+        const frameB =
+          alpha > 0.004 && frameBIdx !== frameAIdx && cache.frames.has(frameBIdx)
+            ? cache.frames.get(frameBIdx)!
+            : null;
+
+        if (isActive && !hasExactA) scheduleFrameFetch(frameAIdx);
+        if (isActive && alpha > 0.004 && frameBIdx !== frameAIdx && !frameB) scheduleFrameFetch(frameBIdx);
+
+        const blendBecameAvailable = alpha > 0.004 && Boolean(frameB) && !lastDrawnHadB;
+        const needsDraw = !hasDrawnOnce || forceRedraw || posChanged || blendBecameAvailable;
+
+        if (needsDraw && frameA) {
+          drawBlendedFrames(frameA, frameB, alpha);
+          lastDrawnFloatPos = floatPos;
+          lastDrawnHadB = Boolean(frameB);
+          hasDrawnOnce = true;
+          forceRedraw = false;
+          if (!posterDismissed) {
+            posterDismissed = true;
+            setPosterHidden(true);
+          }
         }
+      } else if (isActive) {
+        touchSequenceCache(manifest.id);
+        scheduleFrameFetch(frameAIdx);
       }
 
       rafId = requestAnimationFrame(renderLoop);
     };
 
-    // Handle High-DPI Canvas Resizing
+    // Lock internal canvas dimensions to native frame dimensions so CSS object-cover GPU-scales without CPU per-pixel resampling
     const resizeCanvas = () => {
       if (!canvas) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = Math.round(rect.width * dpr);
-      canvas.height = Math.round(rect.height * dpr);
-      lastDrawnFrameIndex = -1; // force redraw
+      const targetW = isMobile ? manifest.mobile.width || 720 : manifest.width || 1280;
+      const targetH = isMobile
+        ? (manifest.mobile as { height?: number }).height || 960
+        : manifest.height || 720;
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      forceRedraw = true;
+    };
+
+    const syncDomForProgress = (progress: number) => {
+      const pct = Math.round(progress * 100);
+      if (pct !== lastPctRef.current) {
+        lastPctRef.current = pct;
+        if (progressBarRef.current) {
+          progressBarRef.current.style.width = `${pct}%`;
+        }
+        if (progressTextRef.current) {
+          progressTextRef.current.textContent = `${String(pct).padStart(2, "0")}%`;
+        }
+        if (scrollCueRef.current) {
+          scrollCueRef.current.style.opacity = progress < 0.12 ? "0.95" : "0";
+        }
+      }
+
+      manifest.overlays.forEach((overlay, idx) => {
+        const el = overlayRefs.current[idx];
+        if (!el) return;
+        const { opacity, translateYOffset, active } = computeOverlayVisualState(
+          progress,
+          overlay.progressStart,
+          overlay.progressEnd,
+          idx === 0 && overlay.progressStart <= 0.02
+        );
+        const vis = opacity > 0.01 ? "visible" : "hidden";
+        const nextTransform = `translate3d(0, calc(-50% + ${translateYOffset.toFixed(1)}px), 0)`;
+        const nextOpacity = opacity.toFixed(3);
+        const prev = overlayCacheRef.current[idx];
+
+        if (!prev || prev.opacity !== nextOpacity) el.style.opacity = nextOpacity;
+        if (!prev || prev.transform !== nextTransform) el.style.transform = nextTransform;
+        if (!prev || prev.vis !== vis) el.style.visibility = vis;
+        if (!prev || prev.active !== active) {
+          el.setAttribute("aria-hidden", String(!active));
+          if (active) {
+            el.classList.add("pointer-events-auto");
+            el.classList.remove("pointer-events-none");
+          } else {
+            el.classList.remove("pointer-events-auto");
+            el.classList.add("pointer-events-none");
+          }
+        }
+        overlayCacheRef.current[idx] = {
+          opacity: nextOpacity,
+          transform: nextTransform,
+          vis,
+          active,
+        };
+      });
     };
 
     resizeCanvas();
@@ -440,7 +606,7 @@ export function ScrollVideoSection({
         onUpdate: (self: any) => {
           if (!isMounted) return;
           targetProgress = self.progress;
-          setCurrentProgress(self.progress);
+          syncDomForProgress(self.progress);
           if (onProgress) onProgress(self.progress);
         },
       });
@@ -457,7 +623,7 @@ export function ScrollVideoSection({
       if (rafId) cancelAnimationFrame(rafId);
       if (stInstance) stInstance.kill(true);
     };
-  }, [reducedMotion, inProximity, manifest, totalFrames, posterHidden, onProgress, isMobile, loadSingleFrame]);
+  }, [reducedMotion, inProximity, manifest, totalFrames, onProgress, isMobile, loadSingleFrame]);
 
   // Reduced motion / Fallback still layout
   if (reducedMotion || (isMobile && manifest.mobileMode === "still")) {
@@ -527,7 +693,7 @@ export function ScrollVideoSection({
       <canvas
         ref={canvasRef}
         aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover z-0 block pointer-events-none"
+        className="absolute inset-0 w-full h-full object-cover z-0 block pointer-events-none will-change-transform transform-gpu"
       />
 
       {/* 2. Priority Poster Image (Prevents any flash of unpainted canvas and serves LCP) */}
@@ -555,7 +721,7 @@ export function ScrollVideoSection({
       <div className="absolute top-20 sm:top-24 md:top-28 inset-x-0 z-30 px-3 sm:px-6 md:px-12 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         {manifest.chapterNumber && (
           <div
-            className={`inline-flex items-center gap-2 max-w-[62vw] sm:max-w-none px-3 sm:px-3.5 py-1.5 rounded-full bg-espresso/85 backdrop-blur-md border border-gold-light/35 text-gold-light text-xs font-bold shadow-lg ${
+            className={`inline-flex items-center gap-2 max-w-[62vw] sm:max-w-none px-3 sm:px-3.5 py-1.5 rounded-full bg-espresso/85 backdrop-blur-[4px] border border-gold-light/35 text-gold-light text-xs font-bold shadow-lg ${
               !isRtl ? "tracking-wider uppercase" : ""
             }`}
           >
@@ -567,15 +733,16 @@ export function ScrollVideoSection({
         )}
 
         {/* Minimalist Gold Scrollytelling Progress Hairline */}
-        <div className="flex items-center gap-2.5 sm:gap-3 px-2.5 sm:px-3 py-1.5 rounded-full bg-espresso/80 backdrop-blur-md border border-gold-light/25 shadow-md shrink-0">
+        <div className="flex items-center gap-2.5 sm:gap-3 px-2.5 sm:px-3 py-1.5 rounded-full bg-espresso/80 backdrop-blur-[4px] border border-gold-light/25 shadow-md shrink-0">
           <div className="w-14 sm:w-20 md:w-32 h-[2px] bg-cream/20 rounded-full overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-gold-accent to-gold-light transition-all duration-75 ease-out rounded-full"
-              style={{ width: `${Math.round(currentProgress * 100)}%` }}
+              ref={progressBarRef}
+              className="h-full bg-gradient-to-r from-gold-accent to-gold-light rounded-full"
+              style={{ width: "0%" }}
             />
           </div>
-          <span className="text-[11px] font-mono text-gold-light font-bold">
-            {String(Math.round(currentProgress * 100)).padStart(2, "0")}%
+          <span ref={progressTextRef} className="text-[11px] font-mono text-gold-light font-bold">
+            00%
           </span>
         </div>
       </div>
@@ -584,7 +751,7 @@ export function ScrollVideoSection({
       <div className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-center pt-28 pb-28 sm:pt-28 sm:pb-24 px-4 sm:px-6 md:px-16 lg:px-24">
         {manifest.overlays.map((overlay, idx) => {
           const { opacity, translateYOffset, active } = computeOverlayVisualState(
-            currentProgress,
+            0,
             overlay.progressStart,
             overlay.progressEnd,
             idx === 0 && overlay.progressStart <= 0.02
@@ -607,6 +774,9 @@ export function ScrollVideoSection({
           return (
             <div
               key={overlay.id}
+              ref={(el) => {
+                overlayRefs.current[idx] = el;
+              }}
               aria-hidden={!active}
               style={{
                 opacity,
@@ -618,7 +788,7 @@ export function ScrollVideoSection({
               }`}
             >
               <div
-                className={`bg-espresso/75 backdrop-blur-md border border-gold-light/25 rounded-3xl px-5 py-5 sm:px-9 sm:py-8 shadow-2xl max-w-full flex flex-col gap-3.5 ${
+                className={`bg-espresso/82 backdrop-blur-[4px] border border-gold-light/25 rounded-3xl px-5 py-5 sm:px-9 sm:py-8 shadow-2xl max-w-full flex flex-col gap-3.5 ${
                   overlay.position === "center" || !overlay.position
                     ? "items-center text-center"
                     : "items-start text-start"
@@ -682,13 +852,15 @@ export function ScrollVideoSection({
 
       {/* 6. Subtle Scroll-Down Cue (Opposite FloatingActions on mobile/tablet, centered on desktop) */}
       <div
+        ref={scrollCueRef}
+        style={{ opacity: 0.95 }}
         className={`absolute bottom-5 sm:bottom-6 z-30 flex flex-col transition-opacity duration-500 pointer-events-none ${
           isRtl
             ? "right-3 sm:right-6 items-end xl:inset-x-0 xl:items-center"
             : "left-3 sm:left-6 items-start xl:inset-x-0 xl:items-center"
-        } ${currentProgress < 0.12 ? "opacity-95" : "opacity-0"}`}
+        }`}
       >
-        <div className="inline-flex flex-col items-center gap-0.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-espresso/85 backdrop-blur-md border border-gold-light/25 text-gold-light shadow-lg">
+        <div className="inline-flex flex-col items-center gap-0.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-espresso/85 backdrop-blur-[4px] border border-gold-light/25 text-gold-light shadow-lg">
           <span className={`text-[10px] sm:text-[11px] font-medium ${!isRtl ? "tracking-widest uppercase" : ""}`}>
             {isRtl ? "مرر للاستكشاف" : "Scroll to Explore"}
           </span>

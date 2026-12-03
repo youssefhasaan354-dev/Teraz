@@ -7,6 +7,10 @@ const args = process.argv.slice(2);
 let inputPath = null;
 let sequenceId = null;
 let title = "Custom Video Sequence";
+let desktopFrames = 90;
+let mobileFrames = 60;
+let desktopBudgetMb = 3.0;
+let mobileBudgetMb = 1.5;
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--input" && args[i + 1]) {
@@ -17,6 +21,18 @@ for (let i = 0; i < args.length; i++) {
     i++;
   } else if (args[i] === "--title" && args[i + 1]) {
     title = args[i + 1];
+    i++;
+  } else if (args[i] === "--desktop-frames" && args[i + 1]) {
+    desktopFrames = Math.max(10, parseInt(args[i + 1], 10) || 90);
+    i++;
+  } else if (args[i] === "--mobile-frames" && args[i + 1]) {
+    mobileFrames = Math.max(10, parseInt(args[i + 1], 10) || 60);
+    i++;
+  } else if (args[i] === "--desktop-budget" && args[i + 1]) {
+    desktopBudgetMb = parseFloat(args[i + 1]) || 3.0;
+    i++;
+  } else if (args[i] === "--mobile-budget" && args[i + 1]) {
+    mobileBudgetMb = parseFloat(args[i + 1]) || 1.5;
     i++;
   }
 }
@@ -117,64 +133,71 @@ async function extractWithFfmpeg() {
 
   cleanOldFrames();
 
-  let deskQuality = 68;
-  let mobQuality = 62;
+  let deskQuality = 72;
+  let mobQuality = 66;
 
-  // 1. Desktop extraction (90 frames, 1280x720 WebP)
-  const fpsDesk = 90 / duration;
+  // 1. Desktop extraction (1280x720 WebP)
+  const fpsDesk = desktopFrames / duration;
   const deskPattern = path.join(outDir, "frame-%03d.webp");
-  console.log(`Extracting desktop frames (fps: ${fpsDesk.toFixed(3)}, quality: ${deskQuality})...`);
+  console.log(`Extracting ${desktopFrames} desktop frames (fps: ${fpsDesk.toFixed(3)}, quality: ${deskQuality})...`);
   execSync(
     `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsDesk},scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2" -c:v libwebp -quality ${deskQuality} -y "${deskPattern}"`,
     { stdio: "ignore" }
   );
-  normalizeFrameCount("frame-", 90);
+  normalizeFrameCount("frame-", desktopFrames);
 
   let deskSize = getDirectorySizeMB(f => f.startsWith("frame-") && !f.startsWith("frame-mob-"));
-  console.log(`Desktop sequence size: ${deskSize.toFixed(2)} MB (Budget: <= 3.0 MB)`);
+  console.log(`Desktop sequence size: ${deskSize.toFixed(2)} MB (Budget: <= ${desktopBudgetMb.toFixed(1)} MB)`);
 
-  while (deskSize > 3.0 && deskQuality > 30) {
-    deskQuality -= 8;
-    console.warn(`Desktop sequence size ${deskSize.toFixed(2)}MB exceeds 3.0MB. Re-encoding at quality ${deskQuality}...`);
+  while (deskSize > desktopBudgetMb && deskQuality > 30) {
+    deskQuality -= 6;
+    console.warn(`Desktop sequence size ${deskSize.toFixed(2)}MB exceeds ${desktopBudgetMb}MB. Re-encoding at quality ${deskQuality}...`);
     execSync(
       `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsDesk},scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2" -c:v libwebp -quality ${deskQuality} -y "${deskPattern}"`,
       { stdio: "ignore" }
     );
-    normalizeFrameCount("frame-", 90);
+    normalizeFrameCount("frame-", desktopFrames);
     deskSize = getDirectorySizeMB(f => f.startsWith("frame-") && !f.startsWith("frame-mob-"));
     console.log(`Optimized desktop size: ${deskSize.toFixed(2)} MB`);
   }
 
-  // 2. Mobile extraction (60 frames, 720x960 WebP center crop)
-  const fpsMob = 60 / duration;
+  // 2. Mobile extraction (720x960 WebP center crop)
+  const fpsMob = mobileFrames / duration;
   const mobPattern = path.join(outDir, "frame-mob-%03d.webp");
-  console.log(`Extracting mobile frames (fps: ${fpsMob.toFixed(3)}, quality: ${mobQuality})...`);
+  console.log(`Extracting ${mobileFrames} mobile frames (fps: ${fpsMob.toFixed(3)}, quality: ${mobQuality})...`);
   execSync(
     `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsMob},scale=720:960:force_original_aspect_ratio=increase,crop=720:960" -c:v libwebp -quality ${mobQuality} -y "${mobPattern}"`,
     { stdio: "ignore" }
   );
-  normalizeFrameCount("frame-mob-", 60);
+  normalizeFrameCount("frame-mob-", mobileFrames);
 
   let mobSize = getDirectorySizeMB(f => f.startsWith("frame-mob-"));
-  console.log(`Mobile sequence size: ${mobSize.toFixed(2)} MB (Budget: <= 1.5 MB)`);
+  console.log(`Mobile sequence size: ${mobSize.toFixed(2)} MB (Budget: <= ${mobileBudgetMb.toFixed(1)} MB)`);
 
-  while (mobSize > 1.5 && mobQuality > 25) {
+  while (mobSize > mobileBudgetMb && mobQuality > 25) {
     mobQuality -= 6;
-    console.warn(`Mobile sequence size ${mobSize.toFixed(2)}MB exceeds 1.5MB. Re-encoding at quality ${mobQuality}...`);
+    console.warn(`Mobile sequence size ${mobSize.toFixed(2)}MB exceeds ${mobileBudgetMb}MB. Re-encoding at quality ${mobQuality}...`);
     execSync(
       `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsMob},scale=720:960:force_original_aspect_ratio=increase,crop=720:960" -c:v libwebp -quality ${mobQuality} -y "${mobPattern}"`,
       { stdio: "ignore" }
     );
-    normalizeFrameCount("frame-mob-", 60);
+    normalizeFrameCount("frame-mob-", mobileFrames);
     mobSize = getDirectorySizeMB(f => f.startsWith("frame-mob-"));
     console.log(`Optimized mobile size: ${mobSize.toFixed(2)} MB`);
   }
 
-  // 3. Poster (frame-001.webp copied to poster.webp)
+  // 3. Poster (frame-001.webp copied to poster.webp, ensure <= 120 KB sharp WebP)
   const posterSource = path.join(outDir, "frame-001.webp");
   const posterDest = path.join(outDir, "poster.webp");
   fs.copyFileSync(posterSource, posterDest);
-  const posterSizeKB = fs.statSync(posterDest).size / 1024;
+  let posterSizeKB = fs.statSync(posterDest).size / 1024;
+  if (posterSizeKB > 120) {
+    execSync(
+      `ffmpeg -i "${resolvedInput}" -vframes 1 -vf "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2" -c:v libwebp -quality 76 -y "${posterDest}"`,
+      { stdio: "ignore" }
+    );
+    posterSizeKB = fs.statSync(posterDest).size / 1024;
+  }
   console.log(`Poster size: ${posterSizeKB.toFixed(1)} KB (Budget: <= 120 KB)`);
 }
 
@@ -290,20 +313,20 @@ async function run() {
     ...existingManifest,
     id: sequenceId,
     title: existingManifest.title || { ar: title, en: title },
-    frameCount: 90,
+    frameCount: desktopFrames,
     width: 1280,
     height: 720,
     format: "webp",
     pattern: `/sequences/${sequenceId}/frame-%03d.webp`,
     mobile: {
-      frameCount: 60,
+      ...(existingManifest.mobile || {}),
+      frameCount: mobileFrames,
       width: 720,
       height: 960,
       pattern: `/sequences/${sequenceId}/frame-mob-%03d.webp`,
-      ...(existingManifest.mobile || {}),
     },
     poster: `/sequences/${sequenceId}/poster.webp`,
-    scrollLengthVh: existingManifest.scrollLengthVh || 480,
+    scrollLengthVh: existingManifest.scrollLengthVh || 420,
     isDemo: false,
     updatedAt: new Date().toISOString(),
   };
