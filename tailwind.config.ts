@@ -11,7 +11,7 @@ const config: Config = {
     extend: {
       colors: {
         espresso: {
-          DEFAULT: "var(--color-espresso, #1C1512)",
+          DEFAULT: "rgb(var(--rgb-espresso) / <alpha-value>)",
           50: "#322722",
           100: "#281F1B",
           200: "#221A17",
@@ -20,17 +20,18 @@ const config: Config = {
           900: "#0D0A08",
         },
         cream: {
-          DEFAULT: "var(--color-cream, #F7F2EA)",
-          light: "var(--color-cream-light, #FAF7F2)",
-          dark: "var(--color-cream-dark, #EDE3D3)",
+          DEFAULT: "rgb(var(--rgb-cream) / <alpha-value>)",
+          light: "rgb(var(--rgb-cream-light) / <alpha-value>)",
+          dark: "rgb(var(--rgb-cream-dark) / <alpha-value>)",
           100: "#FAF7F2",
           200: "#F7F2EA",
           300: "#EDE3D3",
           400: "#E3D5C0",
         },
         gold: {
-          DEFAULT: "var(--color-gold, #B38B54)",
-          light: "var(--color-gold-light, #D9B97E)",
+          DEFAULT: "rgb(var(--rgb-gold) / <alpha-value>)",
+          light: "rgb(var(--rgb-gold-light) / <alpha-value>)",
+          accent: "rgb(var(--rgb-gold-accent) / <alpha-value>)",
           dark: "#8F6D3C",
           50: "#F8F3EC",
           100: "#EFE3D2",
@@ -42,15 +43,17 @@ const config: Config = {
           700: "#7A5930",
         },
         taupe: {
-          DEFAULT: "var(--color-taupe, #8A7762)",
+          DEFAULT: "rgb(var(--rgb-taupe) / <alpha-value>)",
           light: "#A4927E",
           dark: "#6B5A49",
         },
       },
       fontFamily: {
-        arabic: ["Cairo", "Tajawal", "sans-serif"],
-        display: ["Playfair Display", "Cormorant Garamond", "Georgia", "serif"],
-        sans: ["Cairo", "Inter", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        arabic: ["var(--font-ar-body)", "system-ui", "sans-serif"],
+        display: ["var(--font-ar-heading)", "var(--font-en-serif)", "Georgia", "serif"],
+        serif: ["var(--font-ar-heading)", "var(--font-en-serif)", "Georgia", "serif"],
+        sans: ["var(--font-ar-body)", "var(--font-en-body)", "system-ui", "sans-serif"],
+        accent: ["var(--font-ar-ruqaa)", "var(--font-ar-heading)", "serif"],
       },
       animation: {
         "spin-slow": "spin 20s linear infinite",

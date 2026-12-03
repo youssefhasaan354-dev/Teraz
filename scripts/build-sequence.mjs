@@ -7,6 +7,10 @@ const args = process.argv.slice(2);
 let inputPath = null;
 let sequenceId = null;
 let title = "Custom Video Sequence";
+let desktopFrames = 90;
+let mobileFrames = 60;
+let desktopBudgetMb = 3.0;
+let mobileBudgetMb = 1.5;
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--input" && args[i + 1]) {
@@ -17,6 +21,18 @@ for (let i = 0; i < args.length; i++) {
     i++;
   } else if (args[i] === "--title" && args[i + 1]) {
     title = args[i + 1];
+    i++;
+  } else if (args[i] === "--desktop-frames" && args[i + 1]) {
+    desktopFrames = Math.max(10, parseInt(args[i + 1], 10) || 90);
+    i++;
+  } else if (args[i] === "--mobile-frames" && args[i + 1]) {
+    mobileFrames = Math.max(10, parseInt(args[i + 1], 10) || 60);
+    i++;
+  } else if (args[i] === "--desktop-budget" && args[i + 1]) {
+    desktopBudgetMb = parseFloat(args[i + 1]) || 3.0;
+    i++;
+  } else if (args[i] === "--mobile-budget" && args[i + 1]) {
+    mobileBudgetMb = parseFloat(args[i + 1]) || 1.5;
     i++;
   }
 }
@@ -59,18 +75,130 @@ try {
   hasFfmpeg = false;
 }
 
+function getDuration(filePath) {
+  try {
+    const out = execSync(`ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "${filePath}"`, { encoding: "utf8" });
+    const dur = parseFloat(out.trim());
+    if (!isNaN(dur) && dur > 0) return dur;
+  } catch (e) {
+    // ignore
+  }
+  return 8.0;
+}
+
+function cleanOldFrames() {
+  console.log("-> Cleaning previous frames in output directory...");
+  const existingFiles = fs.readdirSync(outDir);
+  for (const f of existingFiles) {
+    if (f.startsWith("frame-") && f.endsWith(".webp")) {
+      fs.unlinkSync(path.join(outDir, f));
+    }
+  }
+}
+
+function normalizeFrameCount(prefix, targetCount) {
+  const files = fs.readdirSync(outDir)
+    .filter(f => f.startsWith(prefix) && f.endsWith(".webp") && !f.includes("poster"))
+    .sort();
+
+  if (files.length > targetCount) {
+    // Remove extra frames from the end
+    for (let i = targetCount; i < files.length; i++) {
+      fs.unlinkSync(path.join(outDir, files[i]));
+    }
+  } else if (files.length < targetCount && files.length > 0) {
+    // Duplicate the last frame up to targetCount
+    const lastFile = files[files.length - 1];
+    for (let i = files.length + 1; i <= targetCount; i++) {
+      const pad = String(i).padStart(3, "0");
+      const newName = prefix === "frame-" ? `frame-${pad}.webp` : `frame-mob-${pad}.webp`;
+      fs.copyFileSync(path.join(outDir, lastFile), path.join(outDir, newName));
+    }
+  }
+}
+
+function getDirectorySizeMB(filterFn) {
+  const files = fs.readdirSync(outDir).filter(filterFn);
+  let totalBytes = 0;
+  for (const f of files) {
+    totalBytes += fs.statSync(path.join(outDir, f)).size;
+  }
+  return totalBytes / (1024 * 1024);
+}
+
 async function extractWithFfmpeg() {
-  console.log("-> Using system ffmpeg to extract frames...");
-  // 1. Desktop frames (90 frames, 1280x720 WebP)
+  console.log("-> Using system ffmpeg to extract frames evenly across the clip...");
+  const duration = getDuration(resolvedInput);
+  console.log(`Video duration probed: ${duration.toFixed(2)}s`);
+
+  cleanOldFrames();
+
+  let deskQuality = 72;
+  let mobQuality = 66;
+
+  // 1. Desktop extraction (1280x720 WebP)
+  const fpsDesk = desktopFrames / duration;
   const deskPattern = path.join(outDir, "frame-%03d.webp");
-  execSync(`ffmpeg -i "${resolvedInput}" -vf "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2" -vframes 90 -c:v libwebp -quality 72 -y "${deskPattern}"`, { stdio: "inherit" });
+  console.log(`Extracting ${desktopFrames} desktop frames (fps: ${fpsDesk.toFixed(3)}, quality: ${deskQuality})...`);
+  execSync(
+    `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsDesk},scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2" -c:v libwebp -quality ${deskQuality} -y "${deskPattern}"`,
+    { stdio: "ignore" }
+  );
+  normalizeFrameCount("frame-", desktopFrames);
 
-  // 2. Mobile frames (60 frames, 720x960 WebP)
+  let deskSize = getDirectorySizeMB(f => f.startsWith("frame-") && !f.startsWith("frame-mob-"));
+  console.log(`Desktop sequence size: ${deskSize.toFixed(2)} MB (Budget: <= ${desktopBudgetMb.toFixed(1)} MB)`);
+
+  while (deskSize > desktopBudgetMb && deskQuality > 30) {
+    deskQuality -= 6;
+    console.warn(`Desktop sequence size ${deskSize.toFixed(2)}MB exceeds ${desktopBudgetMb}MB. Re-encoding at quality ${deskQuality}...`);
+    execSync(
+      `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsDesk},scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2" -c:v libwebp -quality ${deskQuality} -y "${deskPattern}"`,
+      { stdio: "ignore" }
+    );
+    normalizeFrameCount("frame-", desktopFrames);
+    deskSize = getDirectorySizeMB(f => f.startsWith("frame-") && !f.startsWith("frame-mob-"));
+    console.log(`Optimized desktop size: ${deskSize.toFixed(2)} MB`);
+  }
+
+  // 2. Mobile extraction (720x960 WebP center crop)
+  const fpsMob = mobileFrames / duration;
   const mobPattern = path.join(outDir, "frame-mob-%03d.webp");
-  execSync(`ffmpeg -i "${resolvedInput}" -vf "scale=720:960:force_original_aspect_ratio=increase,crop=720:960" -vframes 60 -c:v libwebp -quality 68 -y "${mobPattern}"`, { stdio: "inherit" });
+  console.log(`Extracting ${mobileFrames} mobile frames (fps: ${fpsMob.toFixed(3)}, quality: ${mobQuality})...`);
+  execSync(
+    `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsMob},scale=720:960:force_original_aspect_ratio=increase,crop=720:960" -c:v libwebp -quality ${mobQuality} -y "${mobPattern}"`,
+    { stdio: "ignore" }
+  );
+  normalizeFrameCount("frame-mob-", mobileFrames);
 
-  // 3. Poster
-  fs.copyFileSync(path.join(outDir, "frame-001.webp"), path.join(outDir, "poster.webp"));
+  let mobSize = getDirectorySizeMB(f => f.startsWith("frame-mob-"));
+  console.log(`Mobile sequence size: ${mobSize.toFixed(2)} MB (Budget: <= ${mobileBudgetMb.toFixed(1)} MB)`);
+
+  while (mobSize > mobileBudgetMb && mobQuality > 25) {
+    mobQuality -= 6;
+    console.warn(`Mobile sequence size ${mobSize.toFixed(2)}MB exceeds ${mobileBudgetMb}MB. Re-encoding at quality ${mobQuality}...`);
+    execSync(
+      `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsMob},scale=720:960:force_original_aspect_ratio=increase,crop=720:960" -c:v libwebp -quality ${mobQuality} -y "${mobPattern}"`,
+      { stdio: "ignore" }
+    );
+    normalizeFrameCount("frame-mob-", mobileFrames);
+    mobSize = getDirectorySizeMB(f => f.startsWith("frame-mob-"));
+    console.log(`Optimized mobile size: ${mobSize.toFixed(2)} MB`);
+  }
+
+  // 3. Poster (frame-001.webp copied to poster.webp, ensure <= 120 KB sharp WebP)
+  const posterSource = path.join(outDir, "frame-001.webp");
+  const posterDest = path.join(outDir, "poster.webp");
+  fs.copyFileSync(posterSource, posterDest);
+  let posterSizeKB = fs.statSync(posterDest).size / 1024;
+  if (posterSizeKB > 120) {
+    execSync(
+      `ffmpeg -i "${resolvedInput}" -vframes 1 -vf "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2" -c:v libwebp -quality 76 -y "${posterDest}"`,
+      { stdio: "ignore" }
+    );
+    posterSizeKB = fs.statSync(posterDest).size / 1024;
+  }
+  console.log(`Poster size: ${posterSizeKB.toFixed(1)} KB (Budget: <= 120 KB)`);
 }
 
 async function extractWithChromium() {
@@ -87,7 +215,8 @@ async function extractWithChromium() {
   const browser = await chromium.launch(launchOptions);
   const page = await browser.newPage();
 
-  // Read video file as data URI or buffer
+  cleanOldFrames();
+
   const fileBuffer = fs.readFileSync(resolvedInput);
   const ext = path.extname(resolvedInput).toLowerCase();
   const mime = ext === ".webm" ? "video/webm" : ext === ".mov" ? "video/quicktime" : "video/mp4";
@@ -123,7 +252,7 @@ async function extractWithChromium() {
                 const centerShiftX = (targetW - v.videoWidth * ratio) / 2;
                 const centerShiftY = (targetH - v.videoHeight * ratio) / 2;
                 ctx.drawImage(v, 0, 0, v.videoWidth, v.videoHeight, centerShiftX, centerShiftY, v.videoWidth * ratio, v.videoHeight * ratio);
-                resolve(c.toDataURL('image/webp', 0.72));
+                resolve(c.toDataURL('image/webp', 0.68));
               };
             });
           };
@@ -169,30 +298,42 @@ async function run() {
     await extractWithChromium();
   }
 
-  // Generate manifest
+  // Keep existing manifest properties (overlays, titles, CTAs) if present
+  const manifestPath = path.join(outDir, "manifest.json");
+  let existingManifest = {};
+  if (fs.existsSync(manifestPath)) {
+    try {
+      existingManifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    } catch (e) {
+      existingManifest = {};
+    }
+  }
+
   const manifest = {
+    ...existingManifest,
     id: sequenceId,
-    title: { ar: title, en: title },
-    frameCount: 90,
+    title: existingManifest.title || { ar: title, en: title },
+    frameCount: desktopFrames,
     width: 1280,
     height: 720,
     format: "webp",
     pattern: `/sequences/${sequenceId}/frame-%03d.webp`,
     mobile: {
-      frameCount: 60,
+      ...(existingManifest.mobile || {}),
+      frameCount: mobileFrames,
       width: 720,
       height: 960,
       pattern: `/sequences/${sequenceId}/frame-mob-%03d.webp`,
     },
     poster: `/sequences/${sequenceId}/poster.webp`,
-    scrollLengthVh: 280,
+    scrollLengthVh: existingManifest.scrollLengthVh || 420,
     isDemo: false,
     updatedAt: new Date().toISOString(),
   };
 
-  fs.writeFileSync(path.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2));
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
   console.log(`\n✓ Sequence successfully created at: /public/sequences/${sequenceId}`);
-  console.log(`Manifest written to: /public/sequences/${sequenceId}/manifest.json`);
+  console.log(`Manifest updated with isDemo=false at: /public/sequences/${sequenceId}/manifest.json`);
 }
 
 run().catch((err) => {

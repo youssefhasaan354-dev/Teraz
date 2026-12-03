@@ -34,7 +34,7 @@ export default function ProjectDetailPage() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-24 text-center text-taupe">
+      <div className="max-w-[1120px] mx-auto px-4 py-24 text-center text-taupe">
         {language === "ar" ? "جاري تحميل تفاصيل المشروع..." : "Loading project showcase..."}
       </div>
     );
@@ -52,7 +52,7 @@ export default function ProjectDetailPage() {
 
   return (
     <>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-14">
+      <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-14">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-xs text-taupe">
           <Link href="/" className="hover:text-espresso transition-colors">
@@ -67,7 +67,7 @@ export default function ProjectDetailPage() {
         </nav>
 
         {/* Header Info */}
-        <div className="space-y-4 max-w-4xl">
+        <div className="space-y-5 max-w-4xl">
           <Reveal variant="down">
             <div className="flex flex-wrap items-center gap-3">
               {project.clientLocation && (
@@ -85,12 +85,16 @@ export default function ProjectDetailPage() {
             </div>
           </Reveal>
 
-          <h1 className="text-3xl sm:text-5xl font-extrabold text-espresso leading-snug">
+          <h1
+            className={`page-display-h1 font-extrabold text-espresso ${
+              language === "ar" ? "leading-[1.38]" : "leading-[1.15]"
+            }`}
+          >
             <SplitText priority={true} text={localize(project.title)} />
           </h1>
 
           <Reveal variant="up" delay={0.15}>
-            <p className="text-base text-taupe leading-relaxed">
+            <p className="prose-measure text-base text-taupe leading-relaxed">
               {localize(project.description)}
             </p>
           </Reveal>
@@ -148,7 +152,7 @@ export default function ProjectDetailPage() {
               <h3 className="text-2xl font-bold text-cream">
                 {language === "ar" ? "أعجبك هذا المشروع وتريد تنفيذ تصميم مشابه؟" : "Inspired by this completed project?"}
               </h3>
-              <p className="text-xs sm:text-sm text-cream/70 max-w-xl">
+              <p className="text-xs sm:text-sm text-cream/85 max-w-xl">
                 {language === "ar"
                   ? "تواصل مع مهندسينا لحساب التكلفة التقديرية وتحديد موعد المعاينة المجانية لمساحتك."
                   : "Connect with our engineers to calculate estimated costs and schedule a spatial survey."}
@@ -159,7 +163,9 @@ export default function ProjectDetailPage() {
               <Magnetic strength={0.25}>
                 <Link
                   href={`/quote?service=${project.categoryId}`}
-                  className="px-6 py-3 rounded-full bg-gold text-espresso font-bold text-xs uppercase tracking-wider hover:bg-gold-light transition-all shadow-lg active:scale-95"
+                  className={`px-6 py-3 rounded-full bg-gold-light text-espresso font-bold text-xs hover:bg-cream transition-all shadow-lg active:scale-95 ${
+                    language === "en" ? "uppercase tracking-wider" : ""
+                  }`}
                 >
                   {language === "ar" ? "طلب مقايسة مماثلة" : "Request Similar Quote"}
                 </Link>

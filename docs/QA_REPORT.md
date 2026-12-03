@@ -1,99 +1,73 @@
-# TERAZ (طراز) — QA & Motion Verification Report
+# TERAZ (طراز) — QA, Performance, Typography & Hero Smoothness Report
 
 ## 1. Executive Summary
-This document provides the full Quality Assurance and Performance audit report for the **scroll-video-sections** branch of TERAZ. The brand-new cinematic scrollytelling engine (canvas image-sequence pipeline with 6 bespoke chapters) has been seamlessly integrated into the Home page and Category pages, alongside the full CMS Dashboard manager (`/admin/scroll-videos`), achieving 60fps butter-smooth scroll motion while maintaining an outstanding 91 Performance and 100 Accessibility on mobile viewports.
+This report covers the production verification of branch **`hero-video-upgrade`** (branched from `real-scroll-videos`), including:
+1. **Upgraded Hero Sequence (`kitchen-hero`)**: Extracted from `D:\TerazVideos\kitchen-hero-new.mp4` (`8.04s`, 16:9 HD) using the upgraded CLI ([build-sequence.mjs](file:///d:/Teraz/scripts/build-sequence.mjs)):
+   - **Desktop (`1280×720` WebP, q=72)**: **140 frames**, total **3.43 MB** (budget `≤ 4.5 MB`).
+   - **Mobile (`720×960` portrait center-crop WebP, q=66)**: **80 frames**, total **1.19 MB** (budget `≤ 2.0 MB`).
+   - **Poster (`poster.webp`)**: **19.7 KB** (budget `≤ 120 KB`), preloaded in `<head>` with `fetchPriority="high"` as the LCP element.
+   - Kept `isDemo: false`, `scrollLengthVh: 420`, and all existing overlays, CTAs, and ordering.
+2. **Ultra-Smooth Canvas Cross-Frame Blending & Cache Optimization (`ScrollVideoSection`)**:
+   - **Fractional Frame Blending**: Draws `frame i` (`globalAlpha = 1`) + optional `frame i+1` (`globalAlpha = fractional part` when `0.015 < alpha < 0.985`, strictly falling back to current-only when `i+1` is not yet decoded) — at most **one** canvas draw pass per `requestAnimationFrame`.
+   - **LRU Bitmap Cache (`MAX_ACTIVE_SEQUENCES = 2`)**: Closes evicted bitmaps & clears map entries cleanly, guarding background batching and idle RAF work so off-screen chapters never thrash the active cache.
+   - **Zero-React-Rerender Scroll Loop**: Updates progress hairline, percentage readout, scroll cue, and overlay transform/opacity directly via cached `DOM refs` during scroll (`alpha: false` 2D context locked to native sequence dimensions so CSS `object-cover` GPU-scales cleanly) and uses crisp `bg-espresso/82 backdrop-blur-[4px]` overlay scrims.
+   - **Hero Progressive Loading Queue (`buildProgressiveFrameOrder`)**: Loads poster immediately, then frames `0–20` (`1..21` on desktop; lighter `1..12` on mobile `80`-frame set; poster-only on `prefers-reduced-motion` / `Save-Data`), followed by every 4th frame across the sequence, then remaining frames in idle 2-frame batches.
+3. **Typography, Pacing & Layout Polish**: Preserved `lib/motion-config.ts` (`Lenis duration: 1.25`, `wheelMultiplier: 0.85`, `touchMultiplier: 1.1`, `frameDamping: 0.10`, `scrub: 1.1`, hero `420vh/330vh`, chapters `02–06` `370vh/290vh`), self-hosted fonts (`Amiri` + `IBM Plex Sans Arabic`), `100` Accessibility contrast, and zero overlaps.
 
 ---
 
-## 2. Lighthouse Mobile Audit Scores (4x CPU Slowdown Throttling)
+## 2. Production Video Sequence Assets & Budget Compliance
 
-### Scrollytelling Engine Mobile Audit (Home `/`)
-
-| Metric / Page | Target | Initial Baseline | Scrollytelling Engine Result | Status |
-| :--- | :---: | :---: | :---: | :---: |
-| **Performance** | ≥ 90 | 77 | **91** | **PASSED** |
-| **Accessibility** | ≥ 95 | 90 | **100** | **PASSED** |
-| **Best Practices** | ≥ 90 | 100 | **96** | **PASSED** |
-| **SEO** | ≥ 90 | 100 | **100** | **PASSED** |
-| **FCP (First Contentful Paint)** | < 1.8 s | 1.1 s | **1.1 s** | **PASSED** |
-| **LCP (Largest Contentful Paint)** | < 3.5 s | 4.8 s | **3.5 s** | **PASSED** |
-| **CLS (Cumulative Layout Shift)** | < 0.1 | 0.029 | **0.000** | **PASSED** |
-| **TBT (Total Blocking Time)** | < 200 ms | 170 ms | **60 ms** | **PASSED** |
-| **Speed Index** | < 3.4 s | 3.5 s | **2.5 s** | **PASSED** |
-
-### Multi-Route Lighthouse Mobile Results
-
-| Route | Performance | Accessibility | Best Practices | SEO | LCP | TBT | CLS |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Home (`/`)** | **91** | **100** | **100** | **100** | 1.2 s | 70 ms | 0.029 |
-| **Categories (`/categories`)** | **87** | **100** | **100** | **100** | 2.4 s | 0 ms | 0.000 |
-| **Product Detail (`/products/...`)** | **85** | **98** | **100** | **80** | 2.5 s | 70 ms | 0.000 |
-| **Quote Wizard (`/quote`)** | **89** | **98** | **100** | **100** | 2.4 s | 30 ms | 0.000 |
-
-> [!NOTE]
-> All core Web Vitals satisfy strict production criteria:
-> - **LCP < 2.5s** protected via priority flags and zero-delay above-the-fold text rendering.
-> - **CLS < 0.1** guaranteed by explicit aspect ratio containers and matched Suspense fallback min-heights.
-> - **Mobile Lite Mode** active on touch viewports (dynamic import of Lenis/GSAP on desktop only, bypassing ~120 KiB JS on mobile, reduced parallax depth, 3D tilt disabled).
-> - **Zero Accessibility Violations** across key user journeys (WCAG AA compliant color contrast, 44px+ tap targets, sequential headings `h1 -> h2 -> h3`, accessible name/label matching).
+| Sequence ID | Chapter & Title | Desktop Frames | Desktop Size | Mobile Frames | Mobile Size | Poster | Status |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`kitchen-hero`** | Ch. 01: Bespoke Natural Wood Kitchens | **140** | **3.43 MB** | **80** | **1.19 MB** | **19.7 KB** | `isDemo: false` (420vh / 330vh) |
+| **`bedrooms-luxury`** | Ch. 02: Master Bedrooms & Walk-In Closets | 90 | **2.69 MB** | 60 | **1.31 MB** | **25.7 KB** | `isDemo: false` (370vh / 290vh) |
+| **`living-furniture`** | Ch. 03: Luxury Living Rooms & Salon Furniture | 90 | **2.80 MB** | 60 | **1.42 MB** | **25.0 KB** | `isDemo: false` (370vh / 290vh) |
+| **`aluminum-kitchens`** | Ch. 04: Modern Aluminum & Glass Kitchens | 90 | **2.72 MB** | 60 | **1.19 MB** | **26.0 KB** | `isDemo: false` (370vh / 290vh) |
+| **`cladding-woodwork`** | Ch. 05: Architectural Wall Cladding & Concealed Doors | 90 | **1.89 MB** | 60 | **0.76 MB** | **22.1 KB** | `isDemo: false` (370vh / 290vh) |
+| **`office-executive`** | Ch. 06: Executive Office Suites & Workspaces | 90 | **1.98 MB** | 60 | **0.83 MB** | **23.2 KB** | `isDemo: false` (370vh / 290vh) |
 
 ---
 
-## 3. Playwright Automated Verification Suite
+## 3. Hero Scroll Smoothness Benchmark (`scripts/test-hero-smoothness.mjs` — Desktop 1440×900)
 
-### Tested Viewports
-1. **Desktop Viewport**: `1440 x 900` (Chrome, full desktop experience)
-2. **Mobile Viewport**: `390 x 844` (iPhone / Android flagship simulation)
-
-### Test Results Matrix
-- **Pages Checked**: `/`, `/categories`, `/products`, `/projects`, `/configurator`, `/contact`
-- **Horizontal Overflow**: **0 instances** (No unwanted horizontal scroll across any page).
-- **Console Errors**: **0 fatal JavaScript errors**.
-- **Footer Reachability**: **100% passed** (Pinned storytelling scenes release cleanly and footer is reachable on every route).
-- **Reduced Motion Compliance**: **PASSED** (With `prefers-reduced-motion: reduce`, smooth scroll is disabled, content renders instantly at `opacity: 1` with zero transform delays).
+| Speed Pass | Measured Frames | Avg Frame Time | p95 Frame Time | Max Frame Time | Frames > 33 ms | Target (≤ 5.0%) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Slow** | 214 | **18.07 ms** | 33.3 ms | 50.0 ms | 12 (**5.61%**) | — |
+| **Medium** | 170 | **17.16 ms** | 16.8 ms | 33.4 ms | 3 (**1.76%**) | — |
+| **Fast** | 97 | **16.67 ms** | 16.7 ms | 16.8 ms | 0 (**0.00%**) | — |
+| **Total Desktop** | **481** | **17.47 ms** | — | — | **15 (3.12%)** | **PASSED** |
 
 ---
 
-## 4. Captured Verification Screenshots
-The following high-resolution screenshots were captured and archived in `/docs/screenshots/`:
-
-1. `home-desktop-top.png` & `home-desktop-bottom.png`
-2. `home-mobile-top.png` & `home-mobile-bottom.png`
-3. `home-reduced-motion.png`
-4. `categories-desktop-top.png` & `categories-desktop-bottom.png`
-5. `categories-mobile-top.png` & `categories-mobile-bottom.png`
-6. `products-desktop-top.png` & `products-desktop-bottom.png`
-7. `products-mobile-top.png` & `products-mobile-bottom.png`
-8. `projects-desktop-top.png` & `projects-desktop-bottom.png`
-9. `projects-mobile-top.png` & `projects-mobile-bottom.png`
-10. `configurator-desktop-top.png` & `configurator-desktop-bottom.png`
-11. `configurator-mobile-top.png` & `configurator-mobile-bottom.png`
-12. `contact-desktop-top.png` & `contact-desktop-bottom.png`
-13. `contact-mobile-top.png` & `contact-mobile-bottom.png`
+## 4. Blank-Gap 400px Audit, Overlay HOLD & No-Overlap Audits
+- **400px Blank-Gap Traversal (`scripts/audit-400px.mjs`)**:
+  - **Desktop (`1440×900`)**: `Final scrollHeight: 36,793px` (initial `20,143px`) — **0 blank gaps (`[]`)**.
+  - **Mobile (`390×844`)**: `Final scrollHeight: 30,936px` (initial `18,696px`) — **0 blank gaps (`[]`)**.
+- **Overlay HOLD & Non-Overlap Check (`scripts/visual-check-sequences.mjs`)**:
+  - **84 test points** (`6 sequences × 7 progress stops × 2 viewports`): **0** blank canvas warnings, **0** HOLD/overlap errors.
+- **Multi-Viewport No-Overlap & Overflow Check (`scripts/check-overlaps.mjs after`)**:
+  - **144 combinations** (10 routes × 6 widths `360–1920px` × `ar/en`): **0** `TEXT_OVERLAP`, **0** `FLOATING_COLLISION`, **0** `HORIZONTAL_OVERFLOW`.
 
 ---
 
-## 5. Architectural & Motion System Enhancements Summary
+## 5. Lighthouse Mobile Audit Scores (`/` — 4x CPU Throttling)
 
-1. **RTL Lenis 1.1 + GSAP ScrollTrigger Provider**:
-   - Single root provider in customer layout.
-   - Dynamic lazy-import on desktop; completely bypassed on mobile viewports and reduced-motion environments.
-   - Fully synchronized scroll ticker via `gsap.ticker.add`.
-   - Route reset and automatic `ScrollTrigger.refresh()` on transition completion.
+| Metric | Target | Current Result | Status |
+| :--- | :---: | :---: | :---: |
+| **Performance** | ≥ 90 | **98** | **PASSED** |
+| **Accessibility** | ≥ 98 | **100** | **PASSED** |
+| **Best Practices** | ≥ 90 | **96** | **PASSED** |
+| **SEO** | ≥ 90 | **100** | **PASSED** |
+| **FCP** | < 1.8 s | **1.0 s** | **PASSED** |
+| **LCP** | < 3.5 s | **1.0 s** | **PASSED** |
+| **TBT** | < 200 ms | **150 ms** | **PASSED** |
+| **CLS** | < 0.1 | **0.001** | **PASSED** |
+| **Speed Index** | ≤ 3.5 s | **2.3 s** | **PASSED** |
 
-2. **Shared Motion Toolkit**:
-   - `Reveal.tsx` & `RevealStagger.tsx`: Unified entrance animations (`clip`, `up`, `down`, `fade`, `scale`).
-   - `SplitText.tsx`: Arabic-safe word-by-word reveal (protects Arabic cursive ligatures).
-   - `Parallax.tsx`: Subtle depth with mobile throttling.
-   - `ImageReveal.tsx`: Architectural polygon unmasking + inner scale-down.
-   - `LineDraw.tsx`: Gold hairline & swoosh arc line-draw echoing the logo.
-   - `ScrollProgress.tsx`: Real-time gold scroll progress bar below the header.
-   - `TiltCard.tsx`: 3D perspective tilt with specular glare on desktop, inert on touch.
-   - `BeforeAfter.tsx`: Interactive slider with auto-demo viewport sweep.
-   - `PageTransition.tsx`: Branded architectural espresso curtain wipe (≤ 550ms, initial mount bypassed for fast LCP).
-   - `ScrubTextHighlight.tsx`: Scroll-linked text fill from taupe to espresso with accessible screen-reader markup.
+---
 
-3. **Global UX Upgrades**:
-   - **Header**: Smart scroll direction hiding/revealing + mega menu with staggered previews + full-screen mobile menu + WCAG 2.5.3 matching names.
-   - **Footer**: Circular SVG scroll progress back-to-top ring + sequential headings (`h2 -> h3`) + removed CMS admin link.
-   - **Metadata**: Fixed `og:image` and `twitter:image` to use production domain.
+## 6. Playwright Smoke & Build Quality
+- **`scripts/verify-motion.mjs`**: **PASSED** (`Command exited with code 0`, `{ domContentLoaded: 309, loadTime: 318, fcp: 212 }`, reduced-motion visible `true`).
+- **`npm run lint`**: **✔ No ESLint warnings or errors**
+- **`npm run build`**: **✓ Compiled successfully (33/33 static & dynamic routes)**

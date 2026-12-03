@@ -14,8 +14,12 @@ interface PinnedStoryProps {
 export function PinnedStory({ categories }: PinnedStoryProps) {
   const { language, localize } = useLanguage();
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isMobile, setIsMobile] = useState(false);
-  const [isReducedMotion, setIsReducedMotion] = useState(false);
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(max-width: 768px)").matches : false
+  );
+  const [isReducedMotion, setIsReducedMotion] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : false
+  );
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -32,6 +36,11 @@ export function PinnedStory({ categories }: PinnedStoryProps) {
     checkMedia();
     motionQuery.addEventListener("change", checkMedia);
     mobileQuery.addEventListener("change", checkMedia);
+
+    // Ensure GSAP ScrollTrigger positions below PinnedStory recalculate after mount
+    import("gsap/ScrollTrigger").then(({ ScrollTrigger }) => {
+      setTimeout(() => ScrollTrigger.refresh(), 80);
+    }).catch(() => {});
 
     // On mobile or reduced motion, disable heavy scroll listening
     if (mobileQuery.matches || motionQuery.matches) {
@@ -54,6 +63,7 @@ export function PinnedStory({ categories }: PinnedStoryProps) {
       }
     };
 
+    handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", handleScroll);
@@ -69,9 +79,9 @@ export function PinnedStory({ categories }: PinnedStoryProps) {
   return (
     <div
       ref={containerRef}
-      className="relative w-full"
+      className="relative w-full bg-espresso"
       style={{
-        height: isMobile || isReducedMotion ? "auto" : `${categories.length * 90}vh`,
+        height: isMobile || isReducedMotion ? "auto" : `${categories.length * 70}vh`,
       }}
     >
       {/* Sticky Viewport on Desktop; Clean section on Mobile */}
@@ -158,7 +168,7 @@ export function PinnedStory({ categories }: PinnedStoryProps) {
             {currentCategory.subcategories &&
               currentCategory.subcategories.length > 0 && (
                 <div className="space-y-2">
-                  <span className="text-xs uppercase tracking-wider text-taupe block font-semibold">
+                  <span className="text-xs uppercase tracking-wider text-gold-light/90 block font-semibold">
                     {language === "ar"
                       ? "أبرز التشطيبات والخيارات:"
                       : "Key Finishes & Options:"}
@@ -198,16 +208,18 @@ export function PinnedStory({ categories }: PinnedStoryProps) {
           </div>
 
           {/* Interactive Feature Visual Card */}
-          <div className="lg:col-span-6 relative aspect-[4/3] rounded-3xl overflow-hidden border-2 border-gold/30 shadow-2xl">
-            <Image
-              src={currentCategory.coverImage}
-              alt={localize(currentCategory.name)}
-              fill
-              className="object-cover transition-transform duration-700 hover:scale-105"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-espresso/80 via-transparent to-transparent" />
-            <div className="absolute bottom-6 right-6 left-6 flex items-center justify-between text-xs text-cream/90">
-              <span className="bg-espresso/80 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-gold/40">
+          <div className="lg:col-span-6 flex flex-col rounded-3xl overflow-hidden border-2 border-gold-light/30 shadow-2xl bg-espresso">
+            <div className="relative aspect-[4/3] w-full overflow-hidden">
+              <Image
+                src={currentCategory.coverImage}
+                alt={localize(currentCategory.name)}
+                fill
+                className="object-cover transition-transform duration-700 hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-espresso/60 via-transparent to-transparent pointer-events-none" />
+            </div>
+            <div className="px-5 py-3.5 bg-espresso/95 border-t border-gold-light/20 flex items-center justify-between text-xs text-cream">
+              <span className="font-medium text-gold-light">
                 {language === "ar"
                   ? "تصنيع بالطلب وتوريد لكافة المحافظات"
                   : "Custom Built & Installed Nationwide"}

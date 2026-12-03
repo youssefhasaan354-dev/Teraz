@@ -20,9 +20,9 @@ export function SplitText({
 }: SplitTextProps) {
   const shouldReduceMotion = useReducedMotion();
 
-  // If priority (above the fold) or reduced motion, render text immediately without delay
+  // If priority (above the fold) or reduced motion, render block text immediately without delay or line-box collapse
   if (shouldReduceMotion || priority) {
-    return <span className={className}>{text}</span>;
+    return <span className={`block ${className}`}>{text}</span>;
   }
 
   const words = text.split(" ");
@@ -58,11 +58,11 @@ export function SplitText({
 
   return (
     <motion.span
-      className={`inline-block overflow-hidden ${className}`}
+      className={`block overflow-hidden ${className}`}
       variants={container}
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true }}
+      viewport={{ once: true, amount: "some" }}
     >
       {words.map((word, index) => (
         <motion.span

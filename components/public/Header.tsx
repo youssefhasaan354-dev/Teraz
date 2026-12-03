@@ -70,8 +70,8 @@ export function Header() {
           isVisible ? "translate-y-0" : "-translate-y-full"
         } ${
           isScrolled
-            ? "bg-cream/92 backdrop-blur-md shadow-md py-2.5 border-b border-gold/20"
-            : "bg-transparent py-4"
+            ? "bg-cream/95 backdrop-blur-md shadow-md py-2.5 border-b border-gold/25"
+            : "bg-cream/90 backdrop-blur-md py-3.5 border-b border-gold/15 shadow-sm"
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -94,7 +94,9 @@ export function Header() {
               {/* Home */}
               <Link
                 href="/"
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold tracking-wide transition-colors ${
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                  language === "en" ? "tracking-wide" : ""
+                } ${
                   pathname === "/"
                     ? "text-espresso bg-gold/15 font-bold"
                     : "text-espresso/80 hover:text-espresso hover:bg-cream-dark/60"
@@ -114,7 +116,9 @@ export function Header() {
                   aria-expanded={megaMenuOpen}
                   aria-haspopup="true"
                   aria-label={language === "ar" ? "عرض أقسام طراز" : "View disciplines"}
-                  className="flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-full text-xs font-semibold tracking-wide text-espresso/80 hover:text-espresso hover:bg-cream-dark/60 transition-colors"
+                  className={`flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-full text-xs font-semibold text-espresso/80 hover:text-espresso hover:bg-cream-dark/60 transition-colors ${
+                    language === "en" ? "tracking-wide" : ""
+                  }`}
                 >
                   <span>{language === "ar" ? "أقسامنا الفاخرة" : "Disciplines"}</span>
                   <ChevronDown
@@ -135,12 +139,16 @@ export function Header() {
                       className="absolute top-full -left-20 rtl:-right-20 mt-2 w-[540px] p-4 bg-espresso text-cream rounded-3xl shadow-2xl border border-gold/40 z-50 overflow-hidden"
                     >
                       <div className="flex items-center justify-between pb-3 border-b border-gold/20 mb-3 px-2">
-                        <span className="text-[11px] font-bold text-gold-light uppercase tracking-widest">
+                        <span
+                          className={`text-[11px] font-bold text-gold-light ${
+                            language === "en" ? "uppercase tracking-widest" : ""
+                          }`}
+                        >
                           {language === "ar" ? "التخصصات الرئيسية" : "Signature Disciplines"}
                         </span>
                         <Link
                           href="/categories"
-                          className="text-[11px] text-cream/70 hover:text-gold transition-colors"
+                          className="text-[11px] text-cream/85 hover:text-gold-light transition-colors"
                         >
                           {language === "ar" ? "عرض كافة الأقسام ←" : "View All Categories →"}
                         </Link>
@@ -188,11 +196,13 @@ export function Header() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`px-3 py-2 min-h-[44px] flex items-center rounded-full text-xs font-semibold tracking-wide transition-colors ${
+                  className={`px-3 py-2 min-h-[44px] flex items-center rounded-full text-xs font-semibold transition-colors ${
+                    language === "en" ? "tracking-wide" : ""
+                  } ${
                     pathname === link.href
                       ? "text-espresso bg-gold/15 font-bold"
                       : link.highlight
-                      ? "text-gold font-bold bg-gold/10 hover:bg-gold hover:text-espresso"
+                      ? "text-gold font-bold bg-gold/10 hover:bg-espresso hover:text-cream"
                       : "text-espresso/80 hover:text-espresso hover:bg-cream-dark/60"
                   }`}
                 >
@@ -224,9 +234,11 @@ export function Header() {
               {/* Quote CTA Button */}
               <Link
                 href="/quote"
-                className="hidden sm:inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-full bg-gold text-espresso font-bold text-xs uppercase tracking-wider hover:bg-gold-light transition-all shadow-md active:scale-95"
+                className={`group hidden sm:inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-full bg-espresso text-cream font-bold text-xs border border-gold/40 hover:bg-gold-light hover:text-espresso transition-all shadow-md active:scale-95 ${
+                  language === "en" ? "uppercase tracking-wider" : ""
+                }`}
               >
-                <Sparkles className="w-3.5 h-3.5 text-espresso" />
+                <Sparkles className="w-3.5 h-3.5 text-gold-light group-hover:text-espresso transition-colors" />
                 <span>{language === "ar" ? "عرض سعر" : "Quote"}</span>
               </Link>
 
@@ -265,7 +277,7 @@ export function Header() {
               <button
                 onClick={() => setMobileMenuOpen(false)}
                 aria-label={language === "ar" ? "إغلاق القائمة" : "Close navigation menu"}
-                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border border-gold/40 flex items-center justify-center text-gold hover:bg-gold hover:text-espresso transition-all"
+                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border border-gold-light/40 flex items-center justify-center text-gold-light hover:bg-gold-light hover:text-espresso transition-all"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -303,10 +315,10 @@ export function Header() {
                     onClick={() => setMobileMenuOpen(false)}
                     className={`block py-2 text-lg font-bold transition-colors ${
                       pathname === item.href
-                        ? "text-gold"
+                        ? "text-gold-light"
                         : item.highlight
                         ? "text-gold-light font-extrabold"
-                        : "text-cream/90 hover:text-gold"
+                        : "text-cream/90 hover:text-gold-light"
                     }`}
                   >
                     {item.label}
@@ -319,17 +331,19 @@ export function Header() {
               <Link
                 href="/quote"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full py-3.5 rounded-full bg-gold text-espresso font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-xl"
+                className={`w-full py-3.5 rounded-full bg-gold-light text-espresso hover:bg-cream font-bold text-xs flex items-center justify-center gap-2 shadow-xl transition-colors ${
+                  language === "en" ? "uppercase tracking-wider" : ""
+                }`}
               >
                 <Sparkles className="w-4 h-4" />
                 <span>{language === "ar" ? "طلب مقايسة وعرض سعر مجاني" : "Request Free Quote"}</span>
               </Link>
-              <div className="flex items-center justify-center gap-4 pt-2 text-xs text-cream/70">
-                <a href="tel:+201005423809" className="hover:text-gold transition-colors">
+              <div className="flex items-center justify-center gap-4 pt-2 text-xs text-cream/85">
+                <a href="tel:+201005423809" className="hover:text-gold-light transition-colors">
                   01005423809
                 </a>
                 <span>•</span>
-                <button onClick={toggleLanguage} className="text-gold font-bold">
+                <button onClick={toggleLanguage} className="text-gold-light font-bold">
                   {language === "ar" ? "English Version" : "النسخة العربية"}
                 </button>
               </div>

@@ -128,20 +128,28 @@ function QuoteWizardContent() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
       {/* Header */}
-      <div className="text-center space-y-3">
+      <div className="text-center space-y-5">
         <Reveal variant="down" priority={true}>
-          <span className="text-xs font-bold text-gold uppercase tracking-widest block">
+          <span
+            className={`text-xs font-bold text-gold block ${
+              language === "en" ? "uppercase tracking-widest" : ""
+            }`}
+          >
             {language === "ar" ? "خطوتك الأولى نحو الفخامة" : "Bespoke Estimation Wizard"}
           </span>
         </Reveal>
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-espresso">
+        <h1
+          className={`page-display-h1 font-extrabold text-espresso ${
+            language === "ar" ? "leading-[1.38]" : "leading-[1.15]"
+          }`}
+        >
           <SplitText
             priority={true}
             text={language === "ar" ? "طلب عرض سعر ومقايسة دقيقة" : "Request a Detailed Quote & Survey"}
           />
         </h1>
         <Reveal variant="up" delay={0.15}>
-          <p className="text-xs sm:text-sm text-taupe max-w-xl mx-auto">
+          <p className="prose-measure mx-auto text-sm sm:text-base text-taupe leading-relaxed">
             {language === "ar"
               ? "املأ الخطوات البسيطة التالية وسيتواصل معك مهندس متخصص لدراسة المساحة وتقديم عرض سعر مجاني."
               : "Complete these straightforward steps to receive a tailored engineering proposal and measurement."}
@@ -174,7 +182,7 @@ function QuoteWizardContent() {
                     step === s.num
                       ? "bg-espresso text-cream border-2 border-gold scale-110 shadow-lg"
                       : step > s.num
-                      ? "bg-gold text-espresso"
+                      ? "bg-gold-light text-espresso"
                       : "bg-cream text-taupe border border-gold/30"
                   }`}
                 >
@@ -486,7 +494,7 @@ function QuoteWizardContent() {
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full py-4 rounded-full bg-gold text-espresso font-bold text-xs uppercase tracking-wider hover:bg-gold-light transition-all shadow-xl flex items-center justify-center gap-2 pulse-gold active:scale-95 disabled:opacity-50"
+                      className="w-full py-4 rounded-full bg-gold-light text-espresso font-bold text-xs hover:bg-cream border border-gold/30 transition-all shadow-xl flex items-center justify-center gap-2 pulse-gold active:scale-95 disabled:opacity-50"
                     >
                       <Sparkles className="w-4 h-4 text-espresso" />
                       <span>{loading ? (language === "ar" ? "جاري إرسال المقايسة..." : "Submitting...") : (language === "ar" ? "إرسال طلب المقايسة فورًا 🌿" : "Submit Quote Request 🌿")}</span>

@@ -75,7 +75,7 @@ export default function CategoryDetailPage() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-24 text-center text-taupe">
+      <div className="max-w-[1120px] mx-auto px-4 py-24 text-center text-taupe">
         {language === "ar" ? "جاري تحميل تفاصيل القسم..." : "Loading discipline details..."}
       </div>
     );
@@ -115,17 +115,25 @@ export default function CategoryDetailPage() {
             <div className="absolute inset-0 bg-gradient-to-t from-espresso via-espresso/70 to-espresso/40" />
           </div>
 
-          <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4 py-16">
+          <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-5 py-16">
             <Reveal variant="down" priority={true}>
-              <span className="text-xs font-bold text-gold-light uppercase tracking-widest inline-block">
+              <span
+                className={`text-xs font-bold text-gold-light inline-block ${
+                  language === "en" ? "uppercase tracking-widest" : ""
+                }`}
+              >
                 {language === "ar" ? "أقسام طِراز الفاخرة" : "TERAZ Signature Collection"}
               </span>
             </Reveal>
-            <h1 className="text-3xl sm:text-5xl font-extrabold text-cream">
+            <h1
+              className={`page-display-h1 font-extrabold text-cream ${
+                language === "ar" ? "leading-[1.38]" : "leading-[1.15]"
+              }`}
+            >
               <SplitText priority={true} text={localize(category.name)} />
             </h1>
             <Reveal variant="up" delay={0.15}>
-              <p className="text-sm sm:text-base text-cream/80 max-w-2xl mx-auto leading-relaxed">
+              <p className="prose-measure mx-auto text-sm sm:text-base text-cream/85 leading-relaxed">
                 {localize(category.description)}
               </p>
             </Reveal>
@@ -134,7 +142,9 @@ export default function CategoryDetailPage() {
                 <Magnetic strength={0.25}>
                   <Link
                     href={`/quote?service=${category.slug}`}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gold text-espresso font-bold text-xs uppercase tracking-wider hover:bg-gold-light transition-all shadow-lg active:scale-95"
+                    className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gold-light text-espresso font-bold text-xs hover:bg-cream transition-all shadow-lg active:scale-95 ${
+                      language === "en" ? "uppercase tracking-wider" : ""
+                    }`}
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>{language === "ar" ? "اطلب مقايسة وعرض سعر لهذا القسم" : "Request a Quote For This Category"}</span>
@@ -147,9 +157,9 @@ export default function CategoryDetailPage() {
       )}
 
       {/* Subcategory Filter Tabs with Animated Layout Indicator */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
         {category.subcategories && category.subcategories.length > 0 && (
-          <div className="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar pb-4">
+          <div className="flex flex-wrap items-center justify-center gap-2 pb-4">
             <button
               onClick={() => setSelectedSubcategory("all")}
               className={`relative px-5 py-2 rounded-full text-xs font-bold transition-colors ${
@@ -191,7 +201,7 @@ export default function CategoryDetailPage() {
       </section>
 
       {/* Products Grid with RevealStagger and TiltCard */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
         {displayedProducts.length === 0 ? (
           <div className="text-center py-12 text-taupe text-sm">
             {language === "ar" ? "لا توجد تصاميم مسجلة في هذا التصنيف حالياً." : "No designs registered under this subcategory currently."}
@@ -238,7 +248,7 @@ export default function CategoryDetailPage() {
 
                       <Link
                         href={`/quote?product=${p.slug}`}
-                        className="px-4 py-1.5 rounded-full bg-gold text-espresso text-xs font-bold hover:bg-gold-light transition-colors"
+                        className="px-4 py-1.5 rounded-full bg-gold-light text-espresso text-xs font-bold hover:bg-cream border border-gold/30 transition-colors"
                       >
                         {language === "ar" ? "طلب مقايسة" : "Get Quote"}
                       </Link>

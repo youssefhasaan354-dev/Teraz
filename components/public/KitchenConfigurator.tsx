@@ -89,35 +89,35 @@ export function KitchenConfigurator() {
               className="object-cover transition-transform duration-700 group-hover:scale-105"
             />
             {/* Soft Ambient Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-espresso/80 via-transparent to-espresso/20" />
+            <div className="absolute inset-0 bg-gradient-to-t from-espresso/60 via-transparent to-espresso/15" />
+          </div>
 
-            {/* Selected Spec Pills Floating Overlay */}
-            <div className="absolute bottom-4 left-4 right-4 flex flex-wrap gap-2 text-xs">
-              {curLayout && (
-                <span className="px-3 py-1 rounded-full bg-espresso/85 backdrop-blur-md text-cream border border-gold/40 font-medium">
-                  {localize(curLayout.name)}
-                </span>
-              )}
-              {curDoor && (
-                <span className="px-3 py-1 rounded-full bg-espresso/85 backdrop-blur-md text-cream border border-gold/40 font-medium flex items-center gap-1.5">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full inline-block border border-cream/30"
-                    style={{ backgroundColor: curDoor.hexColor || "#3D2B1F" }}
-                  />
-                  {localize(curDoor.name)}
-                </span>
-              )}
-              {curTop && (
-                <span className="px-3 py-1 rounded-full bg-espresso/85 backdrop-blur-md text-cream border border-gold/40 font-medium">
-                  {localize(curTop.name)}
-                </span>
-              )}
-              {curHandle && (
-                <span className="px-3 py-1 rounded-full bg-espresso/85 backdrop-blur-md text-cream border border-gold/40 font-medium">
-                  {localize(curHandle.name)}
-                </span>
-              )}
-            </div>
+          {/* Selected Spec Pills Strip (Outside image so pills never crowd or obscure preview) */}
+          <div className="flex flex-wrap gap-2 text-xs">
+            {curLayout && (
+              <span className="px-3 py-1.5 rounded-full bg-espresso text-cream border border-gold-light/35 font-medium">
+                {localize(curLayout.name)}
+              </span>
+            )}
+            {curDoor && (
+              <span className="px-3 py-1.5 rounded-full bg-espresso text-cream border border-gold-light/35 font-medium flex items-center gap-1.5">
+                <span
+                  className="w-2.5 h-2.5 rounded-full inline-block border border-cream/30 shrink-0"
+                  style={{ backgroundColor: curDoor.hexColor || "#3D2B1F" }}
+                />
+                {localize(curDoor.name)}
+              </span>
+            )}
+            {curTop && (
+              <span className="px-3 py-1.5 rounded-full bg-espresso text-cream border border-gold-light/35 font-medium">
+                {localize(curTop.name)}
+              </span>
+            )}
+            {curHandle && (
+              <span className="px-3 py-1.5 rounded-full bg-espresso text-cream border border-gold-light/35 font-medium">
+                {localize(curHandle.name)}
+              </span>
+            )}
           </div>
 
           <div className="flex items-center justify-between text-xs text-taupe px-1">
@@ -141,7 +141,7 @@ export function KitchenConfigurator() {
         <div className="lg:col-span-5 flex flex-col justify-between space-y-6">
           <div>
             {/* Step Navigation Tabs */}
-            <div className="flex items-center gap-1 pb-4 border-b border-gold/20 overflow-x-auto no-scrollbar">
+            <div className="flex flex-wrap items-center gap-1.5 pb-4 border-b border-gold/20">
               {steps.map((s) => (
                 <button
                   key={s.id}
@@ -177,7 +177,7 @@ export function KitchenConfigurator() {
                       }`}
                     >
                       <span className="text-xs font-bold">{localize(opt.name)}</span>
-                      {selectedLayout === opt.id && <Check className="w-4 h-4 text-gold shrink-0" />}
+                      {selectedLayout === opt.id && <Check className="w-4 h-4 text-gold-light shrink-0" />}
                     </button>
                   ))}
                 </div>
@@ -208,7 +208,7 @@ export function KitchenConfigurator() {
                         style={{ backgroundColor: opt.hexColor || "#3D2B1F" }}
                       />
                       <span className="text-xs font-bold truncate flex-1">{localize(opt.name)}</span>
-                      {selectedDoor === opt.id && <Check className="w-4 h-4 text-gold shrink-0" />}
+                      {selectedDoor === opt.id && <Check className="w-4 h-4 text-gold-light shrink-0" />}
                     </button>
                   ))}
                 </div>
@@ -239,7 +239,7 @@ export function KitchenConfigurator() {
                         style={{ backgroundColor: opt.hexColor || "#F4F1EA" }}
                       />
                       <span className="text-xs font-bold truncate flex-1">{localize(opt.name)}</span>
-                      {selectedTop === opt.id && <Check className="w-4 h-4 text-gold shrink-0" />}
+                      {selectedTop === opt.id && <Check className="w-4 h-4 text-gold-light shrink-0" />}
                     </button>
                   ))}
                 </div>
@@ -270,7 +270,7 @@ export function KitchenConfigurator() {
                         style={{ backgroundColor: opt.hexColor || "#B38B54" }}
                       />
                       <span className="text-xs font-bold truncate flex-1">{localize(opt.name)}</span>
-                      {selectedHandle === opt.id && <Check className="w-4 h-4 text-gold shrink-0" />}
+                      {selectedHandle === opt.id && <Check className="w-4 h-4 text-gold-light shrink-0" />}
                     </button>
                   ))}
                 </div>

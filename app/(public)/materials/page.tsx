@@ -115,14 +115,22 @@ export default function MaterialsPage() {
     activeTab === "all" ? materials : materials.filter((m) => m.category === activeTab);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
-      <div className="text-center space-y-4 max-w-3xl mx-auto">
+    <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+      <div className="text-center space-y-5 max-w-3xl mx-auto">
         <Reveal variant="down" priority={true}>
-          <span className="text-xs font-bold text-gold uppercase tracking-widest block">
+          <span
+            className={`text-xs font-bold text-gold block ${
+              language === "en" ? "uppercase tracking-widest" : ""
+            }`}
+          >
             {language === "ar" ? "معايير الجودة العالمية" : "Materials & Finish Library"}
           </span>
         </Reveal>
-        <h1 className="text-3xl sm:text-5xl font-extrabold text-espresso">
+        <h1
+          className={`page-display-h1 font-extrabold text-espresso ${
+            language === "ar" ? "leading-[1.38]" : "leading-[1.15]"
+          }`}
+        >
           <SplitText
             priority={true}
             text={
@@ -133,7 +141,7 @@ export default function MaterialsPage() {
           />
         </h1>
         <Reveal variant="up" delay={0.15}>
-          <p className="text-sm sm:text-base text-taupe leading-relaxed">
+          <p className="prose-measure mx-auto text-sm sm:text-base text-taupe leading-relaxed">
             {language === "ar"
               ? "نستورد أجود أنواع الأخشاب الطبيعية، أسطح الكوارتز، قطاعات الألومنيوم، والمفصلات النمساوية لنضمن لك أعلى كفاءة وجودة تشطيب."
               : "We source authentic European hardwoods, engineered quartz slabs, heavy Turkish aluminum, and Austrian Blum hardware for lifetime durability."}
@@ -146,7 +154,7 @@ export default function MaterialsPage() {
       </div>
 
       {/* Filter Tabs with Layout Indicator */}
-      <div className="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar pb-2">
+      <div className="flex flex-wrap items-center justify-center gap-2 pb-2">
         {[
           { id: "all", label: { ar: "كافة الخامات", en: "All Finishes" } },
           { id: "woods", label: { ar: "أخشاب ودرف", en: "Woods & Panels" } },

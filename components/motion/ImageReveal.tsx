@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 interface ImageRevealProps {
@@ -21,6 +21,58 @@ export function ImageReveal({
   direction = "center",
 }: ImageRevealProps) {
   const shouldReduceMotion = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const [isRevealed, setIsRevealed] = useState(priority);
+
+  useEffect(() => {
+    if (priority || shouldReduceMotion || isRevealed) {
+      if (!isRevealed) setIsRevealed(true);
+      return;
+    }
+    const el = ref.current;
+    if (!el || typeof window === "undefined") {
+      setIsRevealed(true);
+      return;
+    }
+
+    const checkPosition = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top <= window.innerHeight + 100) {
+        setIsRevealed(true);
+        return true;
+      }
+      return false;
+    };
+
+    if (checkPosition()) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting || entry.boundingClientRect.top <= window.innerHeight + 100) {
+            setIsRevealed(true);
+            observer.disconnect();
+            break;
+          }
+        }
+      },
+      { rootMargin: "100px 0px 100px 0px", threshold: 0.01 }
+    );
+    observer.observe(el);
+
+    const onScroll = () => {
+      if (checkPosition()) {
+        observer.disconnect();
+        window.removeEventListener("scroll", onScroll);
+      }
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [priority, shouldReduceMotion, isRevealed]);
 
   if (shouldReduceMotion || priority) {
     return (
@@ -33,14 +85,14 @@ export function ImageReveal({
   // Architectural clip-path variations
   const clipVariants = {
     center: {
-      hidden: { clipPath: "polygon(10% 10%, 90% 10%, 90% 90%, 10% 90%)", opacity: 0 },
+      hidden: { clipPath: "polygon(10% 10%, 90% 10%, 90% 90%, 10% 90%)", opacity: 0.15 },
       visible: {
         clipPath: "polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)",
         opacity: 1,
         transition: {
           duration,
           delay,
-          ease: [0.25, 1, 0.5, 1], // expo/power3.out
+          ease: [0.25, 1, 0.5, 1],
         },
       },
     },
@@ -98,17 +150,16 @@ export function ImageReveal({
 
   return (
     <motion.div
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, margin: "-40px" }}
+      ref={ref}
+      initial={false}
+      animate={isRevealed ? "visible" : "hidden"}
       variants={selectedClip}
       className={`relative overflow-hidden ${className}`}
       style={{ willChange: "clip-path, opacity" }}
     >
       <motion.div
-        initial={{ scale: 1.12 }}
-        whileInView={{ scale: 1 }}
-        viewport={{ once: true, margin: "-40px" }}
+        initial={false}
+        animate={{ scale: isRevealed ? 1 : 1.08 }}
         transition={{
           duration: duration * 1.25,
           delay,

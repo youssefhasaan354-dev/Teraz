@@ -91,7 +91,29 @@ async function main() {
     console.log("\n==================== LIGHTHOUSE MOBILE HOME REPORT ====================");
     console.table([report]);
 
-    fs.writeFileSync("docs/lighthouse-latest.json", JSON.stringify(report, null, 2));
+    const lcpElement = lhr.audits["largest-contentful-paint-element"]?.details?.items?.[0];
+    if (lcpElement) {
+      console.log("LCP Element:", lcpElement.node?.snippet || lcpElement.node?.nodeLabel);
+    }
+
+    const a11yRefs = lhr.categories.accessibility.auditRefs || [];
+    const failingA11y = [];
+    for (const ref of a11yRefs) {
+      const a = lhr.audits[ref.id];
+      if (a && a.score !== null && a.score < 1) {
+        failingA11y.push({
+          id: ref.id,
+          title: a.title,
+          score: a.score,
+          items: (a.details?.items || []).map((it) => it.node?.snippet || it.node?.nodeLabel || JSON.stringify(it)).slice(0, 6),
+        });
+      }
+    }
+    if (failingA11y.length > 0) {
+      console.log("Failing A11y Audits:", JSON.stringify(failingA11y, null, 2));
+    }
+
+    fs.writeFileSync("docs/lighthouse-latest.json", JSON.stringify({ ...report, failingA11y }, null, 2));
     console.log("Written latest audit to docs/lighthouse-latest.json");
   } catch (err) {
     console.error("Lighthouse audit failed:", err.message);

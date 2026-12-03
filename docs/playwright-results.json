@@ -27,6 +27,16 @@
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
       ]
     },
@@ -34,7 +44,6 @@
       "route": "/categories",
       "viewport": "desktop",
       "errors": [
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
@@ -54,7 +63,6 @@
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
       ]
     },
@@ -64,20 +72,11 @@
       "errors": [
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
       ]
     },
     {
       "route": "/configurator",
-      "viewport": "desktop",
-      "errors": [
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
-      ]
-    },
-    {
-      "route": "/contact",
       "viewport": "desktop",
       "errors": [
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
@@ -93,6 +92,12 @@
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
       ]
     },
@@ -100,7 +105,6 @@
       "route": "/categories",
       "viewport": "mobile",
       "errors": [
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
@@ -124,6 +128,8 @@
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
+        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
       ]
     },
@@ -136,20 +142,11 @@
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
       ]
     },
     {
       "route": "/configurator",
-      "viewport": "mobile",
-      "errors": [
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED",
-        "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
-      ]
-    },
-    {
-      "route": "/contact",
       "viewport": "mobile",
       "errors": [
         "Failed to load resource: net::ERR_NAME_NOT_RESOLVED"
@@ -158,14 +155,20 @@
   ],
   "overflowDetected": [],
   "footerReachable": [
+    "/ (desktop)",
     "/categories (desktop)",
+    "/products (desktop)",
     "/projects (desktop)",
     "/configurator (desktop)",
     "/contact (desktop)",
+    "/ (mobile)",
+    "/categories (mobile)",
+    "/products (mobile)",
     "/projects (mobile)",
     "/configurator (mobile)",
     "/contact (mobile)"
   ],
+  "blankGapsDetected": [],
   "reducedMotionPassed": true,
   "screenshots": [
     "D:\\Teraz\\docs\\screenshots\\home-desktop-top.png",
@@ -195,8 +198,8 @@
     "D:\\Teraz\\docs\\screenshots\\home-reduced-motion.png"
   ],
   "metrics": {
-    "domContentLoaded": 237,
-    "loadTime": 237,
-    "fcp": 224
+    "domContentLoaded": 309,
+    "loadTime": 318,
+    "fcp": 212
   }
 }

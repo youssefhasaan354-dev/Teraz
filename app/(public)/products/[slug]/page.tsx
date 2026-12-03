@@ -60,7 +60,7 @@ export default function ProductDetailPage() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 py-24 text-center text-taupe">
+      <div className="max-w-[1120px] mx-auto px-4 py-24 text-center text-taupe">
         {language === "ar" ? "جاري تحميل تفاصيل التصميم..." : "Loading design specifications..."}
       </div>
     );
@@ -87,7 +87,7 @@ export default function ProductDetailPage() {
 
   return (
     <>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-16">
+      <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-16">
         {/* Breadcrumb Navigation */}
         <nav className="flex items-center gap-2 text-xs text-taupe">
           <Link href="/" className="hover:text-espresso transition-colors">
@@ -169,13 +169,15 @@ export default function ProductDetailPage() {
 
           {/* Right Column: Sticky Details & Specs (5 cols) */}
           <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-6">
-            <div className="space-y-4">
+            <div className="space-y-5">
               {/* Category Pill & Share */}
               <div className="flex items-center justify-between">
                 {category && (
                   <Link
                     href={`/categories/${category.slug}`}
-                    className="text-xs font-bold uppercase tracking-widest text-gold hover:underline"
+                    className={`text-xs font-bold text-gold hover:underline ${
+                      language === "en" ? "uppercase tracking-widest" : ""
+                    }`}
                   >
                     {localize(category.name)}
                   </Link>
@@ -192,19 +194,27 @@ export default function ProductDetailPage() {
               </div>
 
               {/* Title */}
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-espresso leading-snug">
+              <h1
+                className={`text-[clamp(1.65rem,3vw,2.35rem)] font-extrabold text-espresso ${
+                  language === "ar" ? "leading-[1.38]" : "leading-[1.2]"
+                }`}
+              >
                 <SplitText priority={true} text={localize(product.title)} />
               </h1>
 
               {/* Short Description */}
-              <p className="text-xs sm:text-sm text-taupe leading-relaxed">
+              <p className="prose-measure text-sm sm:text-base text-taupe leading-relaxed">
                 {localize(product.shortDescription)}
               </p>
             </div>
 
             {/* Specifications & Features */}
             <div className="p-6 rounded-2xl bg-cream-dark/50 border border-gold/30 space-y-4">
-              <h2 className="text-xs font-bold text-espresso uppercase tracking-widest">
+              <h2
+                className={`text-xs font-bold text-espresso ${
+                  language === "en" ? "uppercase tracking-widest" : ""
+                }`}
+              >
                 {language === "ar" ? "المواصفات الفنية المعتمدة" : "Technical Specifications"}
               </h2>
 
@@ -243,7 +253,9 @@ export default function ProductDetailPage() {
               <Magnetic strength={0.2}>
                 <Link
                   href={`/quote?service=${product.categoryId}&product=${product.slug}`}
-                  className="w-full py-4 rounded-full bg-gold text-espresso font-bold text-xs uppercase tracking-wider hover:bg-gold-light transition-all shadow-xl flex items-center justify-center gap-2 pulse-gold active:scale-95"
+                  className={`w-full py-4 rounded-full bg-gold-light text-espresso font-bold text-xs hover:bg-cream border border-gold/30 transition-all shadow-xl flex items-center justify-center gap-2 pulse-gold active:scale-95 ${
+                    language === "en" ? "uppercase tracking-wider" : ""
+                  }`}
                 >
                   <Sparkles className="w-4 h-4 text-espresso" />
                   <span>{language === "ar" ? "طلب مقايسة وعرض سعر لهذا التصميم" : "Request Survey & Custom Quote"}</span>
@@ -269,7 +281,11 @@ export default function ProductDetailPage() {
         {relatedProducts.length > 0 && (
           <div className="space-y-8 pt-8 border-t border-gold/20">
             <div>
-              <span className="text-xs font-bold text-gold uppercase tracking-widest block mb-1">
+              <span
+                className={`text-xs font-bold text-gold block mb-1 ${
+                  language === "en" ? "uppercase tracking-widest" : ""
+                }`}
+              >
                 {language === "ar" ? "تصاميم قد تلهمك" : "Related Designs"}
               </span>
               <h2 className="text-2xl font-bold text-espresso">
@@ -306,25 +322,6 @@ export default function ProductDetailPage() {
             </RevealStagger>
           </div>
         )}
-      </div>
-
-      {/* Mobile Sticky Bottom Action Bar */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-cream/95 backdrop-blur-md border-t border-gold/30 p-3 flex items-center gap-3 shadow-2xl">
-        <Link
-          href={`/quote?service=${product.categoryId}&product=${product.slug}`}
-          className="flex-1 py-3 rounded-full bg-gold text-espresso font-bold text-xs uppercase tracking-wider text-center shadow-md active:scale-95"
-        >
-          {language === "ar" ? "طلب مقايسة" : "Get Quote"}
-        </Link>
-        <a
-          href={whatsappUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-11 h-11 rounded-full bg-[#25D366] text-white flex items-center justify-center shrink-0 shadow-md active:scale-95"
-          aria-label="WhatsApp"
-        >
-          <MessageCircle className="w-5 h-5 fill-current" />
-        </a>
       </div>
     </>
   );

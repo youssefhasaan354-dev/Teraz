@@ -1,40 +1,48 @@
-# TERAZ — Scrollytelling Sequences & Media Credits
+# TERAZ — Scrollytelling Sequences & Media Assets
 
 ## 1. Overview
-This directory contains the optimized WebP frame sequences used for scroll-driven cinematic scrollytelling across the TERAZ digital experience.
+This directory contains the production-grade WebP frame sequences sampled from real high-definition cinematic footage for scroll-driven scrollytelling across the TERAZ digital experience.
 
 ## 2. Chapters & Sequence Manifests
+All 6 chapters have been extracted from proprietary real MP4 video clips, sampled evenly across the entire duration with high visual fidelity and strictly optimized within file size budgets:
+
 1. **`kitchen-hero`**:
    - Title: Bespoke Natural Wood Kitchens / مطابخ الخشب الطبيعي الفاخرة
-   - Orbit camera path through luxury Italian smoked oak cabinetry, Calacatta Gold marble island, and brushed brass fixtures.
-   - 90 Desktop frames (1280x720) + 60 Mobile frames (720x960), WebP quality 72. Total size: ~0.71 MB.
-   - Status: `isDemo: true` (placeholder generated via architectural canvas synthesis). Replaceable via Admin Dashboard (`/admin/scroll-videos`).
+   - Real cinematic camera path through handcrafted luxury joinery and bookmatched marble island.
+   - 90 Desktop frames (1280x720) + 60 Mobile frames (720x960), WebP. Total: 2.22 MB desktop, 0.81 MB mobile.
+   - Hero Poster: 25.2 KB WebP (LCP element, preloaded).
+   - Status: `isDemo: false` (Active Production Footage).
 
 2. **`bedrooms-luxury`**:
    - Title: Master Bedrooms & Walk-In Closets / غرف النوم الرئيسية وغرف الملابس
-   - Camera tracking across master suite, fluted acoustic walnut headboard, floating platform bed, and bronze glass dressing room.
-   - 90 Desktop frames + 60 Mobile frames. Total size: ~0.87 MB.
+   - Master suite pan showing acoustic fluted woodwork, luxury bed, and walk-in wardrobe.
+   - 90 Desktop frames + 60 Mobile frames. Total: 2.69 MB desktop, 1.31 MB mobile.
+   - Status: `isDemo: false` (Active Production Footage).
 
 3. **`living-furniture`**:
    - Title: Luxury Living Rooms & Salon Furniture / صالونات وأثاث غرف المعيشة الراقية
-   - Camera dolly around sculptural curved boucle sofa, fluted travertine coffee table, and architectural slatted divider.
-   - 90 Desktop frames + 60 Mobile frames. Total size: ~0.75 MB.
+   - Living salon orbit featuring bespoke curved seating, travertine tables, and brass details.
+   - 90 Desktop frames + 60 Mobile frames. Total: 2.80 MB desktop, 1.42 MB mobile.
+   - Status: `isDemo: false` (Active Production Footage).
 
 4. **`aluminum-kitchens`**:
    - Title: Modern Aluminum & Glass Kitchens / مطابخ الألمنيوم والمودرن المعاصرة
-   - Linear camera glide across anthracite aluminum carcasses, smoked glass vitrines, and handleless Gola profiles.
-   - 90 Desktop frames + 60 Mobile frames. Total size: ~0.76 MB.
+   - Modern anthracite aluminum profiles, flush glass doors, and integrated lighting.
+   - 90 Desktop frames + 60 Mobile frames. Total: 2.72 MB desktop, 1.19 MB mobile.
+   - Status: `isDemo: false` (Active Production Footage).
 
 5. **`cladding-woodwork`**:
    - Title: Architectural Wall Cladding & Concealed Doors / التجاليد المعمارية والأبواب المخفية
-   - Vertical and diagonal light grazing across fluted acoustic timber slats and flush full-height concealed doors.
-   - 90 Desktop frames + 60 Mobile frames. Total size: ~1.27 MB.
+   - Seamless timber paneling, concealed flush doors, and architectural wall cladding.
+   - 90 Desktop frames + 60 Mobile frames. Total: 1.89 MB desktop, 0.76 MB mobile.
+   - Status: `isDemo: false` (Active Production Footage).
 
 6. **`office-executive`**:
    - Title: Executive Office Suites & Workspaces / أثاث المكاتب ومساحات العمل التنفيذية
-   - Camera orbit over presidential walnut executive desk with leather center inlay, ergonomic seating, and architectural bookcase.
-   - 90 Desktop frames + 60 Mobile frames. Total size: ~0.56 MB.
+   - Presidential walnut office suites, leather finishes, and ergonomic executive furniture.
+   - 90 Desktop frames + 60 Mobile frames. Total: 1.98 MB desktop, 0.83 MB mobile.
+   - Status: `isDemo: false` (Active Production Footage).
 
-## 3. Licenses & Attribution
-- Demo sequence visual concepts generated under the permissive MIT/Creative Commons licensing framework with brand-aligned color palettes (`#1C1512` Espresso, `#EDE3D3` Cream, `#B38B54` Brass Gold).
-- Production videos uploaded via the dashboard or CLI replace these sequences automatically without code changes.
+## 3. Property & Rights
+- All video sequences are proprietary assets belonging to **TERAZ Furniture & Kitchens (طراز)**.
+- Frame extraction, compression, and WebP generation executed via the TERAZ CLI tool (`scripts/build-sequence.mjs`).

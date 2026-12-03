@@ -33,14 +33,22 @@ export default function ProjectsPage() {
     selectedCat === "all" ? projects : projects.filter((p) => p.categoryId === selectedCat);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
-      <div className="text-center space-y-4 max-w-3xl mx-auto">
+    <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+      <div className="text-center space-y-5 max-w-3xl mx-auto">
         <Reveal variant="down" priority={true}>
-          <span className="text-xs font-bold text-gold uppercase tracking-widest block">
+          <span
+            className={`text-xs font-bold text-gold block ${
+              language === "en" ? "uppercase tracking-widest" : ""
+            }`}
+          >
             {language === "ar" ? "سجل إنجازات طِراز" : "Portfolio & Handed Works"}
           </span>
         </Reveal>
-        <h1 className="text-3xl sm:text-5xl font-extrabold text-espresso">
+        <h1
+          className={`page-display-h1 font-extrabold text-espresso ${
+            language === "ar" ? "leading-[1.38]" : "leading-[1.15]"
+          }`}
+        >
           <SplitText
             priority={true}
             text={
@@ -51,7 +59,7 @@ export default function ProjectsPage() {
           />
         </h1>
         <Reveal variant="up" delay={0.15}>
-          <p className="text-sm sm:text-base text-taupe leading-relaxed">
+          <p className="prose-measure mx-auto text-sm sm:text-base text-taupe leading-relaxed">
             {language === "ar"
               ? "استكشف أحدث مشاريع المطابخ وتجاليد الجدران والأثاث التي تم تسليمها لعملائنا في القاهرة والشيخ زايد والمنصورة وكافة المحافظات."
               : "Explore completed kitchens, architectural claddings, and residential/corporate fit-outs delivered across Greater Cairo, Sheikh Zayed, and El-Mansoura."}
@@ -64,7 +72,7 @@ export default function ProjectsPage() {
       </div>
 
       {/* Filter Tabs with Layout Indicator */}
-      <div className="flex items-center justify-center gap-2 overflow-x-auto no-scrollbar pb-2">
+      <div className="flex flex-wrap items-center justify-center gap-2 pb-2">
         <button
           onClick={() => setSelectedCat("all")}
           className={`relative px-5 py-2 rounded-full text-xs font-bold transition-colors ${

@@ -24,14 +24,22 @@ export default function CategoriesPage() {
   }, []);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
-      <div className="text-center space-y-4 max-w-3xl mx-auto">
+    <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12">
+      <div className="text-center space-y-5 max-w-3xl mx-auto">
         <Reveal variant="down" priority={true}>
-          <span className="text-xs font-bold text-gold uppercase tracking-widest block">
+          <span
+            className={`text-xs font-bold text-gold block ${
+              language === "en" ? "uppercase tracking-widest" : ""
+            }`}
+          >
             {language === "ar" ? "أقسام وتخصصات طِراز" : "Our Disciplines"}
           </span>
         </Reveal>
-        <h1 className="text-3xl sm:text-5xl font-extrabold text-espresso">
+        <h1
+          className={`page-display-h1 font-extrabold text-espresso ${
+            language === "ar" ? "leading-[1.38]" : "leading-[1.15]"
+          }`}
+        >
           <SplitText
             priority={true}
             text={
@@ -42,7 +50,7 @@ export default function CategoriesPage() {
           />
         </h1>
         <Reveal variant="up" delay={0.15}>
-          <p className="text-sm sm:text-base text-taupe leading-relaxed">
+          <p className="prose-measure mx-auto text-sm sm:text-base text-taupe leading-relaxed">
             {language === "ar"
               ? "استكشف تخصصاتنا الخمسة الأساسية في تصميم وتنفيذ المطابخ الخشبية والألوميتال، تجاليد الكلادينج، والأثاث المنزلي والمكتبي."
               : "Explore our five signature disciplines in custom kitchens, architectural wall claddings, and tailored residential & corporate furniture."}
