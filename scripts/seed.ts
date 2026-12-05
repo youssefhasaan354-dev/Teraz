@@ -1,14 +1,17 @@
 /**
- * TERAZ Furniture & Kitchens (طراز) — Cloud Firestore Seeding Script
- * 
+ * TERAZ Furniture & Kitchens (طراز) — Idempotent Cloud Firestore Seeder (Admin SDK)
+ *
+ * - Safe to run multiple times (`set` only when missing unless `--force` is passed).
+ * - Never overwrites edited content unless `--force` is specified.
+ * - Marks demo assets cleanly with `isDemo: true`, while keeping existing 6 real
+ *   scroll sequences (`isDemo: false`) as defaults.
+ * - Stores product `internalNotesPrice` ONLY inside `products/{id}/private/pricing`.
+ *
  * Usage:
- *   npx tsx scripts/seed.ts
- *   or
- *   node scripts/seed.js
+ *   npx tsx scripts/seed.ts [--force]
  */
 
-import { initializeApp, getApps } from "firebase/app";
-import { getFirestore, doc, setDoc } from "firebase/firestore";
+import { adminDb, isAdminConfigured } from "../lib/firebase/admin";
 import {
   initialSiteSettings,
   initialCategories,
@@ -19,87 +22,158 @@ import {
   initialFAQs,
   initialStats,
   initialServices,
+  initialMaterials,
+  initialPageSections,
+  initialScrollSequences,
 } from "../lib/initial-data";
 
-const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-};
+const forceOverwrite = process.argv.includes("--force");
 
-async function seedFirestore() {
-  console.log("🌿 [TERAZ] Starting Cloud Firestore Seed Process...");
-
-  if (!firebaseConfig.projectId || firebaseConfig.apiKey === "your_firebase_api_key_here") {
-    console.warn("⚠️ Firebase environment variables are placeholder or not provided.");
-    console.log("💡 The application uses the built-in resilient local storage automatically!");
-    console.log("   To seed real Cloud Firestore, provide valid NEXT_PUBLIC_FIREBASE_* variables in .env.local.");
-    return;
+async function writeIfMissingOrForced(
+  collectionPath: string,
+  docId: string,
+  data: Record<string, any>
+) {
+  if (!adminDb) return "skipped";
+  const ref = adminDb.collection(collectionPath).doc(docId);
+  if (!forceOverwrite) {
+    const snap = await ref.get();
+    if (snap.exists) return "kept";
   }
-
-  const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
-  const db = getFirestore(app);
-
-  try {
-    // 1. Settings
-    console.log("→ Seeding Site Settings...");
-    await setDoc(doc(db, "settings", "site"), initialSiteSettings, { merge: true });
-
-    // 2. Categories
-    console.log("→ Seeding Categories...");
-    for (const cat of initialCategories) {
-      await setDoc(doc(db, "categories", cat.id), cat, { merge: true });
-    }
-
-    // 3. Products
-    console.log("→ Seeding Products Catalog...");
-    for (const prod of initialProducts) {
-      await setDoc(doc(db, "products", prod.id), prod, { merge: true });
-    }
-
-    // 4. Projects
-    console.log("→ Seeding Completed Projects...");
-    for (const proj of initialProjects) {
-      await setDoc(doc(db, "projects", proj.id), proj, { merge: true });
-    }
-
-    // 5. Configurator Options
-    console.log("→ Seeding Kitchen Configurator Options...");
-    for (const opt of initialConfiguratorOptions) {
-      await setDoc(doc(db, "configurator", opt.type, "items", opt.id), opt, { merge: true });
-    }
-
-    // 6. Testimonials
-    console.log("→ Seeding Testimonials...");
-    for (const test of initialTestimonials) {
-      await setDoc(doc(db, "testimonials", test.id), test, { merge: true });
-    }
-
-    // 7. FAQs
-    console.log("→ Seeding FAQs...");
-    for (const faq of initialFAQs) {
-      await setDoc(doc(db, "faqs", faq.id), faq, { merge: true });
-    }
-
-    // 8. Stats
-    console.log("→ Seeding Stats...");
-    for (const stat of initialStats) {
-      await setDoc(doc(db, "stats", stat.id), stat, { merge: true });
-    }
-
-    // 9. Services
-    console.log("→ Seeding Services...");
-    for (const srv of initialServices) {
-      await setDoc(doc(db, "services", srv.id), srv, { merge: true });
-    }
-
-    console.log("✅ [TERAZ] Cloud Firestore Seeding Completed Successfully! 🌿");
-  } catch (err) {
-    console.error("❌ Seed Error:", err);
-  }
+  await ref.set(data, { merge: true });
+  return "written";
 }
 
-seedFirestore();
+async function seedFirestore() {
+  console.log(`[TERAZ] Starting idempotent Firestore seed (force=${forceOverwrite})...`);
+
+  if (!isAdminConfigured || !adminDb) {
+    console.error(
+      "Error: Firebase Admin credentials missing. Set FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY (or Firestore Emulator)."
+    );
+    process.exit(1);
+  }
+
+  let written = 0;
+  let kept = 0;
+  const track = (res: string) => {
+    if (res === "written") written++;
+    else kept++;
+  };
+
+  track(await writeIfMissingOrForced("settings", "site", initialSiteSettings));
+
+  for (const sec of initialPageSections) {
+    track(await writeIfMissingOrForced("sections", sec.id, sec));
+  }
+
+  for (const cat of initialCategories) {
+    track(await writeIfMissingOrForced("categories", cat.id, cat));
+  }
+
+  for (const prod of initialProducts) {
+    const { internalNotesPrice, ...publicProd } = prod;
+    const status = await writeIfMissingOrForced("products", prod.id, publicProd);
+    track(status);
+
+    if (internalNotesPrice !== undefined) {
+      const privRef = adminDb
+        .collection("products")
+        .doc(prod.id)
+        .collection("private")
+        .doc("pricing");
+      const privSnap = await privRef.get();
+      if (forceOverwrite || !privSnap.exists) {
+        await privRef.set({ internalNotesPrice, updatedAt: new Date().toISOString() }, { merge: true });
+      }
+    }
+  }
+
+  for (const proj of initialProjects) {
+    track(await writeIfMissingOrForced("projects", proj.id, proj));
+  }
+
+  for (const mat of initialMaterials) {
+    track(await writeIfMissingOrForced("materials", mat.id, mat));
+  }
+
+  for (const opt of initialConfiguratorOptions) {
+    const optRef = adminDb
+      .collection("configurator")
+      .doc(opt.type)
+      .collection("items")
+      .doc(opt.id);
+    if (forceOverwrite || !(await optRef.get()).exists) {
+      await optRef.set(opt, { merge: true });
+      written++;
+    } else {
+      kept++;
+    }
+  }
+
+  for (const test of initialTestimonials) {
+    track(await writeIfMissingOrForced("testimonials", test.id, test));
+  }
+
+  for (const faq of initialFAQs) {
+    track(await writeIfMissingOrForced("faqs", faq.id, faq));
+  }
+
+  for (const stat of initialStats) {
+    track(await writeIfMissingOrForced("stats", stat.id, stat));
+  }
+
+  for (const srv of initialServices) {
+    track(await writeIfMissingOrForced("services", srv.id, srv));
+  }
+
+  for (const seq of initialScrollSequences) {
+    track(await writeIfMissingOrForced("scrollSequences", seq.id, seq));
+  }
+
+  const demoMedia = [
+    {
+      id: "med-demo-1",
+      publicId: "demo/kitchen-royal-oak",
+      url: "https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=1200&q=80",
+      storagePath: "demo/kitchen-royal-oak.jpg",
+      folder: "teraz/demo",
+      filename: "kitchen-royal-oak.jpg",
+      mimeType: "image/jpeg",
+      sizeBytes: 845000,
+      width: 1200,
+      height: 800,
+      altText: { ar: "مطبخ رويال أوك ذو الجزيرة الرخامية", en: "Royal Oak Island Kitchen" },
+      tags: ["demo", "kitchen", "wood"],
+      isDemo: true,
+      uploadedAt: new Date().toISOString(),
+    },
+    {
+      id: "med-demo-2",
+      publicId: "demo/kitchen-nero-aluminum",
+      url: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80",
+      storagePath: "demo/kitchen-nero-aluminum.jpg",
+      folder: "teraz/demo",
+      filename: "kitchen-nero-aluminum.jpg",
+      mimeType: "image/jpeg",
+      sizeBytes: 912000,
+      width: 1200,
+      height: 800,
+      altText: { ar: "مطبخ ألوميتال أسود غير لامع", en: "Matte Black Aluminum Kitchen" },
+      tags: ["demo", "kitchen", "aluminum"],
+      isDemo: true,
+      uploadedAt: new Date().toISOString(),
+    },
+  ];
+
+  for (const med of demoMedia) {
+    track(await writeIfMissingOrForced("media", med.id, med));
+  }
+
+  console.log(`Seed complete: written=${written}, preserved_existing=${kept}`);
+}
+
+seedFirestore().catch((err) => {
+  console.error("Seed error:", err);
+  process.exit(1);
+});

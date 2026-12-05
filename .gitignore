@@ -61,6 +61,8 @@ Thumbs.db
 *.tmp
 *.bak
 
+*.tsbuildinfo
+tsconfig.tsbuildinfo
 # Source Videos & Raw Media Dumps
 *.mp4
 *.webm

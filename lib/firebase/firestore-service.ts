@@ -12,7 +12,7 @@ import {
   deleteDoc,
   query,
   orderBy,
-  limit,
+  where,
 } from "firebase/firestore";
 import {
   SiteSettings,
@@ -27,6 +27,9 @@ import {
   Lead,
   MediaItem,
   ScrollSequenceManifest,
+  MaterialItem,
+  PageSection,
+  AdminUser,
 } from "../types";
 import {
   initialSiteSettings,
@@ -39,9 +42,30 @@ import {
   initialStats,
   initialServices,
   initialScrollSequences,
+  initialMaterials,
+  initialPageSections,
 } from "../initial-data";
 
-// In-Memory & LocalStorage Resilient Store for immediate functionality
+/**
+ * Triggers non-blocking ISR cache invalidation after an admin mutation.
+ */
+async function triggerClientRevalidation() {
+  if (typeof window === "undefined") return;
+  try {
+    await fetch("/api/revalidate?all=1", { method: "POST" });
+  } catch {
+    // Non-blocking
+  }
+}
+
+function stripPrivateProductFields(p: Product): Product {
+  const { internalNotesPrice: _private, ...clean } = p;
+  return clean;
+}
+
+// ==========================================
+// LOCAL DEV / OFFLINE FALLBACK STORE
+// ==========================================
 class ResilientLocalStore {
   private settings: SiteSettings = initialSiteSettings;
   private categories: Category[] = initialCategories;
@@ -53,6 +77,9 @@ class ResilientLocalStore {
   private stats: StatItem[] = initialStats;
   private services: ServiceItem[] = initialServices;
   private sequences: ScrollSequenceManifest[] = initialScrollSequences;
+  private materials: MaterialItem[] = initialMaterials;
+  private sections: PageSection[] = initialPageSections;
+  private users: AdminUser[] = [];
   private leads: Lead[] = [
     {
       id: "lead-1",
@@ -95,8 +122,10 @@ class ResilientLocalStore {
   private media: MediaItem[] = [
     {
       id: "med-1",
+      publicId: "demo/kitchen-1",
       url: "https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=1200&q=80",
       storagePath: "demo/kitchen-1.jpg",
+      folder: "teraz/demo",
       filename: "kitchen-royal-oak.jpg",
       mimeType: "image/jpeg",
       sizeBytes: 845000,
@@ -107,8 +136,10 @@ class ResilientLocalStore {
     },
     {
       id: "med-2",
+      publicId: "demo/kitchen-aluminum",
       url: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80",
       storagePath: "demo/kitchen-aluminum.jpg",
+      folder: "teraz/demo",
       filename: "kitchen-nero-aluminum.jpg",
       mimeType: "image/jpeg",
       sizeBytes: 912000,
@@ -119,8 +150,10 @@ class ResilientLocalStore {
     },
     {
       id: "med-3",
+      publicId: "demo/cladding-slat",
       url: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=80",
       storagePath: "demo/cladding-slat.jpg",
+      folder: "teraz/demo",
       filename: "cladding-walnut-slats.jpg",
       mimeType: "image/jpeg",
       sizeBytes: 742000,
@@ -138,187 +171,211 @@ class ResilientLocalStore {
   private hydrateFromStorage() {
     if (typeof window === "undefined") return;
     try {
-      const s = localStorage.getItem("teraz_store_settings");
-      if (s) {
-        const parsed = JSON.parse(s);
-        if (parsed && typeof parsed === "object") this.settings = { ...initialSiteSettings, ...parsed };
-      }
-
-      const c = localStorage.getItem("teraz_store_categories");
-      if (c) {
-        const parsed = JSON.parse(c);
-        if (Array.isArray(parsed) && parsed.length > 0) this.categories = parsed;
-      }
-
-      const p = localStorage.getItem("teraz_store_products");
-      if (p) {
-        const parsed = JSON.parse(p);
-        if (Array.isArray(parsed) && parsed.length > 0) this.products = parsed;
-      }
-
-      const pr = localStorage.getItem("teraz_store_projects");
-      if (pr) {
-        const parsed = JSON.parse(pr);
-        if (Array.isArray(parsed) && parsed.length > 0) this.projects = parsed;
-      }
-
-      const cf = localStorage.getItem("teraz_store_configurator");
-      if (cf) {
-        const parsed = JSON.parse(cf);
-        if (Array.isArray(parsed) && parsed.length > 0) this.configurator = parsed;
-      }
-
-      const l = localStorage.getItem("teraz_store_leads");
-      if (l) this.leads = JSON.parse(l);
-
-      const m = localStorage.getItem("teraz_store_media");
-      if (m) this.media = JSON.parse(m);
-
-      const sq = localStorage.getItem("teraz_store_sequences");
-      if (sq) {
-        const parsed = JSON.parse(sq);
-        if (Array.isArray(parsed) && parsed.length > 0) this.sequences = parsed;
-      }
-    } catch (e) {
-      console.warn("Storage hydration error, using initial defaults:", e);
+      const readJson = <T,>(key: string): T | null => {
+        const raw = localStorage.getItem(key);
+        return raw ? (JSON.parse(raw) as T) : null;
+      };
+      const s = readJson<SiteSettings>("teraz_store_settings");
+      if (s && typeof s === "object") this.settings = { ...initialSiteSettings, ...s };
+      const c = readJson<Category[]>("teraz_store_categories");
+      if (Array.isArray(c) && c.length > 0) this.categories = c;
+      const p = readJson<Product[]>("teraz_store_products");
+      if (Array.isArray(p) && p.length > 0) this.products = p;
+      const pr = readJson<Project[]>("teraz_store_projects");
+      if (Array.isArray(pr) && pr.length > 0) this.projects = pr;
+      const cf = readJson<ConfiguratorOption[]>("teraz_store_configurator");
+      if (Array.isArray(cf) && cf.length > 0) this.configurator = cf;
+      const l = readJson<Lead[]>("teraz_store_leads");
+      if (Array.isArray(l)) this.leads = l;
+      const m = readJson<MediaItem[]>("teraz_store_media");
+      if (Array.isArray(m)) this.media = m;
+      const sq = readJson<ScrollSequenceManifest[]>("teraz_store_sequences");
+      if (Array.isArray(sq) && sq.length > 0) this.sequences = sq;
+      const mat = readJson<MaterialItem[]>("teraz_store_materials");
+      if (Array.isArray(mat) && mat.length > 0) this.materials = mat;
+      const sec = readJson<PageSection[]>("teraz_store_sections");
+      if (Array.isArray(sec) && sec.length > 0) this.sections = sec;
+      const faqs = readJson<FAQItem[]>("teraz_store_faqs");
+      if (Array.isArray(faqs) && faqs.length > 0) this.faqs = faqs;
+      const srvs = readJson<ServiceItem[]>("teraz_store_services");
+      if (Array.isArray(srvs) && srvs.length > 0) this.services = srvs;
+      const tests = readJson<Testimonial[]>("teraz_store_testimonials");
+      if (Array.isArray(tests) && tests.length > 0) this.testimonials = tests;
+    } catch {
+      // ignore hydration mismatch
     }
   }
 
-  private saveToStorage(key: string, data: any) {
+  private save(key: string, data: unknown) {
     if (typeof window === "undefined") return;
     try {
       localStorage.setItem(key, JSON.stringify(data));
-    } catch (e) {
-      console.error("Local storage save error:", e);
+    } catch {
+      // ignore quota error in local dev
     }
   }
 
-  // Settings
   getSettings(): SiteSettings {
     return this.settings || initialSiteSettings;
   }
   updateSettings(data: Partial<SiteSettings>): SiteSettings {
     this.settings = { ...this.settings, ...data, updatedAt: new Date().toISOString() };
-    this.saveToStorage("teraz_store_settings", this.settings);
+    this.save("teraz_store_settings", this.settings);
     return this.settings;
   }
 
-  // Categories
   getCategories(): Category[] {
-    const list = this.categories && this.categories.length > 0 ? this.categories : initialCategories;
-    return [...list].sort((a, b) => a.order - b.order);
-  }
-  getCategoryBySlug(slug: string): Category | undefined {
-    const list = this.categories && this.categories.length > 0 ? this.categories : initialCategories;
-    return list.find((c) => c.slug === slug);
+    return [...(this.categories.length ? this.categories : initialCategories)].sort((a, b) => a.order - b.order);
   }
   saveCategory(cat: Category): Category {
     const idx = this.categories.findIndex((c) => c.id === cat.id);
-    if (idx >= 0) {
-      this.categories[idx] = cat;
-    } else {
-      this.categories.push(cat);
-    }
-    this.saveToStorage("teraz_store_categories", this.categories);
+    if (idx >= 0) this.categories[idx] = cat;
+    else this.categories.push(cat);
+    this.save("teraz_store_categories", this.categories);
     return cat;
   }
-  deleteCategory(id: string): void {
+  deleteCategory(id: string) {
     this.categories = this.categories.filter((c) => c.id !== id);
-    this.saveToStorage("teraz_store_categories", this.categories);
+    this.save("teraz_store_categories", this.categories);
   }
 
-  // Products
   getProducts(): Product[] {
-    return this.products && this.products.length > 0 ? [...this.products] : [...initialProducts];
-  }
-  getProductBySlug(slug: string): Product | undefined {
-    const list = this.products && this.products.length > 0 ? this.products : initialProducts;
-    return list.find((p) => p.slug === slug);
+    return [...(this.products.length ? this.products : initialProducts)];
   }
   saveProduct(prod: Product): Product {
     const idx = this.products.findIndex((p) => p.id === prod.id);
-    if (idx >= 0) {
-      this.products[idx] = prod;
-    } else {
-      this.products.unshift(prod);
-    }
-    this.saveToStorage("teraz_store_products", this.products);
+    if (idx >= 0) this.products[idx] = prod;
+    else this.products.unshift(prod);
+    this.save("teraz_store_products", this.products);
     return prod;
   }
-  deleteProduct(id: string): void {
+  deleteProduct(id: string) {
     this.products = this.products.filter((p) => p.id !== id);
-    this.saveToStorage("teraz_store_products", this.products);
+    this.save("teraz_store_products", this.products);
   }
 
-  // Projects
   getProjects(): Project[] {
-    return this.projects && this.projects.length > 0 ? [...this.projects] : [...initialProjects];
-  }
-  getProjectBySlug(slug: string): Project | undefined {
-    const list = this.projects && this.projects.length > 0 ? this.projects : initialProjects;
-    return list.find((p) => p.slug === slug);
+    return [...(this.projects.length ? this.projects : initialProjects)];
   }
   saveProject(proj: Project): Project {
     const idx = this.projects.findIndex((p) => p.id === proj.id);
-    if (idx >= 0) {
-      this.projects[idx] = proj;
-    } else {
-      this.projects.unshift(proj);
-    }
-    this.saveToStorage("teraz_store_projects", this.projects);
+    if (idx >= 0) this.projects[idx] = proj;
+    else this.projects.unshift(proj);
+    this.save("teraz_store_projects", this.projects);
     return proj;
   }
-  deleteProject(id: string): void {
+  deleteProject(id: string) {
     this.projects = this.projects.filter((p) => p.id !== id);
-    this.saveToStorage("teraz_store_projects", this.projects);
+    this.save("teraz_store_projects", this.projects);
   }
 
-  // Configurator
   getConfiguratorOptions(): ConfiguratorOption[] {
     return [...this.configurator].sort((a, b) => a.order - b.order);
   }
   saveConfiguratorOption(opt: ConfiguratorOption): ConfiguratorOption {
     const idx = this.configurator.findIndex((o) => o.id === opt.id);
-    if (idx >= 0) {
-      this.configurator[idx] = opt;
-    } else {
-      this.configurator.push(opt);
-    }
-    this.saveToStorage("teraz_store_configurator", this.configurator);
+    if (idx >= 0) this.configurator[idx] = opt;
+    else this.configurator.push(opt);
+    this.save("teraz_store_configurator", this.configurator);
     return opt;
   }
-  deleteConfiguratorOption(id: string): void {
+  deleteConfiguratorOption(id: string) {
     this.configurator = this.configurator.filter((o) => o.id !== id);
-    this.saveToStorage("teraz_store_configurator", this.configurator);
+    this.save("teraz_store_configurator", this.configurator);
   }
 
-  // Testimonials, FAQs, Stats, Services
   getTestimonials(): Testimonial[] {
     return [...this.testimonials];
   }
+  saveTestimonial(item: Testimonial): Testimonial {
+    const idx = this.testimonials.findIndex((t) => t.id === item.id);
+    if (idx >= 0) this.testimonials[idx] = item;
+    else this.testimonials.unshift(item);
+    this.save("teraz_store_testimonials", this.testimonials);
+    return item;
+  }
+  deleteTestimonial(id: string) {
+    this.testimonials = this.testimonials.filter((t) => t.id !== id);
+    this.save("teraz_store_testimonials", this.testimonials);
+  }
+
   getFAQs(): FAQItem[] {
     return [...this.faqs].sort((a, b) => a.order - b.order);
   }
+  saveFAQ(item: FAQItem): FAQItem {
+    const idx = this.faqs.findIndex((f) => f.id === item.id);
+    if (idx >= 0) this.faqs[idx] = item;
+    else this.faqs.push(item);
+    this.save("teraz_store_faqs", this.faqs);
+    return item;
+  }
+  deleteFAQ(id: string) {
+    this.faqs = this.faqs.filter((f) => f.id !== id);
+    this.save("teraz_store_faqs", this.faqs);
+  }
+
   getStats(): StatItem[] {
     return [...this.stats].sort((a, b) => a.order - b.order);
   }
+  saveStat(item: StatItem): StatItem {
+    const idx = this.stats.findIndex((s) => s.id === item.id);
+    if (idx >= 0) this.stats[idx] = item;
+    else this.stats.push(item);
+    this.save("teraz_store_stats", this.stats);
+    return item;
+  }
+
   getServices(): ServiceItem[] {
     return [...this.services].sort((a, b) => a.order - b.order);
   }
+  saveService(item: ServiceItem): ServiceItem {
+    const idx = this.services.findIndex((s) => s.id === item.id);
+    if (idx >= 0) this.services[idx] = item;
+    else this.services.push(item);
+    this.save("teraz_store_services", this.services);
+    return item;
+  }
+  deleteService(id: string) {
+    this.services = this.services.filter((s) => s.id !== id);
+    this.save("teraz_store_services", this.services);
+  }
 
-  // Leads CRM
+  getMaterials(): MaterialItem[] {
+    return [...this.materials].sort((a, b) => (a.order || 0) - (b.order || 0));
+  }
+  saveMaterial(item: MaterialItem): MaterialItem {
+    const idx = this.materials.findIndex((m) => m.id === item.id);
+    if (idx >= 0) this.materials[idx] = item;
+    else this.materials.push(item);
+    this.save("teraz_store_materials", this.materials);
+    return item;
+  }
+  deleteMaterial(id: string) {
+    this.materials = this.materials.filter((m) => m.id !== id);
+    this.save("teraz_store_materials", this.materials);
+  }
+
+  getSections(): PageSection[] {
+    return [...this.sections].sort((a, b) => a.order - b.order);
+  }
+  saveSections(list: PageSection[]): PageSection[] {
+    this.sections = [...list];
+    this.save("teraz_store_sections", this.sections);
+    return this.sections;
+  }
+
   getLeads(): Lead[] {
     return [...this.leads].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
-  createLead(data: Omit<Lead, "id" | "createdAt" | "status">): Lead {
+  createLead(data: Omit<Lead, "id" | "createdAt" | "status">, forcedId?: string): Lead {
     const newLead: Lead = {
       ...data,
-      id: "lead-" + Date.now(),
+      id: forcedId || "lead-" + Date.now(),
       status: "new",
       createdAt: new Date().toISOString(),
     };
     this.leads.unshift(newLead);
-    this.saveToStorage("teraz_store_leads", this.leads);
+    this.save("teraz_store_leads", this.leads);
     return newLead;
   }
   updateLeadStatus(id: string, status: Lead["status"], notes?: string): Lead | undefined {
@@ -326,30 +383,30 @@ class ResilientLocalStore {
     if (lead) {
       lead.status = status;
       if (notes !== undefined) lead.notes = notes;
-      this.saveToStorage("teraz_store_leads", this.leads);
+      this.save("teraz_store_leads", this.leads);
     }
     return lead;
   }
-  deleteLead(id: string): void {
+  deleteLead(id: string) {
     this.leads = this.leads.filter((l) => l.id !== id);
-    this.saveToStorage("teraz_store_leads", this.leads);
+    this.save("teraz_store_leads", this.leads);
   }
 
-  // Media
   getMedia(): MediaItem[] {
     return [...this.media];
   }
   saveMedia(item: MediaItem): MediaItem {
-    this.media.unshift(item);
-    this.saveToStorage("teraz_store_media", this.media);
+    const idx = this.media.findIndex((m) => m.id === item.id);
+    if (idx >= 0) this.media[idx] = item;
+    else this.media.unshift(item);
+    this.save("teraz_store_media", this.media);
     return item;
   }
-  deleteMedia(id: string): void {
+  deleteMedia(id: string) {
     this.media = this.media.filter((m) => m.id !== id);
-    this.saveToStorage("teraz_store_media", this.media);
+    this.save("teraz_store_media", this.media);
   }
 
-  // Scroll Sequences
   getSequences(): ScrollSequenceManifest[] {
     return [...this.sequences].sort((a, b) => (a.order || 0) - (b.order || 0));
   }
@@ -363,20 +420,23 @@ class ResilientLocalStore {
     } else {
       this.sequences.push({ ...item, createdAt: new Date().toISOString() });
     }
-    this.saveToStorage("teraz_store_sequences", this.sequences);
+    this.save("teraz_store_sequences", this.sequences);
     return item;
   }
-  deleteSequence(id: string): void {
+  deleteSequence(id: string) {
     this.sequences = this.sequences.filter((s) => s.id !== id);
-    this.saveToStorage("teraz_store_sequences", this.sequences);
+    this.save("teraz_store_sequences", this.sequences);
+  }
+
+  getUsers(): AdminUser[] {
+    return [...this.users];
   }
 }
 
-// Singleton local store instance
 export const localStore = new ResilientLocalStore();
 
 // ==========================================
-// ASYNC FIRESTORE SERVICE WRAPPERS
+// FIRESTORE ASYNC WRAPPERS (WITH FALLBACK)
 // ==========================================
 
 export async function getSiteSettings(): Promise<SiteSettings> {
@@ -384,280 +444,550 @@ export async function getSiteSettings(): Promise<SiteSettings> {
     try {
       const snap = await getDoc(doc(db, "settings", "site"));
       if (snap.exists()) {
-        return snap.data() as SiteSettings;
+        return { ...initialSiteSettings, ...(snap.data() as Partial<SiteSettings>) };
       }
-    } catch (e) {
-      console.warn("Firestore settings read failed, falling back to local:", e);
+    } catch {
+      // fallback
     }
   }
-  const s = localStore.getSettings();
-  return s || initialSiteSettings;
+  return localStore.getSettings();
 }
 
 export async function updateSiteSettings(settings: Partial<SiteSettings>): Promise<SiteSettings> {
+  const payload = { ...settings, updatedAt: new Date().toISOString() };
   if (isFirebaseConfigured && db) {
-    try {
-      await setDoc(doc(db, "settings", "site"), settings, { merge: true });
-    } catch (e) {
-      console.warn("Firestore settings write failed:", e);
-    }
+    await setDoc(doc(db, "settings", "site"), payload, { merge: true });
+    await triggerClientRevalidation();
   }
-  return localStore.updateSettings(settings);
+  return localStore.updateSettings(payload);
 }
 
-export async function getCategories(): Promise<Category[]> {
+// Page Sections
+export async function getPageSections(): Promise<PageSection[]> {
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDocs(query(collection(db, "sections"), orderBy("order", "asc")));
+      if (!snap.empty) {
+        return snap.docs.map((d) => ({ ...d.data(), id: d.id } as PageSection));
+      }
+    } catch {
+      // fallback
+    }
+  }
+  return localStore.getSections();
+}
+
+export async function savePageSections(sections: PageSection[]): Promise<PageSection[]> {
+  const ordered = sections.map((s, idx) => ({ ...s, order: idx + 1 }));
+  if (isFirebaseConfigured && db) {
+    const firestore = db;
+    await Promise.all(
+      ordered.map((sec) => setDoc(doc(firestore, "sections", sec.id), sec, { merge: true }))
+    );
+    await triggerClientRevalidation();
+  }
+  return localStore.saveSections(ordered);
+}
+
+// Categories
+export async function getCategories(includeDeleted = false): Promise<Category[]> {
   if (isFirebaseConfigured && db) {
     try {
       const q = query(collection(db, "categories"), orderBy("order", "asc"));
       const snap = await getDocs(q);
       if (!snap.empty) {
-        return snap.docs.map((d) => ({ ...d.data(), id: d.id } as Category));
+        const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Category));
+        return includeDeleted ? list : list.filter((c) => !c.deletedAt);
       }
-    } catch (e) {
-      console.warn("Firestore categories read failed, falling back to local:", e);
+    } catch {
+      // fallback
     }
   }
   const local = localStore.getCategories();
-  return local && local.length > 0 ? local : initialCategories;
+  return includeDeleted ? local : local.filter((c) => !c.deletedAt);
 }
 
 export async function getCategoryBySlug(slug: string): Promise<Category | undefined> {
   const categories = await getCategories();
-  const found = categories.find((c) => c.slug === slug);
-  if (found) return found;
-  return initialCategories.find((c) => c.slug === slug);
+  return categories.find((c) => c.slug === slug) || initialCategories.find((c) => c.slug === slug);
 }
 
 export async function saveCategory(category: Category): Promise<Category> {
+  const clean: Category = { ...category, updatedAt: new Date().toISOString() };
   if (isFirebaseConfigured && db) {
-    try {
-      await setDoc(doc(db, "categories", category.id), category);
-    } catch (e) {
-      console.warn("Firestore category save failed:", e);
-    }
+    await setDoc(doc(db, "categories", clean.id), clean, { merge: true });
+    await triggerClientRevalidation();
   }
-  return localStore.saveCategory(category);
+  return localStore.saveCategory(clean);
 }
 
-export async function deleteCategory(id: string): Promise<void> {
+export async function deleteCategory(id: string, hard = false): Promise<void> {
   if (isFirebaseConfigured && db) {
-    try {
+    if (hard) {
       await deleteDoc(doc(db, "categories", id));
-    } catch (e) {
-      console.warn("Firestore category delete failed:", e);
+    } else {
+      await updateDoc(doc(db, "categories", id), { deletedAt: new Date().toISOString() });
     }
+    await triggerClientRevalidation();
   }
-  localStore.deleteCategory(id);
+  if (hard) {
+    localStore.deleteCategory(id);
+  } else {
+    const existing = localStore.getCategories().find((c) => c.id === id);
+    if (existing) localStore.saveCategory({ ...existing, deletedAt: new Date().toISOString() });
+  }
 }
 
-export async function getProducts(categoryId?: string): Promise<Product[]> {
+export async function restoreCategory(id: string): Promise<void> {
+  if (isFirebaseConfigured && db) {
+    await updateDoc(doc(db, "categories", id), { deletedAt: null });
+    await triggerClientRevalidation();
+  }
+  const existing = localStore.getCategories().find((c) => c.id === id);
+  if (existing) {
+    const { deletedAt: _d, ...rest } = existing;
+    localStore.saveCategory(rest as Category);
+  }
+}
+
+// Products (internalNotesPrice isolated in products/{id}/private/pricing!)
+export async function getProducts(
+  categoryId?: string,
+  options?: { includePrivate?: boolean; includeDrafts?: boolean; includeDeleted?: boolean }
+): Promise<Product[]> {
   if (isFirebaseConfigured && db) {
     try {
-      const snap = await getDocs(collection(db, "products"));
+      const ref = collection(db, "products");
+      const q = options?.includeDrafts ? ref : query(ref, where("status", "==", "published"));
+      const snap = await getDocs(q);
       if (!snap.empty) {
         let items = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Product));
+        if (!options?.includeDeleted) items = items.filter((p) => !p.deletedAt);
         if (categoryId) items = items.filter((p) => p.categoryId === categoryId);
-        if (items.length > 0) return items;
+
+        if (options?.includePrivate) {
+          items = await Promise.all(
+            items.map(async (prod) => {
+              try {
+                const privSnap = await getDoc(doc(db!, "products", prod.id, "private", "pricing"));
+                if (privSnap.exists()) {
+                  return { ...prod, internalNotesPrice: privSnap.data()?.internalNotesPrice || "" };
+                }
+              } catch {
+                // ignore if not permitted
+              }
+              return prod;
+            })
+          );
+        } else {
+          items = items.map(stripPrivateProductFields);
+        }
+        return items;
       }
-    } catch (e) {
-      console.warn("Firestore products read failed, falling back to local:", e);
+    } catch {
+      // fallback
     }
   }
   let prods = localStore.getProducts();
-  if (!prods || prods.length === 0) prods = initialProducts;
+  if (!options?.includeDeleted) prods = prods.filter((p) => !p.deletedAt);
+  if (!options?.includeDrafts) prods = prods.filter((p) => p.status === "published");
   if (categoryId) prods = prods.filter((p) => p.categoryId === categoryId);
-  return prods;
+  return options?.includePrivate ? prods : prods.map(stripPrivateProductFields);
 }
 
 export async function getProductBySlug(slug: string): Promise<Product | undefined> {
   const prods = await getProducts();
-  const found = prods.find((p) => p.slug === slug);
-  if (found) return found;
-  return initialProducts.find((p) => p.slug === slug);
+  return prods.find((p) => p.slug === slug) || stripPrivateProductFields(initialProducts.find((p) => p.slug === slug)!);
 }
 
 export async function saveProduct(product: Product): Promise<Product> {
+  const { internalNotesPrice, ...publicData } = {
+    ...product,
+    updatedAt: new Date().toISOString(),
+  };
+
   if (isFirebaseConfigured && db) {
-    try {
-      await setDoc(doc(db, "products", product.id), product);
-    } catch (e) {
-      console.warn("Firestore product save failed:", e);
+    await setDoc(doc(db, "products", product.id), publicData, { merge: true });
+    if (internalNotesPrice !== undefined) {
+      await setDoc(
+        doc(db, "products", product.id, "private", "pricing"),
+        { internalNotesPrice, updatedAt: new Date().toISOString() },
+        { merge: true }
+      );
     }
+    await triggerClientRevalidation();
   }
   return localStore.saveProduct(product);
 }
 
-export async function deleteProduct(id: string): Promise<void> {
+export async function deleteProduct(id: string, hard = false): Promise<void> {
   if (isFirebaseConfigured && db) {
-    try {
+    if (hard) {
       await deleteDoc(doc(db, "products", id));
-    } catch (e) {
-      console.warn("Firestore product delete failed:", e);
+    } else {
+      await updateDoc(doc(db, "products", id), { deletedAt: new Date().toISOString() });
     }
+    await triggerClientRevalidation();
   }
-  localStore.deleteProduct(id);
+  if (hard) localStore.deleteProduct(id);
+  else {
+    const existing = localStore.getProducts().find((p) => p.id === id);
+    if (existing) localStore.saveProduct({ ...existing, deletedAt: new Date().toISOString() });
+  }
 }
 
-export async function getProjects(): Promise<Project[]> {
+export async function restoreProduct(id: string): Promise<void> {
+  if (isFirebaseConfigured && db) {
+    await updateDoc(doc(db, "products", id), { deletedAt: null });
+    await triggerClientRevalidation();
+  }
+  const existing = localStore.getProducts().find((p) => p.id === id);
+  if (existing) {
+    const { deletedAt: _d, ...rest } = existing;
+    localStore.saveProduct(rest as Product);
+  }
+}
+
+// Projects
+export async function getProjects(options?: { includeDrafts?: boolean; includeDeleted?: boolean }): Promise<Project[]> {
   if (isFirebaseConfigured && db) {
     try {
-      const snap = await getDocs(collection(db, "projects"));
+      const ref = collection(db, "projects");
+      const q = options?.includeDrafts ? ref : query(ref, where("status", "==", "published"));
+      const snap = await getDocs(q);
       if (!snap.empty) {
-        return snap.docs.map((d) => ({ ...d.data(), id: d.id } as Project));
+        let items = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Project));
+        if (!options?.includeDeleted) items = items.filter((p) => !p.deletedAt);
+        return items;
       }
-    } catch (e) {
-      console.warn("Firestore projects read failed, falling back to local:", e);
+    } catch {
+      // fallback
     }
   }
-  const local = localStore.getProjects();
-  return local && local.length > 0 ? local : initialProjects;
+  let local = localStore.getProjects();
+  if (!options?.includeDeleted) local = local.filter((p) => !p.deletedAt);
+  if (!options?.includeDrafts) local = local.filter((p) => p.status === "published");
+  return local;
 }
 
 export async function getProjectBySlug(slug: string): Promise<Project | undefined> {
   const projects = await getProjects();
-  const found = projects.find((p) => p.slug === slug);
-  if (found) return found;
-  return initialProjects.find((p) => p.slug === slug);
+  return projects.find((p) => p.slug === slug) || initialProjects.find((p) => p.slug === slug);
 }
 
 export async function saveProject(project: Project): Promise<Project> {
   if (isFirebaseConfigured && db) {
-    try {
-      await setDoc(doc(db, "projects", project.id), project);
-    } catch (e) {
-      console.warn("Firestore project save failed:", e);
-    }
+    await setDoc(doc(db, "projects", project.id), project, { merge: true });
+    await triggerClientRevalidation();
   }
   return localStore.saveProject(project);
 }
 
-export async function deleteProject(id: string): Promise<void> {
+export async function deleteProject(id: string, hard = false): Promise<void> {
   if (isFirebaseConfigured && db) {
-    try {
-      await deleteDoc(doc(db, "projects", id));
-    } catch (e) {
-      console.warn("Firestore project delete failed:", e);
-    }
+    if (hard) await deleteDoc(doc(db, "projects", id));
+    else await updateDoc(doc(db, "projects", id), { deletedAt: new Date().toISOString() });
+    await triggerClientRevalidation();
   }
-  localStore.deleteProject(id);
+  if (hard) localStore.deleteProject(id);
+  else {
+    const existing = localStore.getProjects().find((p) => p.id === id);
+    if (existing) localStore.saveProject({ ...existing, deletedAt: new Date().toISOString() });
+  }
 }
 
+export async function restoreProject(id: string): Promise<void> {
+  if (isFirebaseConfigured && db) {
+    await updateDoc(doc(db, "projects", id), { deletedAt: null });
+    await triggerClientRevalidation();
+  }
+  const existing = localStore.getProjects().find((p) => p.id === id);
+  if (existing) {
+    const { deletedAt: _d, ...rest } = existing;
+    localStore.saveProject(rest as Project);
+  }
+}
+
+// Configurator Options
 export async function getConfiguratorOptions(): Promise<ConfiguratorOption[]> {
-  const res = localStore.getConfiguratorOptions();
-  return res && res.length > 0 ? res : initialConfiguratorOptions;
+  if (isFirebaseConfigured && db) {
+    try {
+      const types: ConfiguratorOption["type"][] = ["layouts", "doorFinishes", "countertops", "handles"];
+      const snaps = await Promise.all(
+        types.map((t) => getDocs(query(collection(db!, "configurator", t, "items"), orderBy("order", "asc"))))
+      );
+      const all: ConfiguratorOption[] = [];
+      snaps.forEach((s) => s.forEach((d) => all.push({ ...d.data(), id: d.id } as ConfiguratorOption)));
+      if (all.length > 0) return all.sort((a, b) => a.order - b.order);
+    } catch {
+      // fallback
+    }
+  }
+  return localStore.getConfiguratorOptions();
 }
 
 export async function saveConfiguratorOption(opt: ConfiguratorOption): Promise<ConfiguratorOption> {
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, "configurator", opt.type, "items", opt.id), opt, { merge: true });
+    await triggerClientRevalidation();
+  }
   return localStore.saveConfiguratorOption(opt);
 }
 
-export async function deleteConfiguratorOption(id: string): Promise<void> {
+export async function deleteConfiguratorOption(id: string, type?: ConfiguratorOption["type"]): Promise<void> {
+  const resolvedType =
+    type || localStore.getConfiguratorOptions().find((o) => o.id === id)?.type || "layouts";
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, "configurator", resolvedType, "items", id));
+    await triggerClientRevalidation();
+  }
   localStore.deleteConfiguratorOption(id);
 }
 
+// Testimonials
 export async function getTestimonials(): Promise<Testimonial[]> {
-  const res = localStore.getTestimonials();
-  return res && res.length > 0 ? res : initialTestimonials;
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDocs(collection(db, "testimonials"));
+      if (!snap.empty) {
+        return snap.docs.map((d) => ({ ...d.data(), id: d.id } as Testimonial));
+      }
+    } catch {
+      // fallback
+    }
+  }
+  return localStore.getTestimonials();
 }
 
+export async function saveTestimonial(item: Testimonial): Promise<Testimonial> {
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, "testimonials", item.id), item, { merge: true });
+    await triggerClientRevalidation();
+  }
+  return localStore.saveTestimonial(item);
+}
+
+export async function deleteTestimonial(id: string): Promise<void> {
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, "testimonials", id));
+    await triggerClientRevalidation();
+  }
+  localStore.deleteTestimonial(id);
+}
+
+// FAQs
 export async function getFAQs(): Promise<FAQItem[]> {
-  const res = localStore.getFAQs();
-  return res && res.length > 0 ? res : initialFAQs;
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDocs(query(collection(db, "faqs"), orderBy("order", "asc")));
+      if (!snap.empty) {
+        return snap.docs.map((d) => ({ ...d.data(), id: d.id } as FAQItem));
+      }
+    } catch {
+      // fallback
+    }
+  }
+  return localStore.getFAQs();
 }
 
+export async function saveFAQ(item: FAQItem): Promise<FAQItem> {
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, "faqs", item.id), item, { merge: true });
+    await triggerClientRevalidation();
+  }
+  return localStore.saveFAQ(item);
+}
+
+export async function deleteFAQ(id: string): Promise<void> {
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, "faqs", id));
+    await triggerClientRevalidation();
+  }
+  localStore.deleteFAQ(id);
+}
+
+// Stats
 export async function getStats(): Promise<StatItem[]> {
-  const res = localStore.getStats();
-  return res && res.length > 0 ? res : initialStats;
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDocs(query(collection(db, "stats"), orderBy("order", "asc")));
+      if (!snap.empty) {
+        return snap.docs.map((d) => ({ ...d.data(), id: d.id } as StatItem));
+      }
+    } catch {
+      // fallback
+    }
+  }
+  return localStore.getStats();
 }
 
+export async function saveStat(item: StatItem): Promise<StatItem> {
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, "stats", item.id), item, { merge: true });
+    await triggerClientRevalidation();
+  }
+  return localStore.saveStat(item);
+}
+
+// Services
 export async function getServices(): Promise<ServiceItem[]> {
-  const res = localStore.getServices();
-  return res && res.length > 0 ? res : initialServices;
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDocs(query(collection(db, "services"), orderBy("order", "asc")));
+      if (!snap.empty) {
+        return snap.docs.map((d) => ({ ...d.data(), id: d.id } as ServiceItem));
+      }
+    } catch {
+      // fallback
+    }
+  }
+  return localStore.getServices();
 }
 
+export async function saveService(item: ServiceItem): Promise<ServiceItem> {
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, "services", item.id), item, { merge: true });
+    await triggerClientRevalidation();
+  }
+  return localStore.saveService(item);
+}
+
+export async function deleteService(id: string): Promise<void> {
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, "services", id));
+    await triggerClientRevalidation();
+  }
+  localStore.deleteService(id);
+}
+
+// Materials
+export async function getMaterials(includeDeleted = false): Promise<MaterialItem[]> {
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDocs(query(collection(db, "materials"), orderBy("order", "asc")));
+      if (!snap.empty) {
+        const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as MaterialItem));
+        return includeDeleted ? list : list.filter((m) => !m.deletedAt);
+      }
+    } catch {
+      // fallback
+    }
+  }
+  const local = localStore.getMaterials();
+  return includeDeleted ? local : local.filter((m) => !m.deletedAt);
+}
+
+export async function saveMaterial(item: MaterialItem): Promise<MaterialItem> {
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, "materials", item.id), item, { merge: true });
+    await triggerClientRevalidation();
+  }
+  return localStore.saveMaterial(item);
+}
+
+export async function deleteMaterial(id: string): Promise<void> {
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, "materials", id));
+    await triggerClientRevalidation();
+  }
+  localStore.deleteMaterial(id);
+}
+
+// Leads CRM
 export async function getLeads(): Promise<Lead[]> {
   if (isFirebaseConfigured && db) {
     try {
-      const snap = await getDocs(collection(db, "leads"));
+      const snap = await getDocs(query(collection(db, "leads"), orderBy("createdAt", "desc")));
       if (!snap.empty) {
         return snap.docs.map((d) => ({ ...d.data(), id: d.id } as Lead));
       }
-    } catch (e) {
-      console.warn("Firestore leads read failed, falling back to local:", e);
+    } catch {
+      // fallback
     }
   }
   return localStore.getLeads();
 }
 
 export async function createLead(data: Omit<Lead, "id" | "createdAt" | "status">): Promise<Lead> {
+  const newId = "lead-" + Date.now();
+  const payload: Lead = {
+    ...data,
+    id: newId,
+    status: "new",
+    createdAt: new Date().toISOString(),
+  };
   if (isFirebaseConfigured && db) {
-    try {
-      const newId = "lead-" + Date.now();
-      const payload: Lead = {
-        ...data,
-        id: newId,
-        status: "new",
-        createdAt: new Date().toISOString(),
-      };
-      await setDoc(doc(db, "leads", newId), payload);
-      return localStore.createLead(data);
-    } catch (e) {
-      console.warn("Firestore lead create failed, saving locally:", e);
-    }
+    await setDoc(doc(db, "leads", newId), payload);
   }
-  return localStore.createLead(data);
+  return localStore.createLead(data, newId);
 }
 
 export async function updateLeadStatus(id: string, status: Lead["status"], notes?: string): Promise<Lead | undefined> {
   if (isFirebaseConfigured && db) {
-    try {
-      const payload: any = { status };
-      if (notes !== undefined) payload.notes = notes;
-      await updateDoc(doc(db, "leads", id), payload);
-    } catch (e) {
-      console.warn("Firestore lead update failed:", e);
-    }
+    const payload: Record<string, unknown> = { status };
+    if (notes !== undefined) payload.notes = notes;
+    await updateDoc(doc(db, "leads", id), payload);
   }
   return localStore.updateLeadStatus(id, status, notes);
 }
 
 export async function deleteLead(id: string): Promise<void> {
   if (isFirebaseConfigured && db) {
-    try {
-      await deleteDoc(doc(db, "leads", id));
-    } catch (e) {
-      console.warn("Firestore lead delete failed:", e);
-    }
+    await deleteDoc(doc(db, "leads", id));
   }
   localStore.deleteLead(id);
 }
 
+// Media Library
 export async function getMediaItems(): Promise<MediaItem[]> {
+  if (isFirebaseConfigured && db) {
+    try {
+      const snap = await getDocs(query(collection(db, "media"), orderBy("uploadedAt", "desc")));
+      if (!snap.empty) {
+        return snap.docs.map((d) => ({ ...d.data(), id: d.id } as MediaItem));
+      }
+    } catch {
+      // fallback
+    }
+  }
   return localStore.getMedia();
 }
 
 export async function saveMediaItem(item: MediaItem): Promise<MediaItem> {
-  return localStore.saveMedia(item);
+  const payload: MediaItem = {
+    ...item,
+    updatedAt: new Date().toISOString(),
+  };
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, "media", payload.id), payload, { merge: true });
+  }
+  return localStore.saveMedia(payload);
 }
 
 export async function deleteMediaItem(id: string): Promise<void> {
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, "media", id));
+  }
   localStore.deleteMedia(id);
 }
 
-export async function getScrollSequences(): Promise<ScrollSequenceManifest[]> {
+// Scroll Sequences
+export async function getScrollSequences(includeDisabled = false): Promise<ScrollSequenceManifest[]> {
   if (isFirebaseConfigured && db) {
     try {
       const q = query(collection(db, "scrollSequences"), orderBy("order", "asc"));
       const snap = await getDocs(q);
       if (!snap.empty) {
-        return snap.docs.map((d) => ({ ...d.data(), id: d.id } as ScrollSequenceManifest));
+        const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as ScrollSequenceManifest));
+        return includeDisabled ? list : list.filter((s) => s.enabled !== false);
       }
-    } catch (e) {
-      console.warn("Firestore scrollSequences read failed, falling back to local:", e);
+    } catch {
+      // fallback
     }
   }
   const local = localStore.getSequences();
-  return local && local.length > 0 ? local : initialScrollSequences;
+  const base = local && local.length > 0 ? local : initialScrollSequences;
+  return includeDisabled ? base : base.filter((s) => s.enabled !== false);
 }
 
 export async function getScrollSequenceById(id: string): Promise<ScrollSequenceManifest | undefined> {
@@ -667,32 +997,29 @@ export async function getScrollSequenceById(id: string): Promise<ScrollSequenceM
       if (snap.exists()) {
         return { ...snap.data(), id: snap.id } as ScrollSequenceManifest;
       }
-    } catch (e) {
-      console.warn(`Firestore scrollSequence ${id} read failed:`, e);
+    } catch {
+      // fallback
     }
   }
   return localStore.getSequenceById(id);
 }
 
 export async function saveScrollSequence(seq: ScrollSequenceManifest): Promise<ScrollSequenceManifest> {
+  const payload: ScrollSequenceManifest = {
+    ...seq,
+    updatedAt: new Date().toISOString(),
+  };
   if (isFirebaseConfigured && db) {
-    try {
-      await setDoc(doc(db, "scrollSequences", seq.id), seq, { merge: true });
-    } catch (e) {
-      console.warn("Firestore scrollSequence write failed:", e);
-    }
+    await setDoc(doc(db, "scrollSequences", payload.id), payload, { merge: true });
+    await triggerClientRevalidation();
   }
-  return localStore.saveSequence(seq);
+  return localStore.saveSequence(payload);
 }
 
 export async function deleteScrollSequence(id: string): Promise<void> {
   if (isFirebaseConfigured && db) {
-    try {
-      await deleteDoc(doc(db, "scrollSequences", id));
-    } catch (e) {
-      console.warn("Firestore scrollSequence delete failed:", e);
-    }
+    await deleteDoc(doc(db, "scrollSequences", id));
+    await triggerClientRevalidation();
   }
   localStore.deleteSequence(id);
 }
-

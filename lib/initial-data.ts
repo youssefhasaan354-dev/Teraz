@@ -9,6 +9,8 @@ import {
   ServiceItem,
   StatItem,
   ScrollSequenceManifest,
+  MaterialItem,
+  PageSection,
 } from "./types";
 import { MOTION_CONFIG } from "./motion-config";
 
@@ -25,6 +27,7 @@ export const initialSiteSettings: SiteSettings = {
     full: "/brand/logo-full.svg",
     light: "/brand/logo-light.svg",
     mark: "/brand/logo-mark.svg",
+    favicon: "/brand/favicon-32.png",
   },
   contact: {
     phone: "01005423809",
@@ -75,7 +78,7 @@ export const initialSiteSettings: SiteSettings = {
       ar: "طراز للأثاث والمطابخ: رواد تصميم وتفصيل المطابخ الخشبية والألوميتال، الكلادينج الديكوري، والأثاث المكتبي والمنزلي بأعلى معايير الحرفية في مصر. اطلب عرض سعرك الآن.",
       en: "Bespoke custom kitchens, architectural wall claddings, and tailored luxury furniture engineered for elegant residences and offices across Egypt.",
     },
-    ogImage: "/brand/logo-full.svg",
+    ogImage: "/brand/og-image.png",
     keywords: [
       "مطابخ خشب مصر",
       "مطابخ ألوميتال حديثة",
@@ -97,6 +100,48 @@ export const initialSiteSettings: SiteSettings = {
   analytics: {
     ga4Id: "",
     metaPixelId: "",
+  },
+  emailSettings: {
+    adminRecipientEmail: "terazfurneture@gmail.com",
+    senderName: "TERAZ Furniture & Kitchens",
+    sendCustomerConfirmation: true,
+    customerSubject: {
+      ar: "تم استلام طلبك بنجاح • طِراز للأثاث والمطابخ",
+      en: "Request Received • TERAZ Furniture & Kitchens",
+    },
+    customerBody: {
+      ar: "شكرًا لتواصلك مع طِراز. تم استلام تفاصيل طلبك وسيقوم أحد مهندسينا بالتواصل معك قريباً لمراجعة المقايسة.",
+      en: "Thank you for contacting TERAZ. Our engineering team has received your inquiry and will reach out shortly.",
+    },
+  },
+  cookieConsent: {
+    enabled: true,
+    message: {
+      ar: "نستخدم ملفات تعريف الارتباط لتحسين تجربة التصفح وقياس الأداء بموافقتك.",
+      en: "We use cookies to enhance your browsing experience and measure site performance with your consent.",
+    },
+    acceptLabel: { ar: "موافق", en: "Accept" },
+    declineLabel: { ar: "رفض", en: "Decline" },
+  },
+  navigation: {
+    links: [
+      { href: "/", label: { ar: "الرئيسية", en: "Home" }, visible: true },
+      { href: "/projects", label: { ar: "أعمالنا", en: "Projects" }, visible: true },
+      { href: "/configurator", label: { ar: "صمّم مطبخك", en: "Configurator" }, highlight: true, visible: true },
+      { href: "/materials", label: { ar: "الخامات والتشطيبات", en: "Materials" }, visible: true },
+      { href: "/about", label: { ar: "من نحن", en: "About" }, visible: true },
+      { href: "/contact", label: { ar: "تواصل معنا", en: "Contact" }, visible: true },
+    ],
+  },
+  footer: {
+    aboutSummary: {
+      ar: "رواد صناعة المطابخ الخشبية والألوميتال الفاخرة، تجاليد الكلادينج، والموبيليا المصممة خصيصًا للمساحات الراقية في مصر.",
+      en: "Bespoke luxury wood and aluminum kitchens, architectural cladding, and tailored furniture crafted across Egypt.",
+    },
+    copyrightText: {
+      ar: "جميع الحقوق محفوظة لـ طِراز للأثاث والمطابخ",
+      en: "All rights reserved to TERAZ Furniture & Kitchens",
+    },
   },
   updatedAt: new Date().toISOString(),
 };
@@ -1263,6 +1308,193 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
         ctaLink: "/quote?service=office",
       },
     ],
+  },
+];
+
+export const initialMaterials: MaterialItem[] = [
+  {
+    id: "mat-1",
+    name: { ar: "قشرة أرو طبيعي (Natural Oak)", en: "Natural Oak Veneer" },
+    category: "woods",
+    description: {
+      ar: "خشب أرو مستورد مكسو بطبقة طلاء بولي يوريثان إيطالي غير لامع لإبراز تموجات الألياف الطبيعية مع حماية ضد الرطوبة.",
+      en: "Imported natural oak veneer finished with matte Italian polyurethane to accent natural grain patterns with moisture defense.",
+    },
+    image: "https://images.unsplash.com/photo-1546484396-fb3fc6f95f98?auto=format&fit=crop&w=600&q=80",
+    features: [
+      { ar: "مقاومة لبخار الطهي", en: "Steam & Humidity Resistant" },
+      { ar: "ملمس خشبي طبيعي بارز", en: "Tactile Deep Wood Grain" },
+    ],
+    order: 1,
+  },
+  {
+    id: "mat-2",
+    name: { ar: "بولي لاك تركي عالي اللمعان", en: "Turkish Polygloss High-Gloss" },
+    category: "woods",
+    description: {
+      ar: "ألواح خشبية معالجة مغطاة بطبقة بولي إيثيلين فائقة النقاء تمنح انعكاساً مرآوياً مع مقاومة عالية للخدوش والحرارة.",
+      en: "MDF core surfaced with optical-grade polyethylene for ultra-gloss mirror reflection and superior scratch tolerance.",
+    },
+    image: "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=600&q=80",
+    features: [
+      { ar: "سهولة تامة في التنظيف", en: "Effortless Wipe-Clean" },
+      { ar: "ثبات اللون ضد الأشعة فوق البنفسجية", en: "UV Stable Color Fastness" },
+    ],
+    order: 2,
+  },
+  {
+    id: "mat-3",
+    name: { ar: "كوارتز كالاكاتا ذهبي (Calacatta Gold)", en: "Calacatta Gold Engineered Quartz" },
+    category: "surfaces",
+    description: {
+      ar: "كوارتز معالج بنسبة 93% من حبيبات السيليكا الطبيعية، خالي تماماً من المسام ومقاوم بنسبة 100% للبقع والأحماض والحرارة.",
+      en: "Composed of 93% pure natural silica quartz, entirely non-porous and impenetrable by citrus, oils, and high heat.",
+    },
+    image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80",
+    features: [
+      { ar: "مقاوم للبكتيريا والبقع", en: "Antibacterial & Stain Proof" },
+      { ar: "صلابة تفوق الرخام الطبيعي", en: "Harder than Natural Marble" },
+    ],
+    order: 3,
+  },
+  {
+    id: "mat-4",
+    name: { ar: "ألومنيوم تركي مقوى (Architectural Black)", en: "Reinforced Anodized Turkish Aluminum" },
+    category: "metals",
+    description: {
+      ar: "قطاعات ألومنيوم بسماكة 2 مم مطلية إلكتروستاتيك بدهانات أكرليك سوداء ومطعمة بزجاج مضلع مسكر أو درف كلادينج.",
+      en: "2mm gauge structural aluminum extruded and electrostatic powder-coated for total water immersion without corrosion.",
+    },
+    image: "https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=600&q=80",
+    features: [
+      { ar: "مقاوم للمياه بنسبة 100%", en: "100% Waterproof & Rust-Free" },
+      { ar: "عمر افتراضي غير محدود", en: "Virtually Indestructible Lifetime" },
+    ],
+    order: 4,
+  },
+  {
+    id: "mat-5",
+    name: { ar: "مفصلات ومجاري بلوم النمساوية (Blum)", en: "Austrian Blum Soft-Close Systems" },
+    category: "hardware",
+    description: {
+      ar: "إكسسوارات بلوم النمساوية الأصلية هيدروليك بنظام Clip Top و Tandembox لضمان إغلاق صامت وسلس مدى الحياة.",
+      en: "Authentic Austrian Blum hydraulic hinges and full-extension drawer slides certified for 200,000+ open-close cycles.",
+    },
+    image: "https://images.unsplash.com/photo-1507089947368-19c1da9775ae?auto=format&fit=crop&w=600&q=80",
+    features: [
+      { ar: "ضمان مدى الحياة ضد التلف", en: "Lifetime Mechanical Guarantee" },
+      { ar: "إغلاق صامت فائق النعومة", en: "Whisper Soft Dampening" },
+    ],
+    order: 5,
+  },
+  {
+    id: "mat-6",
+    name: { ar: "تجاليد خشبية مضلعة عازلة للصوت (Acoustic Slats)", en: "Acoustic Slatted Wall Panels" },
+    category: "woods",
+    description: {
+      ar: "أعواد خشبية مضلعة مثبتة على طبقة لباد بوليستر عازلة للصوت والصدى ومزودة بمجاري إضاءة ليد غير مرئية.",
+      en: "Architectural vertical timber battens affixed to recycled acoustic felt backing, integrating micro LED illumination channels.",
+    },
+    image: "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=600&q=80",
+    features: [
+      { ar: "عزل صوتي وتشتيت للصدى", en: "Acoustic Dampening" },
+      { ar: "مظهر فندقي عصري", en: "Architectural Hospitality Finish" },
+    ],
+    order: 6,
+  },
+];
+
+export const initialPageSections: PageSection[] = [
+  {
+    id: "sec-hero",
+    type: "hero",
+    order: 1,
+    visible: true,
+    data: {
+      heading: { ar: "حيث يلتقي الإبداع بفخامة التفاصيل", en: "Where Artistry Meets Architectural Precision" },
+      subheading: { ar: "حرفية استثنائية • لمسات فندقية", en: "Bespoke Craftsmanship • Quiet Luxury" },
+      body: {
+        ar: "نبتكر لك مطابخ عصرية، كلادينج فاخر، وقطع موبيليا تُصنع خصيصًا لتعكس ذوقك الرفيع بجودة تدوم لأجيال.",
+        en: "Tailor-made kitchens, luxury cladding, and statement furniture crafted to elevate your living and workspaces across Egypt.",
+      },
+      ctaText: { ar: "اطلب استشارة وتصميم مجاني", en: "Request Free Consultation" },
+      ctaLink: "/quote",
+      mediaUrl: "/sequences/kitchen-hero/poster.webp",
+      mediaType: "video",
+      customFields: { label: "الهيرو الرئيسي (Hero Section)" },
+    },
+  },
+  {
+    id: "sec-story",
+    type: "storytelling",
+    order: 2,
+    visible: true,
+    data: {
+      heading: { ar: "تخصصات طِراز الاستثنائية", en: "TERAZ Signature Craft" },
+      subheading: { ar: "حلول متكاملة لكل زاوية في منزلك ومكتبك", en: "Tailored Living Solutions For Modern Homes & Offices" },
+      body: {
+        ar: "استعراض تفاعلي ينتقل بين المطابخ الخشبية، الألوميتال، الكلادينج، والموبيليا مع التمرير.",
+        en: "Scroll-driven interactive transition across all five primary disciplines.",
+      },
+      ctaText: { ar: "استكشف التشكيلة", en: "Explore Collection" },
+      ctaLink: "/categories",
+      mediaUrl: "https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=1200&q=80",
+      customFields: { label: "استعراض الأقسام المثبت (Pinned Storytelling)" },
+    },
+  },
+  {
+    id: "sec-before-after",
+    type: "before_after",
+    order: 3,
+    visible: true,
+    data: {
+      heading: { ar: "شاهد الفارق الملموس قبل وبعد التنفيذ", en: "Compare Before & After Installation" },
+      subheading: { ar: "المقارنة الحية", en: "Visual Transformation" },
+      body: {
+        ar: "اسحب المؤشر لترى كيف حوّل مهندسو طراز مساحة قديمة إلى تحفة عصرية متكاملة.",
+        en: "Drag the slider to compare real executed renovations in New Cairo and Sheikh Zayed.",
+      },
+      ctaText: { ar: "اطلب مقايسة مماثلة", en: "Request Similar Survey" },
+      ctaLink: "/quote",
+      mediaUrl: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80",
+      customFields: { label: "شريط قبل وبعد (Before & After Slider)" },
+    },
+  },
+  {
+    id: "sec-configurator",
+    type: "configurator",
+    order: 4,
+    visible: true,
+    data: {
+      heading: { ar: "صمّم مطبخك وشاهد نتيجتك التقديرية فورًا", en: "Customize Your Bespoke Kitchen Live" },
+      subheading: { ar: "المحاكي التفاعلي الذكي", en: "Interactive Studio" },
+      body: {
+        ar: "اختر شكل التوزيع، نوع الدرف، الكوارتز، والمقابض واطلب تسعيرًا مباشرًا بنقرة واحدة.",
+        en: "Configure layout, finishes, surfaces, and hardware live with one-click quote submission.",
+      },
+      ctaText: { ar: "اطلب عرض سعر بهذا التصميم", en: "Request Quote with Config" },
+      ctaLink: "/quote",
+      mediaUrl: "https://images.unsplash.com/photo-1507089947368-19c1da9775ae?auto=format&fit=crop&w=1200&q=80",
+      customFields: { label: "محاكي المطابخ التفاعلي (Kitchen Configurator)" },
+    },
+  },
+  {
+    id: "sec-faq",
+    type: "faq",
+    order: 5,
+    visible: true,
+    data: {
+      heading: { ar: "إجابات واضحة لكل ما يدور بذهنك", en: "Frequently Asked Questions" },
+      subheading: { ar: "الأسئلة الشائعة", en: "Knowledge Base" },
+      body: {
+        ar: "إجابات مفصلة عن نظام العمل الأونلاين والتوريد والضمانات للمحافظات.",
+        en: "Detailed answers concerning nationwide surveys, warranties, and direct pricing.",
+      },
+      ctaText: { ar: "تواصل معنا", en: "Contact Us" },
+      ctaLink: "/contact",
+      mediaUrl: "",
+      customFields: { label: "الأسئلة الشائعة (FAQ Accordion)" },
+    },
   },
 ];
 

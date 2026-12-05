@@ -10,6 +10,7 @@ export interface SiteSettings {
     full: string;
     light: string;
     mark: string;
+    favicon?: string;
   };
   contact: {
     phone: string;
@@ -54,6 +55,26 @@ export interface SiteSettings {
     ga4Id?: string;
     metaPixelId?: string;
   };
+  emailSettings?: {
+    adminRecipientEmail: string;
+    senderName?: string;
+    sendCustomerConfirmation: boolean;
+    customerSubject?: LocalizedText;
+    customerBody?: LocalizedText;
+  };
+  cookieConsent?: {
+    enabled: boolean;
+    message: LocalizedText;
+    acceptLabel: LocalizedText;
+    declineLabel: LocalizedText;
+  };
+  navigation?: {
+    links: { href: string; label: LocalizedText; highlight?: boolean; visible: boolean }[];
+  };
+  footer?: {
+    aboutSummary: LocalizedText;
+    copyrightText: LocalizedText;
+  };
   updatedAt: string;
 }
 
@@ -73,6 +94,7 @@ export interface Category {
   coverImage: string;
   subcategories: SubCategory[];
   isDemo?: boolean;
+  deletedAt?: string;
   createdAt: string;
   updatedAt?: string;
   sequenceId?: string;
@@ -96,10 +118,11 @@ export interface Product {
   materials: LocalizedText[];
   colorsFinishes: LocalizedText[];
   dimensions?: LocalizedText;
-  internalNotesPrice?: string; // Internal admin only, NEVER shown publicly
+  internalNotesPrice?: string; // Admin-only subcollection/doc; stripped from public reads
   featured: boolean;
   status: "published" | "draft" | "archived";
   isDemo?: boolean;
+  deletedAt?: string;
   createdAt: string;
   updatedAt?: string;
   sequenceId?: string;
@@ -122,6 +145,7 @@ export interface Project {
   featured: boolean;
   status: "published" | "draft";
   isDemo?: boolean;
+  deletedAt?: string;
   createdAt: string;
 }
 
@@ -213,8 +237,10 @@ export interface StatItem {
 
 export interface MediaItem {
   id: string;
+  publicId?: string;
   url: string;
   storagePath: string;
+  folder?: string;
   filename: string;
   mimeType: string;
   sizeBytes: number;
@@ -222,8 +248,21 @@ export interface MediaItem {
   height?: number;
   altText: LocalizedText;
   tags: string[];
+  usedIn?: string[];
   isDemo?: boolean;
   uploadedAt: string;
+  updatedAt?: string;
+}
+
+export interface MaterialItem {
+  id: string;
+  name: LocalizedText;
+  category: "woods" | "surfaces" | "metals" | "hardware";
+  description: LocalizedText;
+  image: string;
+  features: LocalizedText[];
+  order?: number;
+  deletedAt?: string;
 }
 
 export interface SequenceOverlay {
@@ -272,6 +311,8 @@ export interface AdminUser {
   uid: string;
   email: string;
   displayName: string;
-  role: "super_admin" | "editor" | "sales";
+  role: "superadmin" | "editor" | "sales" | "super_admin";
+  disabled?: boolean;
   lastLogin?: string;
+  createdAt?: string;
 }
