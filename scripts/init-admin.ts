@@ -1,78 +1,124 @@
 /**
- * TERAZ Furniture & Kitchens (طراز) — Super Admin Initializer Script
- * 
+ * TERAZ Furniture & Kitchens (طراز) — Super Admin Initializer (Firebase Admin SDK)
+ *
+ * Reads credentials from environment variables (`ADMIN_INITIAL_EMAIL`, `ADMIN_INITIAL_PASSWORD`)
+ * or interactive terminal prompts. Never hardcodes credentials in source.
+ * Sets custom claim `{ role: "superadmin" }` and creates the `users/{uid}` Firestore profile.
+ *
  * Usage:
- *   npx tsx scripts/init-admin.ts [email] [password]
+ *   npx tsx scripts/init-admin.ts
  */
 
-import { initializeApp, getApps } from "firebase/app";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
-import { getFirestore, doc, setDoc } from "firebase/firestore";
+import readline from "node:readline";
+import { adminAuth, adminDb, isAdminConfigured } from "../lib/firebase/admin";
 
-const email: string = process.argv[2] || process.env.ADMIN_INITIAL_EMAIL || "terazfurneture@gmail.com";
-const password: string = process.argv[3] || process.env.ADMIN_INITIAL_PASSWORD || "";
+function promptQuestion(question: string, maskInput = false): Promise<string> {
+  return new Promise((resolve) => {
+    const rl = readline.createInterface({
+      input: process.stdin,
+      output: process.stdout,
+      terminal: true,
+    });
 
-if (!password) {
-  console.error("❌ Error: Admin password is required.");
-  console.error("Usage: npx tsx scripts/init-admin.ts <email> <password>");
-  console.error("Example: npx tsx scripts/init-admin.ts terazfurneture@gmail.com StrongPassword123!");
-  process.exit(1);
+    if (maskInput && process.stdin.isTTY) {
+      const origWrite = (rl as any)._writeToOutput;
+      (rl as any)._writeToOutput = function (str: string) {
+        if (str.includes(question)) {
+          origWrite.call(rl, question);
+        } else {
+          origWrite.call(rl, "*");
+        }
+      };
+    }
+
+    rl.question(question, (answer) => {
+      rl.close();
+      if (maskInput) process.stdout.write("\n");
+      resolve(answer.trim());
+    });
+  });
 }
 
-const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-};
+function isStrongPassword(pw: string): boolean {
+  if (pw.length < 12) return false;
+  const hasLower = /[a-z]/.test(pw);
+  const hasUpper = /[A-Z]/.test(pw);
+  const hasDigitOrSymbol = /[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(pw);
+  return hasLower && hasUpper && hasDigitOrSymbol;
+}
 
 async function initAdmin() {
-  console.log(`🌿 [TERAZ] Initializing Super Admin for: ${email}`);
-
-  if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "your_firebase_api_key_here") {
-    console.log("ℹ️ In offline local mode, you can immediately log in to /admin/login using your admin credentials");
-    console.log("   or click the '1-Click Demo Login' button directly on the login page!");
-    return;
+  if (!isAdminConfigured || !adminAuth || !adminDb) {
+    console.error(
+      "Error: Firebase Admin credentials are required. Set FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY (or run with Auth/Firestore emulators)."
+    );
+    process.exit(1);
   }
 
-  const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const db = getFirestore(app);
+  const email =
+    process.env.ADMIN_INITIAL_EMAIL?.trim() ||
+    (await promptQuestion("Enter Super Admin email: "));
+
+  if (!email || !email.includes("@")) {
+    console.error("Error: Valid email address is required.");
+    process.exit(1);
+  }
+
+  const password =
+    process.env.ADMIN_INITIAL_PASSWORD?.trim() ||
+    (await promptQuestion("Enter strong Super Admin password (>= 12 chars): ", true));
+
+  if (!isStrongPassword(password)) {
+    console.error(
+      "Error: Password rejected. Must be at least 12 characters with uppercase, lowercase, and at least one number or symbol."
+    );
+    process.exit(1);
+  }
 
   try {
-    let userCredential;
+    let uid: string;
     try {
-      userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      console.log(`✅ Created new Firebase Auth user: ${userCredential.user.uid}`);
-    } catch (createErr: any) {
-      if (createErr.code === "auth/email-already-in-use") {
-        console.log("ℹ️ User already exists, signing in to refresh credentials...");
-        userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const existing = await adminAuth.getUserByEmail(email);
+      uid = existing.uid;
+      await adminAuth.updateUser(uid, {
+        password,
+        displayName: existing.displayName || "Super Admin",
+      });
+      console.log(`Updated existing Firebase Auth user (${uid}).`);
+    } catch (err: any) {
+      if (err?.code === "auth/user-not-found") {
+        const created = await adminAuth.createUser({
+          email,
+          password,
+          displayName: "Super Admin",
+          emailVerified: true,
+        });
+        uid = created.uid;
+        console.log(`Created new Firebase Auth user (${uid}).`);
       } else {
-        throw createErr;
+        throw err;
       }
     }
 
-    const uid = userCredential.user.uid;
+    await adminAuth.setCustomUserClaims(uid, { role: "superadmin" });
 
-    await setDoc(
-      doc(db, "users", uid),
+    await adminDb.collection("users").doc(uid).set(
       {
         uid,
         email,
-        displayName: "Super Admin (طراز)",
-        role: "super_admin",
+        displayName: "Super Admin",
+        role: "superadmin",
+        disabled: false,
         createdAt: new Date().toISOString(),
-        lastLogin: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       },
       { merge: true }
     );
 
-    console.log(`👑 [TERAZ] Super Admin successfully registered with role 'super_admin'!`);
+    console.log("Success: Super Admin ready with custom claim role='superadmin'.");
   } catch (err: any) {
-    console.error("❌ Failed to initialize Super Admin:", err.message);
+    console.error("Failed to initialize Super Admin:", err?.message || err);
+    process.exit(1);
   }
 }
 

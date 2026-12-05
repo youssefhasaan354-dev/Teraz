@@ -1,28 +1,62 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { getRevalidateSecret } from "@/lib/env";
+import { getVerifiedAdminSession, hasPermission } from "@/lib/auth/session";
+
+const PUBLIC_ROUTES_TO_REVALIDATE = [
+  "/",
+  "/categories",
+  "/products",
+  "/projects",
+  "/configurator",
+  "/materials",
+  "/about",
+  "/services",
+  "/faq",
+  "/contact",
+  "/quote",
+  "/sitemap.xml",
+];
 
 export async function POST(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const secret = searchParams.get("secret");
-    const path = searchParams.get("path") || "/";
+    const secret =
+      searchParams.get("secret") || req.headers.get("x-revalidate-secret") || "";
+    const targetPath = searchParams.get("path");
+    const revalidateAll = searchParams.get("all") === "1";
 
-    const expectedSecret = process.env.REVALIDATION_SECRET || "teraz_dev_secret_2026";
+    const expectedSecret = getRevalidateSecret();
+    const hasValidSecret = Boolean(expectedSecret && secret && secret === expectedSecret);
 
-    if (secret !== expectedSecret) {
-      return NextResponse.json({ message: "Invalid revalidation token" }, { status: 401 });
+    const sessionUser = await getVerifiedAdminSession(req);
+    const hasAdminAuth = Boolean(
+      sessionUser && hasPermission(sessionUser.role, "publish:revalidate")
+    );
+
+    if (!hasAdminAuth && !hasValidSecret) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    revalidatePath(path);
+    if (revalidateAll || !targetPath) {
+      for (const route of PUBLIC_ROUTES_TO_REVALIDATE) {
+        revalidatePath(route);
+      }
+      revalidatePath("/categories/[slug]", "page");
+      revalidatePath("/products/[slug]", "page");
+      revalidatePath("/projects/[slug]", "page");
+    } else {
+      revalidatePath(targetPath);
+    }
 
     return NextResponse.json({
       revalidated: true,
-      path,
+      paths: revalidateAll || !targetPath ? PUBLIC_ROUTES_TO_REVALIDATE : [targetPath],
       timestamp: new Date().toISOString(),
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { message: "Error revalidating path", error },
+      { message: "Error revalidating path" },
       { status: 500 }
     );
   }
