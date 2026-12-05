@@ -50,6 +50,7 @@ export interface SiteSettings {
     showBlog: boolean;
     showTeam: boolean;
     maintenanceMode: boolean;
+    maintenanceMessage?: LocalizedText;
   };
   analytics: {
     ga4Id?: string;
@@ -74,6 +75,7 @@ export interface SiteSettings {
   footer?: {
     aboutSummary: LocalizedText;
     copyrightText: LocalizedText;
+    onlineNotice?: LocalizedText;
   };
   updatedAt: string;
 }

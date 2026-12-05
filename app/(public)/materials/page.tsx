@@ -1,115 +1,31 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Sparkles, Check, ArrowRight, ArrowLeft } from "lucide-react";
 import { motion } from "framer-motion";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { getMaterials } from "@/lib/firebase/firestore-service";
+import { initialMaterials } from "@/lib/initial-data";
+import { MaterialItem } from "@/lib/types";
 import { Reveal, RevealStagger } from "@/components/motion/Reveal";
 import { SplitText } from "@/components/motion/SplitText";
 import { TiltCard } from "@/components/motion/TiltCard";
 import { LineDraw } from "@/components/motion/LineDraw";
 
-interface MaterialItem {
-  id: string;
-  name: { ar: string; en: string };
-  category: "woods" | "surfaces" | "metals" | "hardware";
-  description: { ar: string; en: string };
-  image: string;
-  features: { ar: string; en: string }[];
-}
-
 export default function MaterialsPage() {
   const { language, localize } = useLanguage();
   const [activeTab, setActiveTab] = useState<"all" | "woods" | "surfaces" | "metals" | "hardware">("all");
+  const [materials, setMaterials] = useState<MaterialItem[]>(initialMaterials);
 
-  const materials: MaterialItem[] = [
-    {
-      id: "mat-1",
-      name: { ar: "قشرة أرو طبيعي (Natural Oak)", en: "Natural Oak Veneer" },
-      category: "woods",
-      description: {
-        ar: "خشب أرو مستورد مكسو بطبقة طلاء بولي يوريثان إيطالي غير لامع لإبراز تموجات الألياف الطبيعية مع حماية ضد الرطوبة.",
-        en: "Imported natural oak veneer finished with matte Italian polyurethane to accent natural grain patterns with moisture defense.",
-      },
-      image: "https://images.unsplash.com/photo-1546484396-fb3fc6f95f98?auto=format&fit=crop&w=600&q=80",
-      features: [
-        { ar: "مقاومة لبخار الطهي", en: "Steam & Humidity Resistant" },
-        { ar: "ملمس خشبي طبيعي بارز", en: "Tactile Deep Wood Grain" },
-      ],
-    },
-    {
-      id: "mat-2",
-      name: { ar: "بولي لاك تركي عالي اللمعان", en: "Turkish Polygloss High-Gloss" },
-      category: "woods",
-      description: {
-        ar: "ألواح خشبية معالجة مغطاة بطبقة بولي إيثيلين فائقة النقاء تمنح انعكاساً مرآوياً مع مقاومة عالية للخدوش والحرارة.",
-        en: "MDF core surfaced with optical-grade polyethylene for ultra-gloss mirror reflection and superior scratch tolerance.",
-      },
-      image: "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=600&q=80",
-      features: [
-        { ar: "سهولة تامة في التنظيف", en: "Effortless Wipe-Clean" },
-        { ar: "ثبات اللون ضد الأشعة فوق البنفسجية", en: "UV Stable Color Fastness" },
-      ],
-    },
-    {
-      id: "mat-3",
-      name: { ar: "كوارتز كالاكاتا ذهبي (Calacatta Gold)", en: "Calacatta Gold Engineered Quartz" },
-      category: "surfaces",
-      description: {
-        ar: "كوارتز معالج بنسبة 93% من حبيبات السيليكا الطبيعية، خالي تماماً من المسام ومقاوم بنسبة 100% للبقع والأحماض والحرارة.",
-        en: "Composed of 93% pure natural silica quartz, entirely non-porous and impenetrable by citrus, oils, and high heat.",
-      },
-      image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80",
-      features: [
-        { ar: "مقاوم للبكتيريا والبقع", en: "Antibacterial & Stain Proof" },
-        { ar: "صلابة تفوق الرخام الطبيعي", en: "Harder than Natural Marble" },
-      ],
-    },
-    {
-      id: "mat-4",
-      name: { ar: "ألومنيوم تركي مقوى (Architectural Black)", en: "Reinforced Anodized Turkish Aluminum" },
-      category: "metals",
-      description: {
-        ar: "قطاعات ألومنيوم بسماكة 2 مم مطلية إلكتروستاتيك بدهانات أكرليك سوداء ومطعمة بزجاج مضلع مسكر أو درف كلادينج.",
-        en: "2mm gauge structural aluminum extruded and electrostatic powder-coated for total water immersion without corrosion.",
-      },
-      image: "https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=600&q=80",
-      features: [
-        { ar: "مقاوم للمياه بنسبة 100%", en: "100% Waterproof & Rust-Free" },
-        { ar: "عمر افتراضي غير محدود", en: "Virtually Indestructible Lifetime" },
-      ],
-    },
-    {
-      id: "mat-5",
-      name: { ar: "مفصلات ومجاري بلوم النمساوية (Blum)", en: "Austrian Blum Soft-Close Systems" },
-      category: "hardware",
-      description: {
-        ar: "إكسسوارات بلوم النمساوية الأصلية هيدروليك بنظام Clip Top و Tandembox لضمان إغلاق صامت وسلس مدى الحياة.",
-        en: "Authentic Austrian Blum hydraulic hinges and full-extension drawer slides certified for 200,000+ open-close cycles.",
-      },
-      image: "https://images.unsplash.com/photo-1507089947368-19c1da9775ae?auto=format&fit=crop&w=600&q=80",
-      features: [
-        { ar: "ضمان مدى الحياة ضد التلف", en: "Lifetime Mechanical Guarantee" },
-        { ar: "إغلاق صامت فائق النعومة", en: "Whisper Soft Dampening" },
-      ],
-    },
-    {
-      id: "mat-6",
-      name: { ar: "تجاليد خشبية مضلعة عازلة للصوت (Acoustic Slats)", en: "Acoustic Slatted Wall Panels" },
-      category: "woods",
-      description: {
-        ar: "أعواد خشبية مضلعة مثبتة على طبقة لباد بوليستر عازلة للصوت والصدى ومزودة بمجاري إضاءة ليد غير مرئية.",
-        en: "Architectural vertical timber battens affixed to recycled acoustic felt backing, integrating micro LED illumination channels.",
-      },
-      image: "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=600&q=80",
-      features: [
-        { ar: "عزل صوتي وتشتيت للصدى", en: "Acoustic Dampening" },
-        { ar: "مظهر فندقي عصري", en: "Architectural Hospitality Finish" },
-      ],
-    },
-  ];
+  useEffect(() => {
+    getMaterials()
+      .then((res) => {
+        if (res && res.length > 0) setMaterials(res);
+      })
+      .catch(() => {});
+  }, []);
 
   const filtered =
     activeTab === "all" ? materials : materials.filter((m) => m.category === activeTab);

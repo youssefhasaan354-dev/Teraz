@@ -5,6 +5,7 @@ import { Phone, Mail, Clock, MessageCircle, Send, CheckCircle2, AlertCircle, Spa
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { getAppCheckHeaders } from "@/lib/firebase/config";
+import { useSiteSettings } from "@/components/public/SiteSettingsProvider";
 import { Reveal, RevealStagger } from "@/components/motion/Reveal";
 import { SplitText } from "@/components/motion/SplitText";
 import { TiltCard } from "@/components/motion/TiltCard";
@@ -12,7 +13,8 @@ import { Magnetic } from "@/components/motion/Magnetic";
 import { LineDraw } from "@/components/motion/LineDraw";
 
 export default function ContactPage() {
-  const { language } = useLanguage();
+  const { language, localize } = useLanguage();
+  const { settings } = useSiteSettings();
   const [formData, setFormData] = useState({
     fullName: "",
     phone: "",
@@ -184,7 +186,7 @@ export default function ContactPage() {
                 <div className="space-y-4 pt-4 border-t border-gold/20">
                   <Magnetic strength={0.2}>
                     <a
-                      href="https://wa.me/201005423809?text="
+                      href={`https://wa.me/${settings.contact.whatsapp}?text=`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-3 p-3.5 rounded-2xl bg-cream/10 hover:bg-gold/20 transition-colors border border-gold/20 group"
@@ -196,14 +198,14 @@ export default function ContactPage() {
                         <span className="text-xs text-gold-light block font-semibold">
                           {language === "ar" ? "واتساب مباشر 24/7" : "WhatsApp (Instant Response)"}
                         </span>
-                        <span className="text-sm font-bold text-cream" dir="ltr">+201005423809</span>
+                        <span className="text-sm font-bold text-cream" dir="ltr">+{settings.contact.whatsapp}</span>
                       </div>
                     </a>
                   </Magnetic>
 
                   <Magnetic strength={0.2}>
                     <a
-                      href="tel:+201005423809"
+                      href={`tel:${settings.contact.phoneInternational || settings.contact.phone}`}
                       className="flex items-center gap-3 p-3.5 rounded-2xl bg-cream/10 hover:bg-gold/20 transition-colors border border-gold/20 group"
                     >
                       <div className="w-10 h-10 rounded-full bg-gold/20 text-gold flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
@@ -213,13 +215,13 @@ export default function ContactPage() {
                         <span className="text-xs text-gold-light block font-semibold">
                           {language === "ar" ? "اتصال هاتفي مباشر" : "Direct Phone Line"}
                         </span>
-                        <span className="text-sm font-bold text-cream" dir="ltr">01005423809</span>
+                        <span className="text-sm font-bold text-cream" dir="ltr">{settings.contact.phone}</span>
                       </div>
                     </a>
                   </Magnetic>
 
                   <a
-                    href="mailto:terazfurneture@gmail.com"
+                    href={`mailto:${settings.contact.email}`}
                     className="flex items-center gap-3 p-3.5 rounded-2xl bg-cream/10 hover:bg-gold/20 transition-colors border border-gold/20"
                   >
                     <div className="w-10 h-10 rounded-full bg-gold/20 text-gold flex items-center justify-center shrink-0">
@@ -229,7 +231,7 @@ export default function ContactPage() {
                       <span className="text-xs text-gold-light block font-semibold">
                         {language === "ar" ? "البريد الإلكتروني" : "Email Address"}
                       </span>
-                      <span className="text-xs font-bold text-cream break-all">terazfurneture@gmail.com</span>
+                      <span className="text-xs font-bold text-cream break-all">{settings.contact.email}</span>
                     </div>
                   </a>
 
@@ -242,7 +244,7 @@ export default function ContactPage() {
                         {language === "ar" ? "أوقات العمل" : "Operating Hours"}
                       </span>
                       <span className="text-xs font-bold text-cream">
-                        {language === "ar" ? "متاحون دائمًا على مدار الساعة (24/7)" : "Always Open 24/7"}
+                        {localize(settings.contact.hoursNotice)}
                       </span>
                     </div>
                   </div>

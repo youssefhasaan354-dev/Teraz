@@ -3,12 +3,13 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Plus, Edit2, Trash2, Package, Eye, Lock, Sparkles, X, Check } from "lucide-react";
-import { getProducts, getCategories, saveProduct, deleteProduct } from "@/lib/firebase/firestore-service";
+import { Plus, Edit2, Trash2, Package, Eye, Lock, Sparkles, X, Check, RotateCcw } from "lucide-react";
+import { getProducts, getCategories, saveProduct, deleteProduct, restoreProduct } from "@/lib/firebase/firestore-service";
 import { Product, Category } from "@/lib/types";
 import { BilingualInput } from "@/components/admin/BilingualInput";
 import { ImagePicker } from "@/components/admin/ImagePicker";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { useUnsavedChangesWarning } from "@/components/admin/AdminContext";
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -16,13 +17,19 @@ export default function AdminProductsPage() {
   const [selectedCat, setSelectedCat] = useState<string>("all");
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [undoProduct, setUndoProduct] = useState<Product | null>(null);
+
+  useUnsavedChangesWarning(isModalOpen);
 
   useEffect(() => {
     loadData();
   }, []);
 
   const loadData = async () => {
-    const [p, c] = await Promise.all([getProducts(), getCategories()]);
+    const [p, c] = await Promise.all([
+      getProducts(undefined, { includePrivate: true, includeDrafts: true }),
+      getCategories(),
+    ]);
     setProducts(p);
     setCategories(c);
   };
@@ -64,10 +71,22 @@ export default function AdminProductsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm("هل أنت متأكد من حذف هذا المنتج؟")) {
+    const target = products.find((p) => p.id === id) || null;
+    if (confirm("هل أنت متأكد من حذف هذا المنتج؟ يمكنك التراجع خلال ثوانٍ.")) {
       await deleteProduct(id);
+      if (target) {
+        setUndoProduct(target);
+        setTimeout(() => setUndoProduct((c) => (c?.id === target.id ? null : c)), 10000);
+      }
       loadData();
     }
+  };
+
+  const handleUndoDelete = async () => {
+    if (!undoProduct) return;
+    await restoreProduct(undoProduct.id);
+    setUndoProduct(null);
+    loadData();
   };
 
   return (
@@ -119,6 +138,18 @@ export default function AdminProductsPage() {
       </div>
 
       {/* Products Table */}
+      {undoProduct && (
+        <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between">
+          <span>تم حذف منتج &quot;{undoProduct.title.ar}&quot;.</span>
+          <button
+            onClick={handleUndoDelete}
+            className="px-3 py-1 rounded-lg bg-gold text-espresso font-bold flex items-center gap-1 hover:bg-gold-light"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>تراجع</span>
+          </button>
+        </div>
+      )}
       <div className="rounded-3xl bg-espresso border border-gold/25 overflow-hidden shadow-xl">
         <div className="overflow-x-auto no-scrollbar">
           <table className="w-full text-start text-xs border-collapse">

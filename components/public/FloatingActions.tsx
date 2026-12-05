@@ -5,9 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MessageCircle, Phone, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useSiteSettings } from "./SiteSettingsProvider";
 
 export function FloatingActions() {
-  const { language } = useLanguage();
+  const { language, localize } = useLanguage();
+  const { settings } = useSiteSettings();
   const pathname = usePathname();
   const [isVisible, setIsVisible] = useState(true);
   const [isWideDesktop, setIsWideDesktop] = useState(true);
@@ -37,11 +39,14 @@ export function FloatingActions() {
   }, [pathname]);
 
   const defaultMsg =
-    language === "ar"
-      ? "السلام عليكم، أنا مهتم بخدماتكم من خلال موقع تيراز للأثاث. أود الاستفسار والحصول على عرض سعر. ممكن تساعدوني؟ 🌿"
-      : "Hello TERAZ team, I found you through your website and I'm interested in your furniture and kitchens. Could you please help me with details and a quote?";
+    localize(settings.whatsappMessages?.defaultMsg) ||
+    (language === "ar"
+      ? "السلام عليكم، أنا مهتم بخدماتكم من خلال موقع طراز للأثاث."
+      : "Hello TERAZ team, I'm interested in your furniture and kitchens.");
 
-  const whatsappUrl = `https://wa.me/201005423809?text=${encodeURIComponent(defaultMsg)}`;
+  const waDigits = (settings.contact.whatsapp || "201005423809").replace(/\D/g, "");
+  const whatsappUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(defaultMsg)}`;
+  const telHref = `tel:${settings.contact.phoneInternational || settings.contact.phone || "+201005423809"}`;
 
   const showFloatingCorner = isWideDesktop || isHeroZone;
 
@@ -68,7 +73,7 @@ export function FloatingActions() {
           <div className="flex items-center gap-2">
             {/* Direct Call Button */}
             <a
-              href="tel:+201005423809"
+              href={telHref}
               aria-label="Call Teraz"
               className="w-11 h-11 rounded-full bg-cream-dark text-espresso border border-gold/40 flex items-center justify-center shadow-lg hover:scale-110 hover:bg-gold hover:text-white transition-all"
             >

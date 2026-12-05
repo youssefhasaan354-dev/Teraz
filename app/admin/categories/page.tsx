@@ -2,11 +2,12 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
-import { Plus, Edit2, Trash2, FolderTree, Check, X, Sparkles } from "lucide-react";
-import { getCategories, saveCategory, deleteCategory } from "@/lib/firebase/firestore-service";
+import { Plus, Edit2, Trash2, FolderTree, Check, X, Sparkles, RotateCcw } from "lucide-react";
+import { getCategories, saveCategory, deleteCategory, restoreCategory } from "@/lib/firebase/firestore-service";
 import { Category } from "@/lib/types";
 import { BilingualInput } from "@/components/admin/BilingualInput";
 import { ImagePicker } from "@/components/admin/ImagePicker";
+import { useUnsavedChangesWarning } from "@/components/admin/AdminContext";
 
 export default function AdminCategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -14,6 +15,9 @@ export default function AdminCategoriesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [subNameAr, setSubNameAr] = useState("");
   const [subNameEn, setSubNameEn] = useState("");
+  const [undoCategory, setUndoCategory] = useState<Category | null>(null);
+
+  useUnsavedChangesWarning(isModalOpen);
 
   useEffect(() => {
     loadCategories();
@@ -49,10 +53,22 @@ export default function AdminCategoriesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm("هل أنت متأكد من حذف هذا القسم؟ سيتم حذف التصنيف وجميع عناصره.")) {
+    const target = categories.find((c) => c.id === id) || null;
+    if (confirm("هل أنت متأكد من حذف هذا القسم؟ يمكن استرجاعه خلال ثوانٍ.")) {
       await deleteCategory(id);
+      if (target) {
+        setUndoCategory(target);
+        setTimeout(() => setUndoCategory((c) => (c?.id === target.id ? null : c)), 10000);
+      }
       loadCategories();
     }
+  };
+
+  const handleUndoDelete = async () => {
+    if (!undoCategory) return;
+    await restoreCategory(undoCategory.id);
+    setUndoCategory(null);
+    loadCategories();
   };
 
   const handleAddSub = () => {
@@ -100,6 +116,18 @@ export default function AdminCategoriesPage() {
       </div>
 
       {/* Categories Grid */}
+      {undoCategory && (
+        <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between">
+          <span>تم حذف قسم &quot;{undoCategory.name.ar}&quot;.</span>
+          <button
+            onClick={handleUndoDelete}
+            className="px-3 py-1 rounded-lg bg-gold text-espresso font-bold flex items-center gap-1 hover:bg-gold-light"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>تراجع</span>
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {categories.map((cat) => (
           <div

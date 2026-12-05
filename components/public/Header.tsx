@@ -12,9 +12,11 @@ import { Category } from "@/lib/types";
 import { initialCategories } from "@/lib/initial-data";
 import { GlobalSearch } from "./GlobalSearch";
 import { ScrollProgress } from "../motion/ScrollProgress";
+import { useSiteSettings } from "./SiteSettingsProvider";
 
 export function Header() {
   const { language, toggleLanguage, localize } = useLanguage();
+  const { settings } = useSiteSettings();
   const pathname = usePathname();
   const shouldReduceMotion = useReducedMotion();
   const [isScrolled, setIsScrolled] = useState(false);
@@ -53,14 +55,13 @@ export function Header() {
     setMegaMenuOpen(false);
   }, [pathname]);
 
-  const navLinks = [
-    { href: "/", label: language === "ar" ? "الرئيسية" : "Home" },
-    { href: "/projects", label: language === "ar" ? "أعمالنا" : "Projects" },
-    { href: "/configurator", label: language === "ar" ? "صمّم مطبخك" : "Configurator", highlight: true },
-    { href: "/materials", label: language === "ar" ? "الخامات والتشطيبات" : "Materials" },
-    { href: "/about", label: language === "ar" ? "من نحن" : "About" },
-    { href: "/contact", label: language === "ar" ? "تواصل معنا" : "Contact" },
-  ];
+  const navLinks = (settings.navigation?.links || [])
+    .filter((l) => l.visible !== false)
+    .map((l) => ({
+      href: l.href,
+      label: localize(l.label),
+      highlight: l.highlight,
+    }));
 
   return (
     <>
@@ -80,8 +81,8 @@ export function Header() {
             <Link href="/" className="flex items-center gap-3 group shrink-0">
               <div className="relative w-44 sm:w-52 h-12 transition-transform duration-300 group-hover:scale-[1.02]">
                 <Image
-                  src="/brand/logo-full.svg"
-                  alt="طراز للأثاث والمطابخ - TERAZ"
+                  src={settings.logo.full || "/brand/logo-full.svg"}
+                  alt={`${localize(settings.brandName)} - TERAZ`}
                   fill
                   priority
                   className="object-contain"
@@ -268,8 +269,8 @@ export function Header() {
             <div className="flex items-center justify-between pb-6 border-b border-gold/20">
               <div className="relative w-36 h-10">
                 <Image
-                  src="/brand/logo-light.svg"
-                  alt="TERAZ"
+                  src={settings.logo.light || "/brand/logo-light.svg"}
+                  alt={localize(settings.brandName)}
                   fill
                   className="object-contain"
                 />
@@ -339,8 +340,11 @@ export function Header() {
                 <span>{language === "ar" ? "طلب مقايسة وعرض سعر مجاني" : "Request Free Quote"}</span>
               </Link>
               <div className="flex items-center justify-center gap-4 pt-2 text-xs text-cream/85">
-                <a href="tel:+201005423809" className="hover:text-gold-light transition-colors">
-                  01005423809
+                <a
+                  href={`tel:${settings.contact.phoneInternational || settings.contact.phone}`}
+                  className="hover:text-gold-light transition-colors"
+                >
+                  {settings.contact.phone}
                 </a>
                 <span>•</span>
                 <button onClick={toggleLanguage} className="text-gold-light font-bold">

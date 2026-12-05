@@ -8,6 +8,12 @@ import { CustomCursor } from "@/components/public/CustomCursor";
 import { Preloader } from "@/components/public/Preloader";
 import { SmoothScrollProvider } from "@/components/motion/SmoothScrollProvider";
 import { PageTransition } from "@/components/motion/PageTransition";
+import {
+  SiteSettingsProvider,
+  CookieConsentBanner,
+  ConsentAnalytics,
+  MaintenanceGate,
+} from "@/components/public/SiteSettingsProvider";
 
 export default function PublicLayout({
   children,
@@ -15,29 +21,37 @@ export default function PublicLayout({
   children: React.ReactNode;
 }) {
   return (
-    <SmoothScrollProvider>
-      <div className="relative min-h-screen flex flex-col justify-between overflow-x-clip selection:bg-gold selection:text-white">
-        {/* Route Change Architectural Curtain Transition */}
-        <PageTransition />
+    <SiteSettingsProvider>
+      <ConsentAnalytics />
+      <MaintenanceGate>
+        <SmoothScrollProvider>
+          <div className="relative min-h-screen flex flex-col justify-between overflow-x-clip selection:bg-gold selection:text-white">
+            {/* Route Change Architectural Curtain Transition */}
+            <PageTransition />
 
-        {/* Intro Brand Preloader */}
-        <Preloader />
+            {/* Intro Brand Preloader */}
+            <Preloader />
 
-        {/* Desktop Custom Follower Cursor */}
-        <CustomCursor />
+            {/* Desktop Custom Follower Cursor */}
+            <CustomCursor />
 
-        {/* Sticky Luxury Header */}
-        <Header />
+            {/* Sticky Luxury Header */}
+            <Header />
 
-        {/* Main Content Area */}
-        <main className="flex-grow pt-20">{children}</main>
+            {/* Main Content Area */}
+            <main className="flex-grow pt-20">{children}</main>
 
-        {/* Floating CTA Badges */}
-        <FloatingActions />
+            {/* Floating CTA Badges */}
+            <FloatingActions />
 
-        {/* Comprehensive Footer */}
-        <Footer />
-      </div>
-    </SmoothScrollProvider>
+            {/* Cookie Consent Banner */}
+            <CookieConsentBanner />
+
+            {/* Comprehensive Footer */}
+            <Footer />
+          </div>
+        </SmoothScrollProvider>
+      </MaintenanceGate>
+    </SiteSettingsProvider>
   );
 }

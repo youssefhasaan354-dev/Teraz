@@ -3,17 +3,21 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Plus, Edit2, Trash2, Briefcase, Sparkles, X, MapPin, Clock } from "lucide-react";
-import { getProjects, getCategories, saveProject, deleteProject } from "@/lib/firebase/firestore-service";
+import { Plus, Edit2, Trash2, Briefcase, Sparkles, X, MapPin, Clock, RotateCcw } from "lucide-react";
+import { getProjects, getCategories, saveProject, deleteProject, restoreProject } from "@/lib/firebase/firestore-service";
 import { Project, Category } from "@/lib/types";
 import { BilingualInput } from "@/components/admin/BilingualInput";
 import { ImagePicker } from "@/components/admin/ImagePicker";
+import { useUnsavedChangesWarning } from "@/components/admin/AdminContext";
 
 export default function AdminProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [undoProject, setUndoProject] = useState<Project | null>(null);
+
+  useUnsavedChangesWarning(isModalOpen);
 
   useEffect(() => {
     loadData();
@@ -52,10 +56,22 @@ export default function AdminProjectsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm("هل أنت متأكد من حذف هذا المشروع من سابقة الأعمال؟")) {
+    const target = projects.find((p) => p.id === id) || null;
+    if (confirm("هل أنت متأكد من حذف هذا المشروع؟ يمكنك التراجع خلال ثوانٍ.")) {
       await deleteProject(id);
+      if (target) {
+        setUndoProject(target);
+        setTimeout(() => setUndoProject((c) => (c?.id === target.id ? null : c)), 10000);
+      }
       loadData();
     }
+  };
+
+  const handleUndoDelete = async () => {
+    if (!undoProject) return;
+    await restoreProject(undoProject.id);
+    setUndoProject(null);
+    loadData();
   };
 
   return (
@@ -78,6 +94,19 @@ export default function AdminProjectsPage() {
           <span>إضافة مشروع جديد</span>
         </button>
       </div>
+
+      {undoProject && (
+        <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between">
+          <span>تم حذف مشروع &quot;{undoProject.title.ar}&quot;.</span>
+          <button
+            onClick={handleUndoDelete}
+            className="px-3 py-1 rounded-lg bg-gold text-espresso font-bold flex items-center gap-1 hover:bg-gold-light"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>تراجع</span>
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {projects.map((proj) => (
