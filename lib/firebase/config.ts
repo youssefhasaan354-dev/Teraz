@@ -33,6 +33,7 @@ export const isFirebaseConfigured = Boolean(
 let app: FirebaseApp | undefined;
 let db: Firestore | undefined;
 let auth: Auth | undefined;
+let appCheckInstance: any;
 let emulatorsConnected = false;
 
 if (isFirebaseConfigured) {
@@ -70,7 +71,7 @@ if (isFirebaseConfigured) {
       import("firebase/app-check").then(({ initializeAppCheck, ReCaptchaV3Provider }) => {
         if (!app) return;
         try {
-          initializeAppCheck(app, {
+          appCheckInstance = initializeAppCheck(app, {
             provider: new ReCaptchaV3Provider(process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY!),
             isTokenAutoRefreshEnabled: true,
           });
@@ -82,6 +83,20 @@ if (isFirebaseConfigured) {
   } catch (error) {
     console.warn("Firebase initialization skipped or failed:", error);
   }
+}
+
+export async function getAppCheckHeaders(): Promise<Record<string, string>> {
+  if (typeof window === "undefined" || !appCheckInstance) return {};
+  try {
+    const { getToken } = await import("firebase/app-check");
+    const result = await getToken(appCheckInstance, false);
+    if (result?.token) {
+      return { "x-firebase-appcheck": result.token };
+    }
+  } catch {
+    // Non-fatal on client; server enforces policy if configured
+  }
+  return {};
 }
 
 export { app, db, auth };

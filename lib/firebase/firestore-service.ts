@@ -938,6 +938,13 @@ export async function deleteLead(id: string): Promise<void> {
   localStore.deleteLead(id);
 }
 
+export async function restoreLead(lead: Lead): Promise<Lead> {
+  if (isFirebaseConfigured && db) {
+    await setDoc(doc(db, "leads", lead.id), lead);
+  }
+  return localStore.createLead(lead, lead.id);
+}
+
 // Media Library
 export async function getMediaItems(): Promise<MediaItem[]> {
   if (isFirebaseConfigured && db) {

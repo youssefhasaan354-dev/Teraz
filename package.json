@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "sequence": "node scripts/build-sequence.mjs",
-    "sequences:demo": "node scripts/generate-demo-sequences.mjs"
+    "sequences:demo": "node scripts/generate-demo-sequences.mjs",
+    "test:rules": "node scripts/run-rules-tests.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

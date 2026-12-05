@@ -11,8 +11,13 @@ import {
   CheckCircle2,
   Clock,
   Filter,
+  Paperclip,
+  Mail,
+  MailCheck,
+  MailWarning,
+  RotateCcw,
 } from "lucide-react";
-import { getLeads, updateLeadStatus, deleteLead } from "@/lib/firebase/firestore-service";
+import { getLeads, updateLeadStatus, deleteLead, restoreLead } from "@/lib/firebase/firestore-service";
 import { Lead } from "@/lib/types";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 
@@ -22,6 +27,7 @@ export default function AdminLeadsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [editingNotesId, setEditingNotesId] = useState<string | null>(null);
   const [tempNotes, setTempNotes] = useState("");
+  const [undoLead, setUndoLead] = useState<Lead | null>(null);
 
   useEffect(() => {
     loadLeads();
@@ -44,10 +50,23 @@ export default function AdminLeadsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm("هل أنت متأكد من حذف هذا السجل نهائيًا؟")) {
+    const target = leads.find((l) => l.id === id);
+    if (!target) return;
+    if (confirm("هل أنت متأكد من حذف هذا السجل؟ يمكنك التراجع خلال ثوانٍ.")) {
       await deleteLead(id);
       setLeads((prev) => prev.filter((l) => l.id !== id));
+      setUndoLead(target);
+      setTimeout(() => {
+        setUndoLead((curr) => (curr?.id === target.id ? null : curr));
+      }, 10000);
     }
+  };
+
+  const handleUndoDelete = async () => {
+    if (!undoLead) return;
+    await restoreLead(undoLead);
+    setLeads((prev) => [undoLead, ...prev]);
+    setUndoLead(null);
   };
 
   const filtered = leads.filter((l) => {
@@ -119,6 +138,20 @@ export default function AdminLeadsPage() {
         </div>
       </div>
 
+      {/* Undo Deleted Lead Banner */}
+      {undoLead && (
+        <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between gap-3">
+          <span>تم حذف طلب &quot;{undoLead.fullName}&quot;.</span>
+          <button
+            onClick={handleUndoDelete}
+            className="px-3 py-1 rounded-lg bg-gold text-espresso font-bold flex items-center gap-1 hover:bg-gold-light"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>تراجع عن الحذف</span>
+          </button>
+        </div>
+      )}
+
       {/* Leads List */}
       <div className="space-y-3">
         {filtered.length === 0 ? (
@@ -138,12 +171,36 @@ export default function AdminLeadsPage() {
                 className="p-5 rounded-2xl bg-espresso border border-gold/25 shadow-lg space-y-4 hover:border-gold/50 transition-colors"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5 flex-wrap">
                     <span className="font-bold text-sm text-cream">{lead.fullName}</span>
                     <StatusBadge status={lead.status} size="sm" />
                     <span className="text-[11px] px-2 py-0.5 rounded-md bg-espresso-400 text-gold-light font-medium">
                       {lead.serviceType}
                     </span>
+                    {lead.emailStatus === "sent" && (
+                      <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-green-950/60 text-green-300 border border-green-500/30">
+                        <MailCheck className="w-3 h-3" />
+                        تم إرسال الإشعار
+                      </span>
+                    )}
+                    {lead.emailStatus === "failed" && (
+                      <span
+                        title={lead.emailError || "Email notification failed"}
+                        className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-red-950/60 text-red-300 border border-red-500/30"
+                      >
+                        <MailWarning className="w-3 h-3" />
+                        فشل الإشعار
+                      </span>
+                    )}
+                    {lead.emailStatus === "skipped" && (
+                      <span
+                        title={lead.emailError || "Email skipped"}
+                        className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md bg-espresso-400 text-taupe border border-gold/20"
+                      >
+                        <Mail className="w-3 h-3" />
+                        بريد غير مفعل
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-3 text-xs">
@@ -205,6 +262,26 @@ export default function AdminLeadsPage() {
                     <strong className="text-gold block mb-0.5">رسالة العميل:</strong>
                     {lead.message}
                   </p>
+                )}
+
+                {lead.attachments && lead.attachments.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 bg-espresso-400/30 p-3 rounded-xl border border-gold/15 text-xs">
+                    <span className="text-gold font-bold flex items-center gap-1">
+                      <Paperclip className="w-3.5 h-3.5" />
+                      المرفقات:
+                    </span>
+                    {lead.attachments.map((url, idx) => (
+                      <a
+                        key={`${lead.id}-att-${idx}`}
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 rounded-lg bg-espresso border border-gold/30 text-gold-light hover:border-gold underline"
+                      >
+                        مرفق #{idx + 1}
+                      </a>
+                    ))}
+                  </div>
                 )}
 
                 {/* Status Change & Internal Notes */}

@@ -163,7 +163,7 @@ export interface ConfiguratorOption {
 
 export interface Lead {
   id: string;
-  type: "quote" | "contact" | "whatsapp_click";
+  type: "quote" | "contact" | "whatsapp_click" | "configurator";
   fullName: string;
   phone: string;
   email?: string;
@@ -178,6 +178,8 @@ export interface Lead {
   status: "new" | "in_progress" | "won" | "lost";
   notes?: string;
   assignedTo?: string;
+  emailStatus?: "sent" | "failed" | "skipped";
+  emailError?: string;
   createdAt: string;
 }
 

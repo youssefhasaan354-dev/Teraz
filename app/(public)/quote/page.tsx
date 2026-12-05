@@ -11,10 +11,12 @@ import {
   Sofa,
   Briefcase,
   AlertCircle,
+  Paperclip,
+  X,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { createLead } from "@/lib/firebase/firestore-service";
+import { getAppCheckHeaders } from "@/lib/firebase/config";
 import { Reveal } from "@/components/motion/Reveal";
 import { SplitText } from "@/components/motion/SplitText";
 import { Magnetic } from "@/components/motion/Magnetic";
@@ -39,8 +41,11 @@ function QuoteWizardContent() {
     email: "",
     preferredTime: "evening",
     notes: "",
+    website_trap: "",
   });
 
+  const [attachments, setAttachments] = useState<string[]>([]);
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
@@ -72,6 +77,44 @@ function QuoteWizardContent() {
     setStep((prev) => Math.max(prev - 1, 1));
   };
 
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setError(
+        language === "ar"
+          ? "الحد الأقصى لحجم الملف هو 5 ميجابايت."
+          : "Maximum attachment file size is 5 MB."
+      );
+      return;
+    }
+    setUploadingFile(true);
+    setError("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const appCheckHeaders = await getAppCheckHeaders();
+      const res = await fetch("/api/upload/public", {
+        method: "POST",
+        headers: appCheckHeaders,
+        body: fd,
+      });
+      const json = await res.json();
+      if (!res.ok || !json.url) {
+        throw new Error(
+          json.error ||
+            (language === "ar" ? "فشل رفع الملف المرفق." : "Attachment upload failed.")
+        );
+      }
+      setAttachments((prev) => [...prev.slice(0, 4), json.url]);
+    } catch (err: any) {
+      setError(err?.message || (language === "ar" ? "تعذر رفع الملف." : "Upload error."));
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.fullName.trim() || !formData.phone.trim()) {
@@ -85,22 +128,41 @@ function QuoteWizardContent() {
     setError("");
 
     try {
-      await createLead({
-        type: "quote",
-        fullName: formData.fullName,
-        phone: formData.phone,
-        email: formData.email,
-        serviceType: formData.serviceType,
-        spaceDetails: `${formData.spaceType}: ${formData.spaceDetails}`,
-        selectedMaterial: `${formData.materialPreference} / ${formData.countertopPreference}`,
-        budgetRange: formData.budgetRange,
-        preferredContactTime: formData.preferredTime,
-        message: formData.notes,
+      const appCheckHeaders = await getAppCheckHeaders();
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...appCheckHeaders,
+        },
+        body: JSON.stringify({
+          type: "quote",
+          fullName: formData.fullName,
+          phone: formData.phone,
+          email: formData.email,
+          serviceType: formData.serviceType,
+          spaceDetails: `${formData.spaceType}: ${formData.spaceDetails}`,
+          selectedMaterial: `${formData.materialPreference} / ${formData.countertopPreference}`,
+          budgetRange: formData.budgetRange,
+          preferredContactTime: formData.preferredTime,
+          message: formData.notes,
+          attachments,
+          website_trap: formData.website_trap,
+        }),
       });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "");
+      }
 
       setSuccess(true);
-    } catch (err) {
-      setError(language === "ar" ? "حدث خطأ أثناء إرسال المقايسة، يرجى المحاولة ثانية." : "Error submitting. Please try again.");
+    } catch (err: any) {
+      setError(
+        err?.message ||
+          (language === "ar"
+            ? "حدث خطأ أثناء إرسال المقايسة، يرجى المحاولة ثانية."
+            : "Error submitting. Please try again.")
+      );
       setHasErrorShake(true);
       setTimeout(() => setHasErrorShake(false), 500);
     } finally {
@@ -487,6 +549,64 @@ function QuoteWizardContent() {
                       onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                       placeholder={language === "ar" ? "أرفق أي تفاصيل تود إضافتها للمهندس..." : "Any specific requests..."}
                       className="w-full px-4 py-2.5 rounded-xl bg-cream border border-gold/30 text-xs focus:border-gold outline-none resize-none"
+                    />
+                  </div>
+
+                  {/* Optional Attachment (Floor Plan / Reference Image / PDF <= 5MB) */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-espresso flex items-center gap-1.5">
+                      <Paperclip className="w-3.5 h-3.5 text-gold" />
+                      <span>
+                        {language === "ar"
+                          ? "إرفاق رسم هندسي أو صورة للمساحة (اختياري، حتى 5MB)"
+                          : "Attach Floor Plan or Space Photo (Optional, max 5MB)"}
+                      </span>
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/*,application/pdf"
+                      onChange={handleFileUpload}
+                      disabled={uploadingFile || attachments.length >= 5}
+                      className="block w-full text-xs text-espresso file:me-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-gold/30 file:bg-cream file:text-xs file:font-bold file:text-espresso hover:file:bg-gold/20"
+                    />
+                    {uploadingFile && (
+                      <p className="text-[11px] text-taupe">
+                        {language === "ar" ? "جاري رفع المرفق..." : "Uploading attachment..."}
+                      </p>
+                    )}
+                    {attachments.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {attachments.map((url, idx) => (
+                          <span
+                            key={`q-att-${idx}`}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cream border border-gold/30 text-[11px] text-espresso"
+                          >
+                            <span>{language === "ar" ? `مرفق ${idx + 1}` : `File ${idx + 1}`}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAttachments((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              aria-label="Remove attachment"
+                              className="text-red-600 hover:text-red-800"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Anti-spam honeypot field */}
+                  <div className="hidden" aria-hidden="true">
+                    <input
+                      type="text"
+                      name="website_trap"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={formData.website_trap}
+                      onChange={(e) => setFormData({ ...formData, website_trap: e.target.value })}
                     />
                   </div>
 
