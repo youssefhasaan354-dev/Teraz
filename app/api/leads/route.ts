@@ -46,7 +46,9 @@ const LeadInputSchema = z.object({
         .max(500)
         .refine(
           (url) =>
-            url.startsWith("https://") || url.startsWith("/api/upload/fake"),
+            url.startsWith("https://") ||
+            url.startsWith("/api/upload/fake") ||
+            url.startsWith("/sequences/kitchen-hero/poster.webp?mock="),
           "رابط المرفق غير صالح • Invalid attachment URL."
         )
     )

@@ -1,12 +1,12 @@
 {
-  "perf": 98,
+  "perf": 97,
   "a11y": 100,
   "bp": 96,
   "seo": 100,
   "fcp": "1.0 s",
   "lcp": "1.0 s",
-  "tbt": "150 ms",
+  "tbt": "200 ms",
   "cls": "0.001",
-  "speedIndex": "2.3 s",
+  "speedIndex": "2.4 s",
   "failingA11y": []
 }

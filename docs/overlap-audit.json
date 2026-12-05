@@ -1,5 +1,5 @@
 {
-  "mode": "after",
+  "mode": "audit",
   "totalChecked": 144,
   "issueCount": 0,
   "issues": []

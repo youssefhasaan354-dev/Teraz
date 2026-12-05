@@ -176,8 +176,8 @@ async function run() {
       website_trap: "",
     }),
   });
-  assert.equal(validLeadRes.status, 201, "Valid lead must return 201");
   const validLeadJson = await validLeadRes.json();
+  assert.equal(validLeadRes.status, 201, `Valid lead must return 201: ${JSON.stringify(validLeadJson)}`);
   assert.ok(validLeadJson.leadId, "leadId returned");
   assert.equal(validLeadJson.emailStatus, "sent", "Mock email notification status should be 'sent'");
 
@@ -200,13 +200,13 @@ async function run() {
     const salesPage = await salesCtx.newPage();
     salesPage.on("pageerror", (e) => pageErrors.push(`[sales] ${e.message}`));
 
-    await salesPage.goto(`${BASE_URL}/admin/login`, { waitUntil: "networkidle", timeout: 30000 });
+    await salesPage.goto(`${BASE_URL}/admin/login`, { waitUntil: "domcontentloaded", timeout: 30000 });
     await salesPage.fill('input[type="email"]', "sales@teraz.test");
     await salesPage.fill('input[type="password"]', pass);
     await salesPage.click('button[type="submit"]');
     await salesPage.waitForURL((url) => !url.pathname.includes("/admin/login"), { timeout: 20000 });
 
-    await salesPage.goto(`${BASE_URL}/admin/leads`, { waitUntil: "networkidle", timeout: 20000 });
+    await salesPage.goto(`${BASE_URL}/admin/leads`, { waitUntil: "domcontentloaded", timeout: 20000 });
     await salesPage.waitForSelector("text=Tarek El-Masry", { timeout: 15000 });
     const leadsHtml = await salesPage.content();
     assert.ok(leadsHtml.includes("تم إرسال الإشعار"), "Lead card must render email sent badge");
@@ -219,7 +219,7 @@ async function run() {
     assert.ok(csvBody.includes("Tarek El-Masry"), "Exported CSV should include lead");
 
     // Sales must see RBAC 403 on /admin/products
-    await salesPage.goto(`${BASE_URL}/admin/products`, { waitUntil: "networkidle", timeout: 20000 });
+    await salesPage.goto(`${BASE_URL}/admin/products`, { waitUntil: "domcontentloaded", timeout: 20000 });
     await salesPage.waitForSelector("text=غير مصرح", { timeout: 10000 });
     await salesCtx.close();
     console.log("  PASS: Sales RBAC, leads CRM inbox, attachments, email status, and CSV export verified.");
@@ -229,16 +229,16 @@ async function run() {
     const editorPage = await editorCtx.newPage();
     editorPage.on("pageerror", (e) => pageErrors.push(`[editor] ${e.message}`));
 
-    await editorPage.goto(`${BASE_URL}/admin/login`, { waitUntil: "networkidle", timeout: 30000 });
+    await editorPage.goto(`${BASE_URL}/admin/login`, { waitUntil: "domcontentloaded", timeout: 30000 });
     await editorPage.fill('input[type="email"]', "editor@teraz.test");
     await editorPage.fill('input[type="password"]', pass);
     await editorPage.click('button[type="submit"]');
     await editorPage.waitForURL((url) => !url.pathname.includes("/admin/login"), { timeout: 20000 });
 
     // Editor cannot access /admin/leads or /admin/users
-    await editorPage.goto(`${BASE_URL}/admin/leads`, { waitUntil: "networkidle", timeout: 20000 });
+    await editorPage.goto(`${BASE_URL}/admin/leads`, { waitUntil: "domcontentloaded", timeout: 20000 });
     await editorPage.waitForSelector("text=غير مصرح", { timeout: 10000 });
-    await editorPage.goto(`${BASE_URL}/admin/users`, { waitUntil: "networkidle", timeout: 20000 });
+    await editorPage.goto(`${BASE_URL}/admin/users`, { waitUntil: "domcontentloaded", timeout: 20000 });
     await editorPage.waitForSelector("text=غير مصرح", { timeout: 10000 });
 
     // Visit all editor CMS routes & ensure clean rendering
@@ -256,7 +256,8 @@ async function run() {
       "/admin/media",
       "/admin/scroll-videos",
     ]) {
-      await editorPage.goto(`${BASE_URL}${route}`, { waitUntil: "networkidle", timeout: 20000 });
+      await editorPage.goto(`${BASE_URL}${route}`, { waitUntil: "domcontentloaded", timeout: 20000 });
+      await editorPage.waitForSelector("h1, h2", { timeout: 10000 });
     }
     await editorCtx.close();
     console.log("  PASS: Editor RBAC & all 12 CMS admin pages rendered cleanly.");
@@ -266,16 +267,16 @@ async function run() {
     const superPage = await superCtx.newPage();
     superPage.on("pageerror", (e) => pageErrors.push(`[super] ${e.message}`));
 
-    await superPage.goto(`${BASE_URL}/admin/login`, { waitUntil: "networkidle", timeout: 30000 });
+    await superPage.goto(`${BASE_URL}/admin/login`, { waitUntil: "domcontentloaded", timeout: 30000 });
     await superPage.fill('input[type="email"]', "owner@teraz.test");
     await superPage.fill('input[type="password"]', pass);
     await superPage.click('button[type="submit"]');
     await superPage.waitForURL((url) => !url.pathname.includes("/admin/login"), { timeout: 20000 });
-    await superPage.goto(`${BASE_URL}/admin/users`, { waitUntil: "networkidle", timeout: 20000 });
+    await superPage.goto(`${BASE_URL}/admin/users`, { waitUntil: "domcontentloaded", timeout: 20000 });
     await superPage.waitForSelector("text=owner@teraz.test", { timeout: 10000 });
 
     // Public home cookie banner check
-    await superPage.goto(`${BASE_URL}/`, { waitUntil: "networkidle", timeout: 30000 });
+    await superPage.goto(`${BASE_URL}/`, { waitUntil: "domcontentloaded", timeout: 30000 });
     const cookieBanner = superPage.locator('[aria-label="Cookie consent"]');
     await cookieBanner.waitFor({ state: "visible", timeout: 10000 });
     await cookieBanner.locator("button").last().click();

@@ -33,7 +33,8 @@ export function isEmulatorMode(): boolean {
   return Boolean(
     process.env.FIRESTORE_EMULATOR_HOST ||
       process.env.FIREBASE_AUTH_EMULATOR_HOST ||
-      process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === "true"
+      process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === "true" ||
+      process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === "1"
   );
 }
 
