@@ -786,56 +786,7 @@ export const initialConfiguratorOptions: ConfiguratorOption[] = [
   },
 ];
 
-export const initialTestimonials: Testimonial[] = [
-  {
-    id: "test-1",
-    name: { ar: "د. طارق الشناوي", en: "Dr. Tarek El-Shennawy" },
-    roleLocation: { ar: "مالك فيلا — التجمع الخامس", en: "Villa Owner — New Cairo" },
-    content: {
-      ar: "تعاملت مع طراز لتفصيل مطبخ الفيلا وتجاليد غرفة المعيشة. الحرفية في تنفيذ تفاصيل خشب الأرو والكوارتز كانت مذهلة والتسليم تم في الموعد المحدد بالضبط رغم أننا قمنا بطلب كل شيء أونلاين.",
-      en: "We commissioned TERAZ for our villa kitchen and living room wall cladding. The craftsmanship in the natural oak and quartz details was breathtaking, and delivery was right on schedule.",
-    },
-    rating: 5,
-    verified: true,
-    isDemo: true,
-  },
-  {
-    id: "test-2",
-    name: { ar: "م. نورهان المهدي", en: "Eng. Nourhan El-Mahdy" },
-    roleLocation: { ar: "مهندسة ديكور — القاهرة", en: "Interior Designer — Cairo" },
-    content: {
-      ar: "كمصممة ديكور، أهم ما أبحث عنه هو دقة المقاسات ونظافة التشطيب النهائي. طراز وفروا لي شريك تصنيع موثوق ومفصلات بلوم الأصلية جعلت عميلتي في غاية السعادة.",
-      en: "As an interior designer, dimensional precision and pristine edge finishes are paramount. TERAZ proved to be an impeccable manufacturing partner.",
-    },
-    rating: 5,
-    verified: true,
-    isDemo: true,
-  },
-  {
-    id: "test-3",
-    name: { ar: "أ. محمود سالم", en: "Mahmoud Salem" },
-    roleLocation: { ar: "الرئيس التنفيذي — المنصورة", en: "Managing Director — El-Mansoura" },
-    content: {
-      ar: "قمنا بفرش مقر شركتنا الجديد بالكامل من مكاتب وكراسي طبية وطاولة اجتماعات ضخمة. الجودة مريحة جدًا للموظفين والمظهر العام أمام عملائنا يعكس فخامة لا تُضاهى.",
-      en: "We furnished our corporate headquarters with executive desks, ergonomic chairs, and a grand boardroom table. Exceptional quality that impressed our visitors.",
-    },
-    rating: 5,
-    verified: true,
-    isDemo: true,
-  },
-  {
-    id: "test-4",
-    name: { ar: "أ. هبة علام", en: "Heba Allam" },
-    roleLocation: { ar: "الشيخ زايد", en: "Sheikh Zayed" },
-    content: {
-      ar: "مطبخ الألوميتال مع الزجاج المضلع كان تحفة هندسية! سهل التنظيف ومقاوم للماء بنسبة 100% وشكله شيك للغاية، وفريق التركيب كان في قمة الاحترافية والأدب.",
-      en: "The aluminum and reeded glass kitchen was an absolute masterpiece! Incredibly easy to clean, totally waterproof, and the installation team was courteous and meticulous.",
-    },
-    rating: 5,
-    verified: true,
-    isDemo: true,
-  },
-];
+export const initialTestimonials: Testimonial[] = [];
 
 export const initialFAQs: FAQItem[] = [
   {
@@ -892,40 +843,7 @@ export const initialFAQs: FAQItem[] = [
   },
 ];
 
-export const initialStats: StatItem[] = [
-  {
-    id: "stat-years",
-    value: 10,
-    suffix: "+",
-    label: { ar: "سنوات من الحرفية المتوارثة", en: "Years of Master Craftsmanship" },
-    description: { ar: "خبرة متراكمة في تفصيل الأخشاب والألومنيوم", en: "Deep mastery in architectural woodwork & aluminum" },
-    order: 1,
-  },
-  {
-    id: "stat-projects",
-    value: 250,
-    suffix: "+",
-    label: { ar: "مشروع سكني وتجاري منفذ", en: "Residential & Commercial Projects" },
-    description: { ar: "في أرقى الكمبوندات والمقرات الإدارية بمصر", en: "Across premier compounds and executive suites" },
-    order: 2,
-  },
-  {
-    id: "stat-clients",
-    value: 200,
-    suffix: "+",
-    label: { ar: "عميل يثق في طراز", en: "Delighted Clients & Families" },
-    description: { ar: "بنسبة رضا وتقييمات إيجابية تتجاوز 99%", en: "Maintaining a 99%+ positive satisfaction rating" },
-    order: 3,
-  },
-  {
-    id: "stat-warranty",
-    value: 10,
-    suffix: " سنوات",
-    label: { ar: "ضمان حقيقي معتمد", en: "Years Certified Warranty" },
-    description: { ar: "على الهيكل وجودة التشطيب", en: "Covering structural integrity and hardware" },
-    order: 4,
-  },
-];
+export const initialStats: StatItem[] = [];
 
 export const initialServices: ServiceItem[] = [
   {

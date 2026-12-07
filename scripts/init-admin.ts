@@ -9,6 +9,7 @@
  *   npx tsx scripts/init-admin.ts
  */
 
+import "./load-env";
 import readline from "node:readline";
 import { adminAuth, adminDb, isAdminConfigured } from "../lib/firebase/admin";
 

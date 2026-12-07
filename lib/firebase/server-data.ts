@@ -81,14 +81,11 @@ export async function getServerPublishedProjects(): Promise<Project[]> {
         .collection("projects")
         .where("status", "==", "published")
         .get();
-      if (!snap.empty) {
-        const list = snap.docs
-          .map((d) => ({ ...(d.data() as Project), id: d.id }))
-          .filter((p) => !p.deletedAt);
-        if (list.length > 0) return list;
-      }
+      return snap.docs
+        .map((d) => ({ ...(d.data() as Project), id: d.id }))
+        .filter((p) => !p.deletedAt && p.status !== "archived");
     } catch {
-      // Fallback
+      return [];
     }
   }
   return initialProjects.filter((p) => p.status === "published");

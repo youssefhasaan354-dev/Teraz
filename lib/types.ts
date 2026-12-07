@@ -145,7 +145,7 @@ export interface Project {
   clientLocation?: LocalizedText;
   duration?: LocalizedText;
   featured: boolean;
-  status: "published" | "draft";
+  status: "published" | "draft" | "archived";
   isDemo?: boolean;
   deletedAt?: string;
   createdAt: string;

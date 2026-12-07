@@ -21,7 +21,7 @@
 | المتغير | القيمة / الوصف |
 | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | الرابط الرسمي للموقع، مثل `https://teraz-eg.vercel.app` أو الدومين الخاص `https://teraz.eg` |
-| `REVALIDATION_SECRET` | سلسلة سرية عشوائية طويلة (`openssl rand -hex 32`) لتحديث الكاش الفوري من لوحة التحكم |
+| `REVALIDATE_SECRET` | سلسلة سرية عشوائية طويلة (`openssl rand -hex 32`) لتحديث الكاش الفوري من لوحة التحكم |
 
 ### ب) Firebase Client SDK (`NEXT_PUBLIC_*`)
 تجده في: **Firebase Console -> Project Settings -> General -> Your apps -> Web App**:
@@ -42,6 +42,7 @@
 ### د) Cloudinary (لرفع الصور ومرفقات العملاء وإطارات التمرير)
 تجده في: **Cloudinary Dashboard -> Programmable Media -> API Keys**:
 - `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`
+- `CLOUDINARY_CLOUD_NAME`
 - `CLOUDINARY_API_KEY`
 - `CLOUDINARY_API_SECRET`
 
@@ -79,19 +80,21 @@ firebase deploy --only firestore
 
 ## 4. إنشاء حساب المدير الأول وزراعة البيانات الأولية (Bootstrap Owner & Seed)
 
-1. إنشاء أول مستخدم Superadmin (تأكد من وجود متغيرات `FIREBASE_*` في `.env.local`):
+> يقوم كلٌ من `scripts/init-admin.ts` و `scripts/seed.ts` تلقائياً بتحميل ملف `.env.local` (ثم `.env`) قبل الاتصال بـ Firebase Admin، لذا يكفي حفظ المفاتيح في `.env.local` دون الحاجة لتصديرها يدوياً في الطرفية.
+
+1. إنشاء أول مستخدم Superadmin:
 
 ```bash
 npx tsx scripts/init-admin.ts
 ```
 
-2. زراعة الأقسام والمنتجات والإعدادات الافتراضية في Firestore (آمن للتكرار ولا يمسح أي بيانات معدّلة):
+2. زراعة الإعدادات والأقسام الأساسية والمنتجات والخامات وفيديوهات التمرير الحقيقية في Firestore (آمن للتكرار ولا يمسح أي بيانات معدّلة، ولا يزرع آراء عملاء أو إحصائيات وهمية أو مشاريع تجريبية):
 
 ```bash
 npx tsx scripts/seed.ts
 ```
 
-*(لإعادة الكتابة فوق المستندات الافتراضية عند الحاجة فقط: `npx tsx scripts/seed.ts --force`)*
+*(لإعادة الكتابة فوق المستندات الأساسية عند الحاجة فقط: `npx tsx scripts/seed.ts --force`)*
 
 ---
 

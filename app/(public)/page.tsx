@@ -36,9 +36,7 @@ import {
 import {
   initialCategories,
   initialProjects,
-  initialTestimonials,
   initialFAQs,
-  initialStats,
   initialServices,
   initialScrollSequences,
 } from "@/lib/initial-data";
@@ -88,9 +86,9 @@ export default function HomePage() {
   const { language, localize } = useLanguage();
   const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [projects, setProjects] = useState<Project[]>(initialProjects);
-  const [testimonials, setTestimonials] = useState<Testimonial[]>(initialTestimonials);
+  const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
   const [faqs, setFaqs] = useState<FAQItem[]>(initialFAQs);
-  const [stats, setStats] = useState<StatItem[]>(initialStats);
+  const [stats, setStats] = useState<StatItem[]>([]);
   const [services, setServices] = useState<ServiceItem[]>(initialServices);
   const [sequences, setSequences] = useState<ScrollSequenceManifest[]>(initialScrollSequences);
   const [openFaq, setOpenFaq] = useState<string | null>("faq-1");
@@ -106,10 +104,10 @@ export default function HomePage() {
   useEffect(() => {
     const fetchRemoteData = () => {
       getCategories().then((res) => { if (res && res.length > 0) setCategories(res); });
-      getProjects().then((res) => { if (res && res.length > 0) setProjects(res); });
-      getTestimonials().then((res) => { if (res && res.length > 0) setTestimonials(res); });
+      getProjects().then((res) => setProjects(res)).catch(() => setProjects([]));
+      getTestimonials().then((res) => setTestimonials(res)).catch(() => setTestimonials([]));
       getFAQs().then((res) => { if (res && res.length > 0) setFaqs(res); });
-      getStats().then((res) => { if (res && res.length > 0) setStats(res); });
+      getStats().then((res) => setStats(res)).catch(() => setStats([]));
       getServices().then((res) => { if (res && res.length > 0) setServices(res); });
       getScrollSequences().then((res) => { if (res && res.length > 0) setSequences(res); });
     };
@@ -268,9 +266,11 @@ export default function HomePage() {
       {/* ============================================================ */}
       {/* 5. FEATURED PROJECTS (HORIZONTAL SCROLL)                     */}
       {/* ============================================================ */}
-      <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
-        <HorizontalScroll projects={projects} />
-      </section>
+      {projects.length > 0 && (
+        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+          <HorizontalScroll projects={projects} />
+        </section>
+      )}
 
       {/* ============================================================ */}
       {/* CHAPTER 03: LUXURY LIVING ROOMS & SALON FURNITURE            */}
@@ -466,97 +466,101 @@ export default function HomePage() {
       )}
 
       {/* ============================================================ */}
-      {/* 9. STATS COUNTERS                                            */}
+      {/* 9. STATS COUNTERS (HIDDEN WHEN EMPTY)                        */}
       {/* ============================================================ */}
-      <section className="bg-espresso text-cream py-16 border-y border-gold/30 relative overflow-hidden">
-        <h2 className="sr-only">
-          {language === "ar" ? "أرقام وإنجازات طراز" : "Key Milestones & Numbers"}
-        </h2>
-        <div className="absolute inset-0 bg-gold/5 pointer-events-none" />
-        <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-            {stats.map((s) => (
-              <div key={s.id} className="space-y-2">
-                <div className="text-4xl sm:text-5xl font-bold font-serif text-gold-light">
-                  <Counter to={s.value} suffix={s.suffix} />
-                </div>
-                <h3 className="text-xs sm:text-sm font-bold text-cream">{localize(s.label)}</h3>
-                {s.description && (
-                  <p className="text-xs text-cream/85 max-w-[200px] mx-auto leading-relaxed">
-                    {localize(s.description)}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ============================================================ */}
-      {/* 10. CLIENT TESTIMONIALS (WITH SMOOTH SLIDER)                */}
-      {/* ============================================================ */}
-      <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-12">
-          <div className="text-center sm:text-start space-y-2">
-            <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
-              {language === "ar" ? "شهادات نعتز بها" : "Client Voices"}
-            </span>
-            <h2 className="text-3xl font-bold text-espresso">
-              {language === "ar" ? "ماذا يقول عملاؤنا عن تجربتهم مع طراز؟" : "Trusted by Discerning Homeowners & Designers"}
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setActiveTestimonial((prev) => (prev > 0 ? prev - 1 : testimonials.length - 1))}
-              aria-label={language === "ar" ? "الشهادة السابقة" : "Previous Testimonial"}
-              className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border border-gold/40 flex items-center justify-center text-espresso hover:bg-gold hover:text-white transition-all shadow-sm active:scale-95"
-            >
-              {language === "ar" ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
-            </button>
-            <button
-              onClick={() => setActiveTestimonial((prev) => (prev < testimonials.length - 1 ? prev + 1 : 0))}
-              aria-label={language === "ar" ? "الشهادة التالية" : "Next Testimonial"}
-              className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border border-gold/40 flex items-center justify-center text-espresso hover:bg-gold hover:text-white transition-all shadow-sm active:scale-95"
-            >
-              {language === "ar" ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
-            </button>
-          </div>
-        </div>
-
-        <RevealStagger className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {testimonials.map((t, idx) => (
-            <Reveal
-              key={t.id}
-              staggerIndex={idx}
-              variant="up"
-              className="h-full"
-            >
-              <TiltCard maxTilt={4} className="h-full">
-                <div
-                  className={`p-6 rounded-2xl bg-cream-dark/60 border transition-all duration-300 flex flex-col justify-between space-y-4 h-full ${
-                    idx === activeTestimonial ? "border-gold shadow-xl scale-[1.02]" : "border-gold/25 hover:border-gold"
-                  }`}
-                >
-                  <div className="space-y-3">
-                    <div className="flex text-gold text-sm">
-                      {"★".repeat(t.rating)}
-                    </div>
-                    <p className="text-xs text-espresso/90 leading-relaxed italic">
-                      &ldquo;{localize(t.content)}&rdquo;
+      {stats.length > 0 && (
+        <section className="bg-espresso text-cream py-16 border-y border-gold/30 relative overflow-hidden">
+          <h2 className="sr-only">
+            {language === "ar" ? "أرقام وإنجازات طراز" : "Key Milestones & Numbers"}
+          </h2>
+          <div className="absolute inset-0 bg-gold/5 pointer-events-none" />
+          <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+              {stats.map((s) => (
+                <div key={s.id} className="space-y-2">
+                  <div className="text-4xl sm:text-5xl font-bold font-serif text-gold-light">
+                    <Counter to={s.value} suffix={s.suffix} />
+                  </div>
+                  <h3 className="text-xs sm:text-sm font-bold text-cream">{localize(s.label)}</h3>
+                  {s.description && (
+                    <p className="text-xs text-cream/85 max-w-[200px] mx-auto leading-relaxed">
+                      {localize(s.description)}
                     </p>
-                  </div>
-
-                  <div className="pt-3 border-t border-gold/15">
-                    <h3 className="text-xs font-bold text-espresso">{localize(t.name)}</h3>
-                    <span className="text-[11px] text-taupe block">{localize(t.roleLocation)}</span>
-                  </div>
+                  )}
                 </div>
-              </TiltCard>
-            </Reveal>
-          ))}
-        </RevealStagger>
-      </section>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ============================================================ */}
+      {/* 10. CLIENT TESTIMONIALS (HIDDEN WHEN EMPTY)                  */}
+      {/* ============================================================ */}
+      {testimonials.length > 0 && (
+        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-12">
+            <div className="text-center sm:text-start space-y-2">
+              <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
+                {language === "ar" ? "شهادات نعتز بها" : "Client Voices"}
+              </span>
+              <h2 className="text-3xl font-bold text-espresso">
+                {language === "ar" ? "ماذا يقول عملاؤنا عن تجربتهم مع طراز؟" : "Trusted by Discerning Homeowners & Designers"}
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setActiveTestimonial((prev) => (prev > 0 ? prev - 1 : testimonials.length - 1))}
+                aria-label={language === "ar" ? "الشهادة السابقة" : "Previous Testimonial"}
+                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border border-gold/40 flex items-center justify-center text-espresso hover:bg-gold hover:text-white transition-all shadow-sm active:scale-95"
+              >
+                {language === "ar" ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
+              </button>
+              <button
+                onClick={() => setActiveTestimonial((prev) => (prev < testimonials.length - 1 ? prev + 1 : 0))}
+                aria-label={language === "ar" ? "الشهادة التالية" : "Next Testimonial"}
+                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border border-gold/40 flex items-center justify-center text-espresso hover:bg-gold hover:text-white transition-all shadow-sm active:scale-95"
+              >
+                {language === "ar" ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
+
+          <RevealStagger className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {testimonials.map((t, idx) => (
+              <Reveal
+                key={t.id}
+                staggerIndex={idx}
+                variant="up"
+                className="h-full"
+              >
+                <TiltCard maxTilt={4} className="h-full">
+                  <div
+                    className={`p-6 rounded-2xl bg-cream-dark/60 border transition-all duration-300 flex flex-col justify-between space-y-4 h-full ${
+                      idx === activeTestimonial ? "border-gold shadow-xl scale-[1.02]" : "border-gold/25 hover:border-gold"
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex text-gold text-sm">
+                        {"★".repeat(t.rating)}
+                      </div>
+                      <p className="text-xs text-espresso/90 leading-relaxed italic">
+                        &ldquo;{localize(t.content)}&rdquo;
+                      </p>
+                    </div>
+
+                    <div className="pt-3 border-t border-gold/15">
+                      <h3 className="text-xs font-bold text-espresso">{localize(t.name)}</h3>
+                      <span className="text-[11px] text-taupe block">{localize(t.roleLocation)}</span>
+                    </div>
+                  </div>
+                </TiltCard>
+              </Reveal>
+            ))}
+          </RevealStagger>
+        </section>
+      )}
 
       {/* ============================================================ */}
       {/* 11. FAQ ACCORDION                                            */}

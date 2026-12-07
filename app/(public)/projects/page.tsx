@@ -21,9 +21,7 @@ export default function ProjectsPage() {
   const [selectedCat, setSelectedCat] = useState<string>("all");
 
   useEffect(() => {
-    getProjects().then((res) => {
-      if (res && res.length > 0) setProjects(res);
-    });
+    getProjects().then(setProjects).catch(() => setProjects([]));
     getCategories().then((res) => {
       if (res && res.length > 0) setCategories(res);
     });
@@ -112,7 +110,14 @@ export default function ProjectsPage() {
       </div>
 
       {/* Projects Grid */}
-      <RevealStagger className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      {filtered.length === 0 ? (
+        <div className="py-16 text-center text-taupe text-sm rounded-3xl bg-cream-dark/40 border border-gold/20">
+          {language === "ar"
+            ? "سيتم نشر المشاريع الموثقة قريبًا."
+            : "Completed portfolio projects will be published shortly."}
+        </div>
+      ) : (
+        <RevealStagger className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         {filtered.map((proj, idx) => (
           <Reveal key={proj.id} staggerIndex={idx} variant="up" className="h-full">
             <TiltCard maxTilt={4} className="h-full">
@@ -170,6 +175,7 @@ export default function ProjectsPage() {
           </Reveal>
         ))}
       </RevealStagger>
+      )}
     </div>
   );
 }

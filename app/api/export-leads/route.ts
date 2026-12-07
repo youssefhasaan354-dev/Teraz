@@ -40,7 +40,12 @@ export async function GET(req: NextRequest) {
 
     const escapeCsv = (str?: string) => {
       if (!str) return '""';
-      return `"${String(str).replace(/"/g, '""')}"`;
+      let safe = String(str);
+      // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
+      if (/^[\s]*[=+\-@\t\r]/.test(safe)) {
+        safe = `'${safe}`;
+      }
+      return `"${safe.replace(/"/g, '""')}"`;
     };
 
     const rows = leads.map((l) => [

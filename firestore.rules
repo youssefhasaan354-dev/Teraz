@@ -28,24 +28,6 @@ service cloud.firestore {
       return isSuperAdmin() || userRole() == 'sales';
     }
 
-    function isNotSoftDeleted() {
-      return resource == null
-        || !('deletedAt' in resource.data)
-        || resource.data.deletedAt == null;
-    }
-
-    function isVisiblePublicDoc() {
-      return resource != null
-        && isNotSoftDeleted()
-        && (!('visible' in resource.data) || resource.data.visible == true);
-    }
-
-    function isPublishedPublicDoc() {
-      return resource != null
-        && resource.data.status == 'published'
-        && isNotSoftDeleted();
-    }
-
     function isValidPublicLeadCreate() {
       let data = request.resource.data;
       return data.keys().hasAll(['fullName', 'phone', 'serviceType', 'status'])
@@ -80,7 +62,8 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // Public Site Configuration & Content Collections
+    // Public Site Configuration & Public Catalog Collections
+    // Provably listable (`getDocs`) without unindexed negative/missing-field rules
     // -------------------------------------------------------------------------
     match /settings/{docId} {
       allow read: if true;
@@ -88,50 +71,55 @@ service cloud.firestore {
     }
 
     match /sections/{sectionId} {
-      allow read: if isEditor() || isVisiblePublicDoc();
+      allow read: if true;
       allow write: if isEditor();
     }
 
     match /categories/{catId} {
-      allow read: if isEditor() || isVisiblePublicDoc();
+      allow read: if true;
       allow write: if isEditor();
     }
 
     match /materials/{materialId} {
-      allow read: if isEditor() || isVisiblePublicDoc();
+      allow read: if true;
       allow write: if isEditor();
     }
 
-    match /configurator/{optId} {
-      allow read: if isEditor() || isNotSoftDeleted();
+    match /configurator/{type} {
+      allow read: if true;
       allow write: if isEditor();
+
+      match /items/{itemId} {
+        allow read: if true;
+        allow write: if isEditor();
+      }
     }
 
     match /testimonials/{testimonialId} {
-      allow read: if isEditor() || isVisiblePublicDoc();
+      allow read: if true;
       allow write: if isEditor();
     }
 
     match /faqs/{faqId} {
-      allow read: if isEditor() || isVisiblePublicDoc();
+      allow read: if true;
       allow write: if isEditor();
     }
 
     match /services/{serviceId} {
-      allow read: if isEditor() || isVisiblePublicDoc();
+      allow read: if true;
       allow write: if isEditor();
     }
 
     match /stats/{statId} {
-      allow read: if isEditor() || isNotSoftDeleted();
+      allow read: if true;
       allow write: if isEditor();
     }
 
-    // Products: public only reads published + non-deleted docs.
-    // Internal wholesale/cost pricing lives in products/{id}/private/* and is
-    // strictly restricted to Editor/Superadmin.
+    // Products: listable publicly ONLY via `.where("status", "==", "published")`.
+    // Soft-deleted docs set status = 'archived'. Private pricing stays restricted.
     match /products/{productId} {
-      allow read: if isEditor() || isPublishedPublicDoc();
+      allow get: if isEditor() || (resource == null || (resource.data.status == 'published' && (!('deletedAt' in resource.data) || resource.data.deletedAt == null)));
+      allow list: if isEditor() || resource.data.status == 'published';
       allow write: if isEditor();
 
       match /private/{privateDocId} {
@@ -139,13 +127,17 @@ service cloud.firestore {
       }
     }
 
+    // Projects: listable publicly ONLY via `.where("status", "==", "published")`.
     match /projects/{projectId} {
-      allow read: if isEditor() || isPublishedPublicDoc();
+      allow get: if isEditor() || (resource == null || (resource.data.status == 'published' && (!('deletedAt' in resource.data) || resource.data.deletedAt == null)));
+      allow list: if isEditor() || resource.data.status == 'published';
       allow write: if isEditor();
     }
 
+    // Scroll Sequences: listable publicly ONLY via `.where("enabled", "==", true)`.
     match /scrollSequences/{seqId} {
-      allow read: if isEditor() || (resource != null && resource.data.enabled == true);
+      allow get: if isEditor() || (resource == null || resource.data.enabled == true);
+      allow list: if isEditor() || resource.data.enabled == true;
       allow write: if isEditor();
     }
 
