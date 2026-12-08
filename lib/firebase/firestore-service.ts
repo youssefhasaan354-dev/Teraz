@@ -7,7 +7,7 @@ import {
   doc,
   getDoc,
   getDocs,
-  setDoc,
+  setDoc as firestoreSetDoc,
   updateDoc,
   deleteDoc,
   query,
@@ -47,15 +47,47 @@ import {
 } from "../initial-data";
 
 /**
- * Triggers non-blocking ISR cache invalidation after an admin mutation.
+ * Triggers ISR + Data Cache invalidation after every admin mutation.
+ * Throws explicitly if /api/revalidate rejects or fails so admin forms surface
+ * the cache invalidation error instead of silently claiming success.
  */
-async function triggerClientRevalidation() {
+async function triggerClientRevalidation(tag?: string): Promise<void> {
   if (typeof window === "undefined") return;
-  try {
-    await fetch("/api/revalidate?all=1", { method: "POST" });
-  } catch {
-    // Non-blocking
+  const url = tag ? `/api/revalidate?all=1&tag=${encodeURIComponent(tag)}` : "/api/revalidate?all=1";
+  const res = await fetch(url, { method: "POST", cache: "no-store" });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(
+      body?.message ||
+        body?.error ||
+        `تم الحفظ في قاعدة البيانات لكن تعذر تحديث كاش الصفحات العامة (HTTP ${res.status}). • Saved to Firestore, but public cache revalidation failed.`
+    );
   }
+}
+
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((v) => stripUndefinedDeep(v)) as unknown as T;
+  }
+  if (
+    value !== null &&
+    typeof value === "object" &&
+    Object.getPrototypeOf(value) === Object.prototype
+  ) {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value as Record<string, any>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
+function setDoc(ref: any, data: any, options?: any) {
+  const cleaned = stripUndefinedDeep(data);
+  return options ? firestoreSetDoc(ref, cleaned, options) : firestoreSetDoc(ref, cleaned);
 }
 
 function stripPrivateProductFields(p: Product): Product {
@@ -324,6 +356,10 @@ class ResilientLocalStore {
     this.save("teraz_store_stats", this.stats);
     return item;
   }
+  deleteStat(id: string) {
+    this.stats = this.stats.filter((s) => s.id !== id);
+    this.save("teraz_store_stats", this.stats);
+  }
 
   getServices(): ServiceItem[] {
     return [...this.services].sort((a, b) => a.order - b.order);
@@ -457,21 +493,19 @@ export async function updateSiteSettings(settings: Partial<SiteSettings>): Promi
   const payload = { ...settings, updatedAt: new Date().toISOString() };
   if (isFirebaseConfigured && db) {
     await setDoc(doc(db, "settings", "site"), payload, { merge: true });
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("settings");
   }
   return localStore.updateSettings(payload);
 }
 
-// Page Sections
+// Page Sections — never fall back to initial-data when Firebase is configured
 export async function getPageSections(): Promise<PageSection[]> {
   if (isFirebaseConfigured && db) {
     try {
       const snap = await getDocs(query(collection(db, "sections"), orderBy("order", "asc")));
-      if (!snap.empty) {
-        return snap.docs.map((d) => ({ ...d.data(), id: d.id } as PageSection));
-      }
+      return snap.docs.map((d) => ({ ...d.data(), id: d.id } as PageSection));
     } catch {
-      // fallback
+      return [];
     }
   }
   return localStore.getSections();
@@ -484,23 +518,21 @@ export async function savePageSections(sections: PageSection[]): Promise<PageSec
     await Promise.all(
       ordered.map((sec) => setDoc(doc(firestore, "sections", sec.id), sec, { merge: true }))
     );
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("sections");
   }
   return localStore.saveSections(ordered);
 }
 
-// Categories
+// Categories — never fall back to initial-data when Firebase is configured
 export async function getCategories(includeDeleted = false): Promise<Category[]> {
   if (isFirebaseConfigured && db) {
     try {
       const q = query(collection(db, "categories"), orderBy("order", "asc"));
       const snap = await getDocs(q);
-      if (!snap.empty) {
-        const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Category));
-        return includeDeleted ? list : list.filter((c) => !c.deletedAt);
-      }
+      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Category));
+      return includeDeleted ? list : list.filter((c) => !c.deletedAt);
     } catch {
-      // fallback
+      return [];
     }
   }
   const local = localStore.getCategories();
@@ -509,6 +541,9 @@ export async function getCategories(includeDeleted = false): Promise<Category[]>
 
 export async function getCategoryBySlug(slug: string): Promise<Category | undefined> {
   const categories = await getCategories();
+  if (isFirebaseConfigured && db) {
+    return categories.find((c) => c.slug === slug);
+  }
   return categories.find((c) => c.slug === slug) || initialCategories.find((c) => c.slug === slug);
 }
 
@@ -516,7 +551,7 @@ export async function saveCategory(category: Category): Promise<Category> {
   const clean: Category = { ...category, updatedAt: new Date().toISOString() };
   if (isFirebaseConfigured && db) {
     await setDoc(doc(db, "categories", clean.id), clean, { merge: true });
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("categories");
   }
   return localStore.saveCategory(clean);
 }
@@ -528,7 +563,7 @@ export async function deleteCategory(id: string, hard = false): Promise<void> {
     } else {
       await updateDoc(doc(db, "categories", id), { deletedAt: new Date().toISOString() });
     }
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("categories");
   }
   if (hard) {
     localStore.deleteCategory(id);
@@ -541,7 +576,7 @@ export async function deleteCategory(id: string, hard = false): Promise<void> {
 export async function restoreCategory(id: string): Promise<void> {
   if (isFirebaseConfigured && db) {
     await updateDoc(doc(db, "categories", id), { deletedAt: null });
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("categories");
   }
   const existing = localStore.getCategories().find((c) => c.id === id);
   if (existing) {
@@ -560,32 +595,30 @@ export async function getProducts(
       const ref = collection(db, "products");
       const q = options?.includeDrafts ? ref : query(ref, where("status", "==", "published"));
       const snap = await getDocs(q);
-      if (!snap.empty) {
-        let items = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Product));
-        if (!options?.includeDeleted) items = items.filter((p) => !p.deletedAt);
-        if (categoryId) items = items.filter((p) => p.categoryId === categoryId);
+      let items = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Product));
+      if (!options?.includeDeleted) items = items.filter((p) => !p.deletedAt);
+      if (categoryId) items = items.filter((p) => p.categoryId === categoryId);
 
-        if (options?.includePrivate) {
-          items = await Promise.all(
-            items.map(async (prod) => {
-              try {
-                const privSnap = await getDoc(doc(db!, "products", prod.id, "private", "pricing"));
-                if (privSnap.exists()) {
-                  return { ...prod, internalNotesPrice: privSnap.data()?.internalNotesPrice || "" };
-                }
-              } catch {
-                // ignore if not permitted
+      if (options?.includePrivate) {
+        items = await Promise.all(
+          items.map(async (prod) => {
+            try {
+              const privSnap = await getDoc(doc(db!, "products", prod.id, "private", "pricing"));
+              if (privSnap.exists()) {
+                return { ...prod, internalNotesPrice: privSnap.data()?.internalNotesPrice || "" };
               }
-              return prod;
-            })
-          );
-        } else {
-          items = items.map(stripPrivateProductFields);
-        }
-        return items;
+            } catch {
+              // ignore if not permitted
+            }
+            return prod;
+          })
+        );
+      } else {
+        items = items.map(stripPrivateProductFields);
       }
+      return items;
     } catch {
-      // fallback
+      return [];
     }
   }
   let prods = localStore.getProducts();
@@ -597,6 +630,9 @@ export async function getProducts(
 
 export async function getProductBySlug(slug: string): Promise<Product | undefined> {
   const prods = await getProducts();
+  if (isFirebaseConfigured && db) {
+    return prods.find((p) => p.slug === slug);
+  }
   return prods.find((p) => p.slug === slug) || stripPrivateProductFields(initialProducts.find((p) => p.slug === slug)!);
 }
 
@@ -615,7 +651,7 @@ export async function saveProduct(product: Product): Promise<Product> {
         { merge: true }
       );
     }
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("products");
   }
   return localStore.saveProduct(product);
 }
@@ -682,13 +718,16 @@ export async function getProjects(options?: { includeDrafts?: boolean; includeDe
 
 export async function getProjectBySlug(slug: string): Promise<Project | undefined> {
   const projects = await getProjects();
+  if (isFirebaseConfigured && db) {
+    return projects.find((p) => p.slug === slug);
+  }
   return projects.find((p) => p.slug === slug) || initialProjects.find((p) => p.slug === slug);
 }
 
 export async function saveProject(project: Project): Promise<Project> {
   if (isFirebaseConfigured && db) {
     await setDoc(doc(db, "projects", project.id), project, { merge: true });
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("projects");
   }
   return localStore.saveProject(project);
 }
@@ -732,7 +771,7 @@ export async function restoreProject(id: string): Promise<void> {
   }
 }
 
-// Configurator Options
+// Configurator Options — never fall back to initial-data when Firebase is configured
 export async function getConfiguratorOptions(): Promise<ConfiguratorOption[]> {
   if (isFirebaseConfigured && db) {
     try {
@@ -742,9 +781,9 @@ export async function getConfiguratorOptions(): Promise<ConfiguratorOption[]> {
       );
       const all: ConfiguratorOption[] = [];
       snaps.forEach((s) => s.forEach((d) => all.push({ ...d.data(), id: d.id } as ConfiguratorOption)));
-      if (all.length > 0) return all.sort((a, b) => a.order - b.order);
+      return all.sort((a, b) => a.order - b.order);
     } catch {
-      // fallback
+      return [];
     }
   }
   return localStore.getConfiguratorOptions();
@@ -753,7 +792,7 @@ export async function getConfiguratorOptions(): Promise<ConfiguratorOption[]> {
 export async function saveConfiguratorOption(opt: ConfiguratorOption): Promise<ConfiguratorOption> {
   if (isFirebaseConfigured && db) {
     await setDoc(doc(db, "configurator", opt.type, "items", opt.id), opt, { merge: true });
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("configurator");
   }
   return localStore.saveConfiguratorOption(opt);
 }
@@ -763,7 +802,7 @@ export async function deleteConfiguratorOption(id: string, type?: ConfiguratorOp
     type || localStore.getConfiguratorOptions().find((o) => o.id === id)?.type || "layouts";
   if (isFirebaseConfigured && db) {
     await deleteDoc(doc(db, "configurator", resolvedType, "items", id));
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("configurator");
   }
   localStore.deleteConfiguratorOption(id);
 }
@@ -784,7 +823,7 @@ export async function getTestimonials(): Promise<Testimonial[]> {
 export async function saveTestimonial(item: Testimonial): Promise<Testimonial> {
   if (isFirebaseConfigured && db) {
     await setDoc(doc(db, "testimonials", item.id), item, { merge: true });
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("testimonials");
   }
   return localStore.saveTestimonial(item);
 }
@@ -792,21 +831,19 @@ export async function saveTestimonial(item: Testimonial): Promise<Testimonial> {
 export async function deleteTestimonial(id: string): Promise<void> {
   if (isFirebaseConfigured && db) {
     await deleteDoc(doc(db, "testimonials", id));
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("testimonials");
   }
   localStore.deleteTestimonial(id);
 }
 
-// FAQs
+// FAQs — never fall back to initial-data when Firebase is configured
 export async function getFAQs(): Promise<FAQItem[]> {
   if (isFirebaseConfigured && db) {
     try {
       const snap = await getDocs(query(collection(db, "faqs"), orderBy("order", "asc")));
-      if (!snap.empty) {
-        return snap.docs.map((d) => ({ ...d.data(), id: d.id } as FAQItem));
-      }
+      return snap.docs.map((d) => ({ ...d.data(), id: d.id } as FAQItem));
     } catch {
-      // fallback
+      return [];
     }
   }
   return localStore.getFAQs();
@@ -815,7 +852,7 @@ export async function getFAQs(): Promise<FAQItem[]> {
 export async function saveFAQ(item: FAQItem): Promise<FAQItem> {
   if (isFirebaseConfigured && db) {
     await setDoc(doc(db, "faqs", item.id), item, { merge: true });
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("faqs");
   }
   return localStore.saveFAQ(item);
 }
@@ -823,7 +860,7 @@ export async function saveFAQ(item: FAQItem): Promise<FAQItem> {
 export async function deleteFAQ(id: string): Promise<void> {
   if (isFirebaseConfigured && db) {
     await deleteDoc(doc(db, "faqs", id));
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("faqs");
   }
   localStore.deleteFAQ(id);
 }
@@ -844,21 +881,27 @@ export async function getStats(): Promise<StatItem[]> {
 export async function saveStat(item: StatItem): Promise<StatItem> {
   if (isFirebaseConfigured && db) {
     await setDoc(doc(db, "stats", item.id), item, { merge: true });
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("stats");
   }
   return localStore.saveStat(item);
 }
 
-// Services
+export async function deleteStat(id: string): Promise<void> {
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, "stats", id));
+    await triggerClientRevalidation("stats");
+  }
+  localStore.deleteStat(id);
+}
+
+// Services — never fall back to initial-data when Firebase is configured
 export async function getServices(): Promise<ServiceItem[]> {
   if (isFirebaseConfigured && db) {
     try {
       const snap = await getDocs(query(collection(db, "services"), orderBy("order", "asc")));
-      if (!snap.empty) {
-        return snap.docs.map((d) => ({ ...d.data(), id: d.id } as ServiceItem));
-      }
+      return snap.docs.map((d) => ({ ...d.data(), id: d.id } as ServiceItem));
     } catch {
-      // fallback
+      return [];
     }
   }
   return localStore.getServices();
@@ -867,7 +910,7 @@ export async function getServices(): Promise<ServiceItem[]> {
 export async function saveService(item: ServiceItem): Promise<ServiceItem> {
   if (isFirebaseConfigured && db) {
     await setDoc(doc(db, "services", item.id), item, { merge: true });
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("services");
   }
   return localStore.saveService(item);
 }
@@ -875,22 +918,20 @@ export async function saveService(item: ServiceItem): Promise<ServiceItem> {
 export async function deleteService(id: string): Promise<void> {
   if (isFirebaseConfigured && db) {
     await deleteDoc(doc(db, "services", id));
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("services");
   }
   localStore.deleteService(id);
 }
 
-// Materials
+// Materials — never fall back to initial-data when Firebase is configured
 export async function getMaterials(includeDeleted = false): Promise<MaterialItem[]> {
   if (isFirebaseConfigured && db) {
     try {
       const snap = await getDocs(query(collection(db, "materials"), orderBy("order", "asc")));
-      if (!snap.empty) {
-        const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as MaterialItem));
-        return includeDeleted ? list : list.filter((m) => !m.deletedAt);
-      }
+      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as MaterialItem));
+      return includeDeleted ? list : list.filter((m) => !m.deletedAt);
     } catch {
-      // fallback
+      return [];
     }
   }
   const local = localStore.getMaterials();
@@ -900,7 +941,7 @@ export async function getMaterials(includeDeleted = false): Promise<MaterialItem
 export async function saveMaterial(item: MaterialItem): Promise<MaterialItem> {
   if (isFirebaseConfigured && db) {
     await setDoc(doc(db, "materials", item.id), item, { merge: true });
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("materials");
   }
   return localStore.saveMaterial(item);
 }
@@ -908,7 +949,7 @@ export async function saveMaterial(item: MaterialItem): Promise<MaterialItem> {
 export async function deleteMaterial(id: string): Promise<void> {
   if (isFirebaseConfigured && db) {
     await deleteDoc(doc(db, "materials", id));
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("materials");
   }
   localStore.deleteMaterial(id);
 }
@@ -998,7 +1039,7 @@ export async function deleteMediaItem(id: string): Promise<void> {
   localStore.deleteMedia(id);
 }
 
-// Scroll Sequences
+// Scroll Sequences — never fall back to initial-data when Firebase is configured
 export async function getScrollSequences(includeDisabled = false): Promise<ScrollSequenceManifest[]> {
   if (isFirebaseConfigured && db) {
     try {
@@ -1010,12 +1051,10 @@ export async function getScrollSequences(includeDisabled = false): Promise<Scrol
             orderBy("order", "asc")
           );
       const snap = await getDocs(q);
-      if (!snap.empty) {
-        const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as ScrollSequenceManifest));
-        return includeDisabled ? list : list.filter((s) => s.enabled !== false);
-      }
+      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as ScrollSequenceManifest));
+      return includeDisabled ? list : list.filter((s) => s.enabled !== false);
     } catch {
-      // fallback
+      return [];
     }
   }
   const local = localStore.getSequences();
@@ -1030,8 +1069,9 @@ export async function getScrollSequenceById(id: string): Promise<ScrollSequenceM
       if (snap.exists()) {
         return { ...snap.data(), id: snap.id } as ScrollSequenceManifest;
       }
+      return undefined;
     } catch {
-      // fallback
+      return undefined;
     }
   }
   return localStore.getSequenceById(id);
@@ -1044,7 +1084,7 @@ export async function saveScrollSequence(seq: ScrollSequenceManifest): Promise<S
   };
   if (isFirebaseConfigured && db) {
     await setDoc(doc(db, "scrollSequences", payload.id), payload, { merge: true });
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("scroll-sequences");
   }
   return localStore.saveSequence(payload);
 }
@@ -1052,7 +1092,7 @@ export async function saveScrollSequence(seq: ScrollSequenceManifest): Promise<S
 export async function deleteScrollSequence(id: string): Promise<void> {
   if (isFirebaseConfigured && db) {
     await deleteDoc(doc(db, "scrollSequences", id));
-    await triggerClientRevalidation();
+    await triggerClientRevalidation("scroll-sequences");
   }
   localStore.deleteSequence(id);
 }

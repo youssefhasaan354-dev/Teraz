@@ -66,17 +66,27 @@ export default function AdminServicesPage() {
 
   const handleDelete = async (item: ServiceItem) => {
     if (!confirm("هل تريد حذف هذه الخدمة؟ يمكنك التراجع خلال ثوانٍ.")) return;
-    await deleteService(item.id);
-    setServices((prev) => prev.filter((s) => s.id !== item.id));
-    setUndoItem(item);
-    setTimeout(() => setUndoItem((c) => (c?.id === item.id ? null : c)), 10000);
+    setError(null);
+    try {
+      await deleteService(item.id);
+      setServices((prev) => prev.filter((s) => s.id !== item.id));
+      setUndoItem(item);
+      setTimeout(() => setUndoItem((c) => (c?.id === item.id ? null : c)), 10000);
+    } catch (err: any) {
+      setError(err?.message || "تعذر حذف الخدمة.");
+    }
   };
 
   const handleUndo = async () => {
     if (!undoItem) return;
-    await saveService(undoItem);
-    setUndoItem(null);
-    await loadServices();
+    setError(null);
+    try {
+      await saveService(undoItem);
+      setUndoItem(null);
+      await loadServices();
+    } catch (err: any) {
+      setError(err?.message || "تعذر استعادة الخدمة.");
+    }
   };
 
   return (

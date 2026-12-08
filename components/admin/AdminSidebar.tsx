@@ -63,6 +63,7 @@ export function AdminSidebar({ onClose }: AdminSidebarProps) {
     { href: "/admin/configurator", label: "خيارات المحاكي • Configurator", icon: Sliders, roles: ["superadmin", "editor"] },
     { href: "/admin/media", label: "مكتبة الوسائط • Media", icon: ImageIcon, roles: ["superadmin", "editor"] },
     { href: "/admin/testimonials", label: "آراء العملاء • Testimonials", icon: MessageSquareQuote, roles: ["superadmin", "editor"] },
+    { href: "/admin/stats", label: "الأرقام والإحصائيات • Stats", icon: Sparkles, roles: ["superadmin", "editor"] },
     { href: "/admin/faqs", label: "الأسئلة الشائعة • FAQs", icon: HelpCircle, roles: ["superadmin", "editor"] },
     { href: "/admin/services", label: "الخدمات • Services", icon: Wrench, roles: ["superadmin", "editor"] },
     { href: "/admin/users", label: "المستخدمون والصلاحيات • Users", icon: ShieldCheck, roles: ["superadmin"] },

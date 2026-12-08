@@ -46,8 +46,15 @@ async function runInsideEmulator() {
     ...process.env,
     NEXT_PUBLIC_USE_FIREBASE_EMULATOR: "true",
     NEXT_PUBLIC_STORAGE_PROVIDER: "fake",
+    NEXT_PUBLIC_FIREBASE_API_KEY: "demo-teraz-emulator-key",
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "demo-teraz-project.firebaseapp.com",
     NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-teraz-project",
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "1234567890",
+    NEXT_PUBLIC_FIREBASE_APP_ID: "1:1234567890:web:terazdemo",
     FIREBASE_PROJECT_ID: "demo-teraz-project",
+    FIREBASE_CLIENT_EMAIL: "",
+    FIREBASE_PRIVATE_KEY: "",
+    REVALIDATE_SECRET: "e2e-test-secret",
     RESEND_MOCK_MODE: "1",
     PORT: "3000",
   };
@@ -88,7 +95,15 @@ async function runInsideEmulator() {
       stdio: "inherit",
       env,
     });
-    process.exitCode = testRes.status ?? 1;
+    if ((testRes.status ?? 1) !== 0) {
+      process.exitCode = testRes.status ?? 1;
+    } else {
+      const propRes = spawnSync("node", ["scripts/test-phase0-propagation.mjs"], {
+        stdio: "inherit",
+        env,
+      });
+      process.exitCode = propRes.status ?? 1;
+    }
   } finally {
     if (isWin && server.pid) {
       spawnSync("taskkill", ["/PID", String(server.pid), "/T", "/F"], {
@@ -107,8 +122,15 @@ if (process.argv.includes("--inner")) {
     ...process.env,
     NEXT_PUBLIC_USE_FIREBASE_EMULATOR: "true",
     NEXT_PUBLIC_STORAGE_PROVIDER: "fake",
+    NEXT_PUBLIC_FIREBASE_API_KEY: "demo-teraz-emulator-key",
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "demo-teraz-project.firebaseapp.com",
     NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-teraz-project",
+    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "1234567890",
+    NEXT_PUBLIC_FIREBASE_APP_ID: "1:1234567890:web:terazdemo",
     FIREBASE_PROJECT_ID: "demo-teraz-project",
+    FIREBASE_CLIENT_EMAIL: "",
+    FIREBASE_PRIVATE_KEY: "",
+    REVALIDATE_SECRET: "e2e-test-secret",
     RESEND_MOCK_MODE: "1",
   };
 

@@ -44,11 +44,15 @@ export default function AdminSettingsPage() {
             loaded.emailSettings?.adminRecipientEmail ||
             initialSiteSettings.emailSettings?.adminRecipientEmail ||
             "terazfurneture@gmail.com",
-          senderName: loaded.emailSettings?.senderName,
+          senderName: loaded.emailSettings?.senderName || "طراز للأثاث والمطابخ — TERAZ",
           sendCustomerConfirmation:
             loaded.emailSettings?.sendCustomerConfirmation ?? true,
-          customerSubject: loaded.emailSettings?.customerSubject,
-          customerBody: loaded.emailSettings?.customerBody,
+          ...(loaded.emailSettings?.customerSubject
+            ? { customerSubject: loaded.emailSettings.customerSubject }
+            : {}),
+          ...(loaded.emailSettings?.customerBody
+            ? { customerBody: loaded.emailSettings.customerBody }
+            : {}),
         },
         cookieConsent: {
           enabled: loaded.cookieConsent?.enabled ?? initialSiteSettings.cookieConsent!.enabled,
@@ -67,7 +71,7 @@ export default function AdminSettingsPage() {
             loaded.footer?.aboutSummary || initialSiteSettings.footer!.aboutSummary,
           copyrightText:
             loaded.footer?.copyrightText || initialSiteSettings.footer!.copyrightText,
-          onlineNotice: loaded.footer?.onlineNotice,
+          ...(loaded.footer?.onlineNotice ? { onlineNotice: loaded.footer.onlineNotice } : {}),
         },
         seoDefaults: { ...initialSiteSettings.seoDefaults, ...loaded.seoDefaults },
         features: { ...initialSiteSettings.features, ...loaded.features },
@@ -92,6 +96,7 @@ export default function AdminSettingsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setSavedSuccess(false);
     setError(null);
     try {
       await updateSiteSettings(settings);

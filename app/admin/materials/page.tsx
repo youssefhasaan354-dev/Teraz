@@ -14,6 +14,8 @@ export default function AdminMaterialsPage() {
   const [editing, setEditing] = useState<MaterialItem | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [deletedUndo, setDeletedUndo] = useState<MaterialItem | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useUnsavedChangesWarning(isModalOpen);
 
@@ -42,23 +44,41 @@ export default function AdminMaterialsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
-    await saveMaterial(editing);
-    setIsModalOpen(false);
-    setEditing(null);
-    await loadData();
+    setSaving(true);
+    setError(null);
+    try {
+      await saveMaterial(editing);
+      setIsModalOpen(false);
+      setEditing(null);
+      await loadData();
+    } catch (err: any) {
+      setError(err?.message || "تعذر حفظ الخامة.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSoftDelete = async (item: MaterialItem) => {
-    await deleteMaterial(item.id);
-    setDeletedUndo(item);
-    await loadData();
+    setError(null);
+    try {
+      await deleteMaterial(item.id);
+      setDeletedUndo(item);
+      await loadData();
+    } catch (err: any) {
+      setError(err?.message || "تعذر حذف الخامة.");
+    }
   };
 
   const handleUndo = async () => {
     if (!deletedUndo) return;
-    await saveMaterial(deletedUndo);
-    setDeletedUndo(null);
-    await loadData();
+    setError(null);
+    try {
+      await saveMaterial(deletedUndo);
+      setDeletedUndo(null);
+      await loadData();
+    } catch (err: any) {
+      setError(err?.message || "تعذر استعادة الخامة.");
+    }
   };
 
   return (
@@ -78,6 +98,12 @@ export default function AdminMaterialsPage() {
           <span>إضافة خامة جديدة</span>
         </button>
       </div>
+
+      {error && (
+        <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-red-200 text-xs">
+          {error}
+        </div>
+      )}
 
       {deletedUndo && (
         <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between">
@@ -215,10 +241,11 @@ export default function AdminMaterialsPage() {
               </button>
               <button
                 type="submit"
-                className="px-6 py-2 rounded-xl bg-gold-light text-espresso text-xs font-bold flex items-center gap-1.5"
+                disabled={saving}
+                className="px-6 py-2 rounded-xl bg-gold-light text-espresso text-xs font-bold flex items-center gap-1.5 disabled:opacity-50"
               >
                 <Save className="w-4 h-4" />
-                <span>حفظ التغييرات</span>
+                <span>{saving ? "جاري الحفظ..." : "حفظ التغييرات"}</span>
               </button>
             </div>
           </form>

@@ -5,15 +5,16 @@ import Link from "next/link";
 import Image from "next/image";
 import Script from "next/script";
 import { ShieldCheck, MessageCircle, Phone } from "lucide-react";
-import { initialSiteSettings } from "@/lib/initial-data";
+import { initialCategories, initialSiteSettings } from "@/lib/initial-data";
 import { getSiteSettings } from "@/lib/firebase/firestore-service";
-import type { SiteSettings } from "@/lib/types";
+import type { Category, SiteSettings } from "@/lib/types";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 
 type ConsentState = "unknown" | "accepted" | "declined";
 
 interface SiteSettingsContextValue {
   settings: SiteSettings;
+  categories: Category[];
   consent: ConsentState;
   acceptCookies: () => void;
   declineCookies: () => void;
@@ -21,6 +22,7 @@ interface SiteSettingsContextValue {
 
 const SiteSettingsContext = createContext<SiteSettingsContextValue>({
   settings: initialSiteSettings,
+  categories: initialCategories,
   consent: "unknown",
   acceptCookies: () => {},
   declineCookies: () => {},
@@ -28,9 +30,51 @@ const SiteSettingsContext = createContext<SiteSettingsContextValue>({
 
 const CONSENT_STORAGE_KEY = "teraz_cookie_consent_v1";
 
-export function SiteSettingsProvider({ children }: { children: React.ReactNode }) {
-  const [settings, setSettings] = useState<SiteSettings>(initialSiteSettings);
+function normalizeSiteSettings(raw: SiteSettings): SiteSettings {
+  return {
+    ...initialSiteSettings,
+    ...raw,
+    logo: { ...initialSiteSettings.logo, ...raw.logo },
+    contact: { ...initialSiteSettings.contact, ...raw.contact },
+    footer: { ...initialSiteSettings.footer!, ...raw.footer },
+    navigation:
+      raw.navigation?.links && raw.navigation.links.length > 0
+        ? raw.navigation
+        : initialSiteSettings.navigation,
+    cookieConsent: raw.cookieConsent || initialSiteSettings.cookieConsent,
+    analytics: { ...initialSiteSettings.analytics, ...raw.analytics },
+    features: { ...initialSiteSettings.features, ...raw.features },
+  };
+}
+
+export function SiteSettingsProvider({
+  initialSettings,
+  initialCategories: serverCategories,
+  children,
+}: {
+  initialSettings?: SiteSettings;
+  initialCategories?: Category[];
+  children: React.ReactNode;
+}) {
+  const [settings, setSettings] = useState<SiteSettings>(() =>
+    normalizeSiteSettings(initialSettings || initialSiteSettings)
+  );
+  const [categories, setCategories] = useState<Category[]>(
+    serverCategories ?? initialCategories
+  );
   const [consent, setConsent] = useState<ConsentState>("unknown");
+
+  useEffect(() => {
+    if (initialSettings) {
+      setSettings(normalizeSiteSettings(initialSettings));
+    }
+  }, [initialSettings]);
+
+  useEffect(() => {
+    if (serverCategories) {
+      setCategories(serverCategories);
+    }
+  }, [serverCategories]);
 
   useEffect(() => {
     try {
@@ -94,7 +138,9 @@ export function SiteSettingsProvider({ children }: { children: React.ReactNode }
   };
 
   return (
-    <SiteSettingsContext.Provider value={{ settings, consent, acceptCookies, declineCookies }}>
+    <SiteSettingsContext.Provider
+      value={{ settings, categories, consent, acceptCookies, declineCookies }}
+    >
       {children}
     </SiteSettingsContext.Provider>
   );

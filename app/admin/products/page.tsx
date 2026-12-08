@@ -18,6 +18,7 @@ export default function AdminProductsPage() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [undoProduct, setUndoProduct] = useState<Product | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useUnsavedChangesWarning(isModalOpen);
 
@@ -64,29 +65,44 @@ export default function AdminProductsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProduct) return;
-    await saveProduct(editingProduct);
-    setIsModalOpen(false);
-    setEditingProduct(null);
-    loadData();
+    setError(null);
+    try {
+      await saveProduct(editingProduct);
+      setIsModalOpen(false);
+      setEditingProduct(null);
+      loadData();
+    } catch (err: any) {
+      setError(err?.message || "تعذر حفظ المنتج.");
+    }
   };
 
   const handleDelete = async (id: string) => {
     const target = products.find((p) => p.id === id) || null;
     if (confirm("هل أنت متأكد من حذف هذا المنتج؟ يمكنك التراجع خلال ثوانٍ.")) {
-      await deleteProduct(id);
-      if (target) {
-        setUndoProduct(target);
-        setTimeout(() => setUndoProduct((c) => (c?.id === target.id ? null : c)), 10000);
+      setError(null);
+      try {
+        await deleteProduct(id);
+        if (target) {
+          setUndoProduct(target);
+          setTimeout(() => setUndoProduct((c) => (c?.id === target.id ? null : c)), 10000);
+        }
+        loadData();
+      } catch (err: any) {
+        setError(err?.message || "تعذر حذف المنتج.");
       }
-      loadData();
     }
   };
 
   const handleUndoDelete = async () => {
     if (!undoProduct) return;
-    await restoreProduct(undoProduct.id);
-    setUndoProduct(null);
-    loadData();
+    setError(null);
+    try {
+      await restoreProduct(undoProduct.id);
+      setUndoProduct(null);
+      loadData();
+    } catch (err: any) {
+      setError(err?.message || "تعذر استعادة المنتج.");
+    }
   };
 
   return (
@@ -138,6 +154,11 @@ export default function AdminProductsPage() {
       </div>
 
       {/* Products Table */}
+      {error && (
+        <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-red-200 text-xs">
+          {error}
+        </div>
+      )}
       {undoProduct && (
         <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between">
           <span>تم حذف منتج &quot;{undoProduct.title.ar}&quot;.</span>

@@ -13,14 +13,16 @@ import { useSiteSettings } from "./SiteSettingsProvider";
 
 export function Footer() {
   const { language, localize } = useLanguage();
-  const { settings } = useSiteSettings();
-  const [categories, setCategories] = useState<Category[]>(initialCategories);
+  const { settings, categories: serverCategories } = useSiteSettings();
+  const [categories, setCategories] = useState<Category[]>(serverCategories);
   const [scrollProgress, setScrollProgress] = useState(0);
 
   useEffect(() => {
-    getCategories().then((res) => {
-      if (res && res.length > 0) setCategories(res);
-    });
+    setCategories(serverCategories);
+  }, [serverCategories]);
+
+  useEffect(() => {
+    getCategories().then(setCategories);
 
     const handleScroll = () => {
       const totalScroll = document.documentElement.scrollHeight - window.innerHeight;

@@ -62,17 +62,27 @@ export default function AdminFAQsPage() {
 
   const handleDelete = async (item: FAQItem) => {
     if (!confirm("هل تريد حذف هذا السؤال الشائع؟ يمكنك التراجع خلال ثوانٍ.")) return;
-    await deleteFAQ(item.id);
-    setFaqs((prev) => prev.filter((f) => f.id !== item.id));
-    setUndoItem(item);
-    setTimeout(() => setUndoItem((c) => (c?.id === item.id ? null : c)), 10000);
+    setError(null);
+    try {
+      await deleteFAQ(item.id);
+      setFaqs((prev) => prev.filter((f) => f.id !== item.id));
+      setUndoItem(item);
+      setTimeout(() => setUndoItem((c) => (c?.id === item.id ? null : c)), 10000);
+    } catch (err: any) {
+      setError(err?.message || "تعذر حذف السؤال الشائع.");
+    }
   };
 
   const handleUndo = async () => {
     if (!undoItem) return;
-    await saveFAQ(undoItem);
-    setUndoItem(null);
-    await loadFaqs();
+    setError(null);
+    try {
+      await saveFAQ(undoItem);
+      setUndoItem(null);
+      await loadFaqs();
+    } catch (err: any) {
+      setError(err?.message || "تعذر استعادة السؤال الشائع.");
+    }
   };
 
   return (

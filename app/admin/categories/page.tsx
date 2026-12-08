@@ -16,6 +16,7 @@ export default function AdminCategoriesPage() {
   const [subNameAr, setSubNameAr] = useState("");
   const [subNameEn, setSubNameEn] = useState("");
   const [undoCategory, setUndoCategory] = useState<Category | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useUnsavedChangesWarning(isModalOpen);
 
@@ -46,29 +47,44 @@ export default function AdminCategoriesPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCat) return;
-    await saveCategory(editingCat);
-    setIsModalOpen(false);
-    setEditingCat(null);
-    loadCategories();
+    setError(null);
+    try {
+      await saveCategory(editingCat);
+      setIsModalOpen(false);
+      setEditingCat(null);
+      loadCategories();
+    } catch (err: any) {
+      setError(err?.message || "تعذر حفظ القسم.");
+    }
   };
 
   const handleDelete = async (id: string) => {
     const target = categories.find((c) => c.id === id) || null;
     if (confirm("هل أنت متأكد من حذف هذا القسم؟ يمكن استرجاعه خلال ثوانٍ.")) {
-      await deleteCategory(id);
-      if (target) {
-        setUndoCategory(target);
-        setTimeout(() => setUndoCategory((c) => (c?.id === target.id ? null : c)), 10000);
+      setError(null);
+      try {
+        await deleteCategory(id);
+        if (target) {
+          setUndoCategory(target);
+          setTimeout(() => setUndoCategory((c) => (c?.id === target.id ? null : c)), 10000);
+        }
+        loadCategories();
+      } catch (err: any) {
+        setError(err?.message || "تعذر حذف القسم.");
       }
-      loadCategories();
     }
   };
 
   const handleUndoDelete = async () => {
     if (!undoCategory) return;
-    await restoreCategory(undoCategory.id);
-    setUndoCategory(null);
-    loadCategories();
+    setError(null);
+    try {
+      await restoreCategory(undoCategory.id);
+      setUndoCategory(null);
+      loadCategories();
+    } catch (err: any) {
+      setError(err?.message || "تعذر استعادة القسم.");
+    }
   };
 
   const handleAddSub = () => {
@@ -116,6 +132,11 @@ export default function AdminCategoriesPage() {
       </div>
 
       {/* Categories Grid */}
+      {error && (
+        <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-red-200 text-xs">
+          {error}
+        </div>
+      )}
       {undoCategory && (
         <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between">
           <span>تم حذف قسم &quot;{undoCategory.name.ar}&quot;.</span>

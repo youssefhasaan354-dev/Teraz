@@ -251,6 +251,7 @@ async function run() {
       "/admin/sections",
       "/admin/services",
       "/admin/faqs",
+      "/admin/stats",
       "/admin/testimonials",
       "/admin/settings",
       "/admin/media",

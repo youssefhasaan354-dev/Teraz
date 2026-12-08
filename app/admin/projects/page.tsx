@@ -16,6 +16,7 @@ export default function AdminProjectsPage() {
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [undoProject, setUndoProject] = useState<Project | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useUnsavedChangesWarning(isModalOpen);
 
@@ -24,7 +25,10 @@ export default function AdminProjectsPage() {
   }, []);
 
   const loadData = async () => {
-    const [pr, c] = await Promise.all([getProjects(), getCategories()]);
+    const [pr, c] = await Promise.all([
+      getProjects({ includeDrafts: true }),
+      getCategories(),
+    ]);
     setProjects(pr);
     setCategories(c);
   };
@@ -49,29 +53,44 @@ export default function AdminProjectsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProject) return;
-    await saveProject(editingProject);
-    setIsModalOpen(false);
-    setEditingProject(null);
-    loadData();
+    setError(null);
+    try {
+      await saveProject(editingProject);
+      setIsModalOpen(false);
+      setEditingProject(null);
+      loadData();
+    } catch (err: any) {
+      setError(err?.message || "تعذر حفظ المشروع.");
+    }
   };
 
   const handleDelete = async (id: string) => {
     const target = projects.find((p) => p.id === id) || null;
     if (confirm("هل أنت متأكد من حذف هذا المشروع؟ يمكنك التراجع خلال ثوانٍ.")) {
-      await deleteProject(id);
-      if (target) {
-        setUndoProject(target);
-        setTimeout(() => setUndoProject((c) => (c?.id === target.id ? null : c)), 10000);
+      setError(null);
+      try {
+        await deleteProject(id);
+        if (target) {
+          setUndoProject(target);
+          setTimeout(() => setUndoProject((c) => (c?.id === target.id ? null : c)), 10000);
+        }
+        loadData();
+      } catch (err: any) {
+        setError(err?.message || "تعذر حذف المشروع.");
       }
-      loadData();
     }
   };
 
   const handleUndoDelete = async () => {
     if (!undoProject) return;
-    await restoreProject(undoProject.id);
-    setUndoProject(null);
-    loadData();
+    setError(null);
+    try {
+      await restoreProject(undoProject.id);
+      setUndoProject(null);
+      loadData();
+    } catch (err: any) {
+      setError(err?.message || "تعذر استعادة المشروع.");
+    }
   };
 
   return (
@@ -94,6 +113,12 @@ export default function AdminProjectsPage() {
           <span>إضافة مشروع جديد</span>
         </button>
       </div>
+
+      {error && (
+        <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-red-200 text-xs">
+          {error}
+        </div>
+      )}
 
       {undoProject && (
         <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between">

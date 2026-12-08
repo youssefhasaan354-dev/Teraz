@@ -69,17 +69,27 @@ export default function AdminTestimonialsPage() {
 
   const handleDelete = async (item: Testimonial) => {
     if (!confirm("هل تريد حذف هذا التقييم؟ يمكنك التراجع خلال ثوانٍ.")) return;
-    await deleteTestimonial(item.id);
-    setTestimonials((prev) => prev.filter((t) => t.id !== item.id));
-    setUndoItem(item);
-    setTimeout(() => setUndoItem((c) => (c?.id === item.id ? null : c)), 10000);
+    setError(null);
+    try {
+      await deleteTestimonial(item.id);
+      setTestimonials((prev) => prev.filter((t) => t.id !== item.id));
+      setUndoItem(item);
+      setTimeout(() => setUndoItem((c) => (c?.id === item.id ? null : c)), 10000);
+    } catch (err: any) {
+      setError(err?.message || "تعذر حذف التقييم.");
+    }
   };
 
   const handleUndo = async () => {
     if (!undoItem) return;
-    await saveTestimonial(undoItem);
-    setUndoItem(null);
-    await loadItems();
+    setError(null);
+    try {
+      await saveTestimonial(undoItem);
+      setUndoItem(null);
+      await loadItems();
+    } catch (err: any) {
+      setError(err?.message || "تعذر استعادة التقييم.");
+    }
   };
 
   return (

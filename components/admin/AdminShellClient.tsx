@@ -33,6 +33,7 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/admin/configurator")) return "خيارات محاكي المطابخ • Kitchen Configurator Options";
   if (pathname.startsWith("/admin/media")) return "مكتبة الوسائط والصور • Media Asset Library";
   if (pathname.startsWith("/admin/testimonials")) return "آراء العملاء • Testimonials Management";
+  if (pathname.startsWith("/admin/stats")) return "الأرقام والإحصائيات • Stats Management";
   if (pathname.startsWith("/admin/faqs")) return "إدارة الأسئلة الشائعة • FAQs Management";
   if (pathname.startsWith("/admin/services")) return "الخدمات المعمارية • Services Management";
   if (pathname.startsWith("/admin/users")) return "المستخدمون والصلاحيات • Users & Roles";

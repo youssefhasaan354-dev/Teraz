@@ -16,7 +16,7 @@ import { useSiteSettings } from "./SiteSettingsProvider";
 
 export function Header() {
   const { language, toggleLanguage, localize } = useLanguage();
-  const { settings } = useSiteSettings();
+  const { settings, categories: serverCategories } = useSiteSettings();
   const pathname = usePathname();
   const shouldReduceMotion = useReducedMotion();
   const [isScrolled, setIsScrolled] = useState(false);
@@ -25,12 +25,14 @@ export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [categories, setCategories] = useState<Category[]>(initialCategories);
+  const [categories, setCategories] = useState<Category[]>(serverCategories);
 
   useEffect(() => {
-    getCategories().then((res) => {
-      if (res && res.length > 0) setCategories(res);
-    });
+    setCategories(serverCategories);
+  }, [serverCategories]);
+
+  useEffect(() => {
+    getCategories().then(setCategories);
 
     const handleScroll = () => {
       const currentScrollY = window.scrollY;

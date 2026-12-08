@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { Eye, EyeOff, MoveUp, MoveDown, Save, CheckCircle2, Loader2 } from "lucide-react";
 import { getPageSections, savePageSections } from "@/lib/firebase/firestore-service";
 import { PageSection } from "@/lib/types";
+import { initialPageSections } from "@/lib/initial-data";
 import { BilingualInput } from "@/components/admin/BilingualInput";
 import { ImagePicker } from "@/components/admin/ImagePicker";
 import { useUnsavedChangesWarning } from "@/components/admin/AdminContext";
@@ -66,6 +67,7 @@ export default function AdminSectionsPage() {
 
   const handleSave = async () => {
     setSaving(true);
+    setSavedSuccess(false);
     setError(null);
     try {
       const saved = await savePageSections(sections);
@@ -117,6 +119,34 @@ export default function AdminSectionsPage() {
 
       {loading ? (
         <div className="py-12 text-center text-xs text-taupe">جاري تحميل أقسام الموقع...</div>
+      ) : sections.length === 0 ? (
+        <div className="p-8 rounded-3xl bg-espresso border border-gold/25 text-center space-y-4">
+          <p className="text-sm text-cream font-semibold">
+            لا توجد أقسام محفوظة في قاعدة البيانات بعد.
+          </p>
+          <p className="text-xs text-taupe">
+            يمكنك تهيئة الأقسام الافتراضية الآن للتحكم في ترتيبها وإظهارها ونصوصها مباشرة.
+          </p>
+          <button
+            type="button"
+            onClick={async () => {
+              setSaving(true);
+              setError(null);
+              try {
+                const saved = await savePageSections(initialPageSections);
+                setSections(saved);
+              } catch (err: any) {
+                setError(err?.message || "تعذر تهيئة الأقسام الافتراضية.");
+              } finally {
+                setSaving(false);
+              }
+            }}
+            disabled={saving}
+            className="px-6 py-2.5 rounded-full bg-gold text-espresso font-bold text-xs hover:bg-gold-light transition-all disabled:opacity-50"
+          >
+            {saving ? "جاري التهيئة..." : "تهيئة الأقسام الافتراضية في Firestore"}
+          </button>
+        </div>
       ) : (
         <div className="space-y-4">
           {sections.map((sec, idx) => {

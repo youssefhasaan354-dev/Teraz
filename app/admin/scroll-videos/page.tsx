@@ -90,11 +90,11 @@ export default function AdminScrollVideosPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [seqs, cats] = await Promise.all([getScrollSequences(), getCategories()]);
-      if (seqs && seqs.length > 0) setSequences(seqs);
-      if (cats && cats.length > 0) setCategories(cats);
-    } catch (err) {
-      console.warn("Failed to load sequences, using defaults:", err);
+      const [seqs, cats] = await Promise.all([getScrollSequences(true), getCategories()]);
+      setSequences(seqs);
+      setCategories(cats);
+    } catch (err: any) {
+      setUploadError(err?.message || "تعذر تحميل فيديوهات التمرير.");
     } finally {
       setLoading(false);
     }
@@ -366,29 +366,38 @@ export default function AdminScrollVideosPage() {
   // Delete Sequence
   const handleDelete = async (id: string) => {
     if (!confirm("هل أنت متأكد من حذف هذا التسلسل؟")) return;
-    await deleteScrollSequence(id);
-    setSequences((prev) => prev.filter((s) => s.id !== id));
+    try {
+      await deleteScrollSequence(id);
+      setSequences((prev) => prev.filter((s) => s.id !== id));
+    } catch (err: any) {
+      setUploadError(err?.message || "تعذر حذف تسلسل الفيديو.");
+    }
   };
 
   // Toggle Enable
   const handleToggleEnable = async (seq: ScrollSequenceManifest) => {
     const updated = { ...seq, enabled: !seq.enabled };
-    await saveScrollSequence(updated);
-    setSequences((prev) => prev.map((s) => (s.id === seq.id ? updated : s)));
+    try {
+      await saveScrollSequence(updated);
+      setSequences((prev) => prev.map((s) => (s.id === seq.id ? updated : s)));
+    } catch (err: any) {
+      setUploadError(err?.message || "تعذر تحديث حالة تسلسل الفيديو.");
+    }
   };
 
   // Save Edited Sequence
   const handleSaveEditing = async () => {
     if (!editingSeq) return;
     setSaving(true);
+    setUploadError(null);
     try {
       await saveScrollSequence(editingSeq);
       setSequences((prev) => prev.map((s) => (s.id === editingSeq.id ? editingSeq : s)));
       setEditingSeq(null);
       setStatusMessage("تم حفظ التعديلات بنجاح!");
       setTimeout(() => setStatusMessage(null), 3000);
-    } catch (e) {
-      alert("Error saving sequence");
+    } catch (e: any) {
+      setUploadError(e?.message || "تعذر حفظ تعديلات التسلسل.");
     } finally {
       setSaving(false);
     }
