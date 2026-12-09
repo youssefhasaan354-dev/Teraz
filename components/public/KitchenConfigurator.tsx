@@ -72,8 +72,12 @@ export function KitchenConfigurator({
   const curTop = options.find((o) => o.id === selectedTop);
   const curHandle = options.find((o) => o.id === selectedHandle);
 
-  // Dynamic preview visual image based on door finish
+  // Dynamic preview visual image based on DB option thumbnails first, with sensible fallback
   const getPreviewImage = () => {
+    if (curDoor?.thumbnail) return curDoor.thumbnail;
+    if (curTop?.thumbnail) return curTop.thumbnail;
+    if (curLayout?.thumbnail) return curLayout.thumbnail;
+    if (curHandle?.thumbnail) return curHandle.thumbnail;
     if (selectedDoor === "cfg-door-warm-cream") {
       return "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=80";
     }
@@ -151,10 +155,14 @@ export function KitchenConfigurator({
             <span>{language === "ar" ? "معاينة تقديرية للمطبخ المصمم خصيصًا" : "Photorealistic preview of your custom kitchen"}</span>
             <button
               onClick={() => {
-                setSelectedLayout("cfg-layout-l-shape");
-                setSelectedDoor("cfg-door-dark-oak");
-                setSelectedTop("cfg-top-calacatta-gold");
-                setSelectedHandle("cfg-handle-gola-gold");
+                const defLayout = layoutOpts.find((o) => o.isDefault) || layoutOpts[0];
+                const defDoor = doorOpts.find((o) => o.isDefault) || doorOpts[0];
+                const defTop = topOpts.find((o) => o.isDefault) || topOpts[0];
+                const defHandle = handleOpts.find((o) => o.isDefault) || handleOpts[0];
+                if (defLayout) setSelectedLayout(defLayout.id);
+                if (defDoor) setSelectedDoor(defDoor.id);
+                if (defTop) setSelectedTop(defTop.id);
+                if (defHandle) setSelectedHandle(defHandle.id);
               }}
               className="flex items-center gap-1 text-gold hover:underline"
             >

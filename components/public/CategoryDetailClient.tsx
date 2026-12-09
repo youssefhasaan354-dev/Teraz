@@ -86,9 +86,20 @@ export function CategoryDetailClient({
   return (
     <div className="space-y-16 pb-20">
       {matchedSequence ? (
-        <section className="-mt-16">
-          <ScrollVideoSection manifest={matchedSequence} priority={true} />
-        </section>
+        <>
+          <section className="-mt-16">
+            <ScrollVideoSection manifest={matchedSequence} priority={true} />
+          </section>
+
+          <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-espresso">
+              {localize(category.name)}
+            </h2>
+            <p className="prose-measure mx-auto text-sm sm:text-base text-taupe leading-relaxed">
+              {localize(category.description)}
+            </p>
+          </section>
+        </>
       ) : (
         <section className="relative min-h-[48vh] flex items-center justify-center bg-espresso text-cream overflow-hidden">
           <div className="absolute inset-0 z-0">

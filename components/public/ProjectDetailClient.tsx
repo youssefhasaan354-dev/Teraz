@@ -6,6 +6,7 @@ import Link from "next/link";
 import { MapPin, Clock, MessageCircle, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useSiteSettings } from "@/components/public/SiteSettingsProvider";
 import { getProjectBySlug } from "@/lib/firebase/firestore-service";
 import { Project } from "@/lib/types";
 import { BeforeAfter } from "@/components/motion/BeforeAfter";
@@ -21,6 +22,8 @@ export function ProjectDetailClient({
   initialProject: Project;
 }) {
   const { language, localize } = useLanguage();
+  const { settings } = useSiteSettings();
+  const waDigits = (settings.contact.whatsapp || "201005423809").replace(/\D/g, "");
   const [project, setProject] = useState<Project>(initialProject);
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
 
@@ -40,7 +43,7 @@ export function ProjectDetailClient({
     language === "ar"
       ? `السلام عليكم، لقد أعجبني مشروع: ${localize(project.title)} على موقع طراز. أود الاستفسار عن إمكانية تنفيذ تصميم مماثل لمساحتي وعمل مقايسة.`
       : `Hello TERAZ team, I admired your project: ${localize(project.title)}. I would like to inquire about commissioning a similar project for my space.`;
-  const waUrl = `https://wa.me/201005423809?text=${encodeURIComponent(whatsappMsg)}`;
+  const waUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(whatsappMsg)}`;
 
   return (
     <>

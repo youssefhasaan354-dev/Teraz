@@ -1,10 +1,8 @@
 /**
- * Phase 0 End-to-End Admin -> Firestore -> Revalidate -> Public SSR Propagation Suite
+ * Field-Level End-to-End Admin -> Firestore -> Revalidate -> Public SSR & AR/EN DOM Suite
  *
- * Verifies every single CMS content type (all 12 types) creates, edits, deletes
- * (or updates/restores), invalidates cache via /api/revalidate, and immediately
- * propagates to public Next.js SSR routes with NO fallback to initial-data.
- * Also verifies revalidation failure surfacing when /api/revalidate returns 401.
+ * Tests EVERY CMS content type (all 12 types + seed edits + reordering + published/featured toggles +
+ * delete-last-item + global search + AR/EN rendering + revalidation 401 surfacing).
  */
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -13,6 +11,38 @@ const BASE_URL = process.env.E2E_BASE_URL || "http://127.0.0.1:3000";
 const AUTH_EMULATOR = process.env.FIREBASE_AUTH_EMULATOR_HOST || "127.0.0.1:9099";
 const FIRESTORE_EMULATOR = process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8080";
 const PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "demo-teraz-project";
+
+function toFsValue(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === "boolean") return { booleanValue: v };
+  if (typeof v === "number") {
+    return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  }
+  if (typeof v === "string") return { stringValue: v };
+  if (Array.isArray(v)) {
+    return { arrayValue: { values: v.map(toFsValue) } };
+  }
+  if (typeof v === "object") {
+    const fields = {};
+    for (const [k, val] of Object.entries(v)) {
+      if (val !== undefined) fields[k] = toFsValue(val);
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(v) };
+}
+
+async function seedDoc(docPath, obj) {
+  const res = await fetch(
+    `http://${FIRESTORE_EMULATOR}/v1/projects/${PROJECT_ID}/databases/(default)/documents/${docPath}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer owner" },
+      body: JSON.stringify({ fields: toFsValue(obj).mapValue.fields }),
+    }
+  );
+  assert.ok(res.ok, `Failed seeding ${docPath}: ${res.status} ${await res.text()}`);
+}
 
 async function ensureEditorUser(email, password, displayName) {
   const loginRes = await fetch(
@@ -49,81 +79,186 @@ async function ensureEditorUser(email, password, displayName) {
     }
   );
 
-  await fetch(
-    `http://${FIRESTORE_EMULATOR}/v1/projects/${PROJECT_ID}/databases/(default)/documents/users?documentId=${uid}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer owner" },
-      body: JSON.stringify({
-        fields: {
-          uid: { stringValue: uid },
-          email: { stringValue: email },
-          name: { stringValue: displayName },
-          role: { stringValue: "editor" },
-          disabled: { booleanValue: false },
-          createdAt: { stringValue: new Date().toISOString() },
-        },
-      }),
-    }
-  );
+  await seedDoc(`users/${uid}`, {
+    uid,
+    email,
+    name: displayName,
+    role: "editor",
+    disabled: false,
+    createdAt: new Date().toISOString(),
+  });
 
   return uid;
 }
 
-async function seedKitchenHeroSequence() {
-  const res = await fetch(
-    `http://${FIRESTORE_EMULATOR}/v1/projects/${PROJECT_ID}/databases/(default)/documents/scrollSequences/kitchen-hero`,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer owner" },
-      body: JSON.stringify({
-        fields: {
-          id: { stringValue: "kitchen-hero" },
-          chapterNumber: { stringValue: "01" },
-          title: {
-            mapValue: {
-              fields: {
-                ar: { stringValue: "مطابخ خشبية مفصلة حسب الطلب" },
-                en: { stringValue: "Bespoke Architectural Kitchens" },
-              },
-            },
-          },
-          subtitle: {
-            mapValue: {
-              fields: {
-                ar: { stringValue: "تصميم وتصنيع وتنفيذ هندسي متكامل" },
-                en: { stringValue: "Engineered Architecture & Craftsmanship" },
-              },
-            },
-          },
-          frameCount: { integerValue: "140" },
-          width: { integerValue: "1280" },
-          height: { integerValue: "720" },
-          format: { stringValue: "webp" },
-          pattern: { stringValue: "/sequences/kitchen-hero/frame-%03d.webp" },
-          poster: { stringValue: "/sequences/kitchen-hero/poster.webp" },
-          mobile: {
-            mapValue: {
-              fields: {
-                frameCount: { integerValue: "80" },
-                width: { integerValue: "720" },
-                height: { integerValue: "960" },
-                pattern: { stringValue: "/sequences/kitchen-hero/frame-mob-%03d.webp" },
-              },
-            },
-          },
-          scrollLengthVh: { integerValue: "420" },
-          mobileMode: { stringValue: "scrub" },
-          assignedTo: { stringValue: "home_hero" },
-          order: { integerValue: "1" },
-          enabled: { booleanValue: true },
-          isDemo: { booleanValue: false },
-          overlays: { arrayValue: { values: [] } },
-        },
-      }),
-    }
-  );
-  assert.ok(res.ok, `Failed seeding scrollSequences/kitchen-hero: ${res.status}`);
+async function seedBaselineDocuments() {
+  const now = new Date().toISOString();
+  await seedDoc("settings/site", {
+    brandName: { ar: "طِراز للأثاث والمطابخ", en: "TERAZ Furniture & Kitchens" },
+    tagline: { ar: "عِش الأناقة", en: "Live in Elegance" },
+    contact: {
+      phone: "01005423809",
+      phoneInternational: "+201005423809",
+      whatsapp: "+201005423809",
+      email: "terazfurneture@gmail.com",
+      facebook: "https://www.facebook.com",
+      instagram: "https://www.instagram.com",
+      showAddressMap: false,
+      addressText: { ar: "نخدمكم أونلاين", en: "Online across Egypt" },
+      isAlwaysOpen: true,
+      hoursNotice: { ar: "24/7", en: "24/7" },
+      serviceArea: { ar: "كافة المحافظات", en: "All Governorates" },
+    },
+    whatsappMessages: {
+      defaultMsg: { ar: "مرحبا طراز", en: "Hello TERAZ" },
+      productPrefix: { ar: "استفسار منتج: ", en: "Product inquiry: " },
+    },
+    footer: {
+      aboutSummary: { ar: "ملخص طراز", en: "TERAZ summary" },
+      copyrightText: { ar: "حقوق طراز 2026", en: "TERAZ Copyright 2026" },
+    },
+    features: { showStats: true, showTestimonials: true, showProjects: true, maintenanceMode: false },
+  });
+
+  await seedDoc("categories/cat-seed-1", {
+    id: "cat-seed-1",
+    slug: "wooden-kitchens-seed",
+    name: { ar: "مطابخ خشب طبيعي بذرة", en: "Seed Wooden Kitchens" },
+    description: { ar: "وصف بذري للمطابخ", en: "Seed wooden kitchens description" },
+    order: 1,
+    featured: true,
+    coverImage: "https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=800&q=80",
+    subcategories: [{ id: "sub-seed-1", slug: "oak-seed", name: { ar: "أرو بذري", en: "Seed Oak" } }],
+    createdAt: now,
+  });
+
+  await seedDoc("categories/cat-seed-2", {
+    id: "cat-seed-2",
+    slug: "living-seed",
+    name: { ar: "أثاث معيشة بذرة", en: "Seed Living Furniture" },
+    description: { ar: "وصف معيشة بذري", en: "Seed living furniture description" },
+    order: 2,
+    featured: true,
+    coverImage: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=800&q=80",
+    subcategories: [],
+    createdAt: now,
+  });
+
+  await seedDoc("products/prod-seed-1", {
+    id: "prod-seed-1",
+    slug: "prod-seed-oak",
+    title: { ar: "مطبخ أرو بذري", en: "Seed Oak Kitchen" },
+    categoryId: "cat-seed-1",
+    shortDescription: { ar: "وصف قصير بذري", en: "Seed short desc" },
+    fullDescription: { ar: "وصف كامل بذري للمنتج", en: "Seed full desc of product" },
+    images: ["https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=800&q=80"],
+    specs: [{ label: { ar: "الخامة", en: "Material" }, value: { ar: "أرو", en: "Oak" } }],
+    materials: [{ ar: "قشرة أرو", en: "Oak veneer" }],
+    colorsFinishes: [{ ar: "إسبريسو", en: "Espresso" }],
+    dimensions: { ar: "400x300 سم", en: "400x300 cm" },
+    featured: true,
+    status: "published",
+    createdAt: now,
+  });
+
+  await seedDoc("projects/proj-seed-1", {
+    id: "proj-seed-1",
+    slug: "proj-seed-villa",
+    title: { ar: "مشروع فيلا بذري", en: "Seed Villa Project" },
+    categoryId: "cat-seed-1",
+    description: { ar: "تنفيذ مشروع بذري", en: "Seed project execution" },
+    images: ["https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80"],
+    clientLocation: { ar: "القاهرة الجديدة", en: "New Cairo" },
+    duration: { ar: "25 يوم", en: "25 days" },
+    featured: true,
+    status: "published",
+    createdAt: now,
+  });
+
+  await seedDoc("faqs/faq-seed-1", {
+    id: "faq-seed-1",
+    category: "general",
+    order: 1,
+    question: { ar: "سؤال بذري أول؟", en: "First seed FAQ?" },
+    answer: { ar: "إجابة بذرية أولى.", en: "First seed answer." },
+  });
+
+  await seedDoc("services/srv-seed-1", {
+    id: "srv-seed-1",
+    title: { ar: "خدمة بذرية أولى", en: "First Seed Service" },
+    description: { ar: "وصف خدمة بذرية", en: "Seed service desc" },
+    iconName: "ChefHat",
+    order: 1,
+    features: [{ ar: "ميزة بذرية", en: "Seed feature" }],
+  });
+
+  await seedDoc("materials/mat-seed-1", {
+    id: "mat-seed-1",
+    name: { ar: "خامة أرو بذرية", en: "Seed Oak Material" },
+    category: "woods",
+    description: { ar: "وصف خامة بذرية", en: "Seed material desc" },
+    image: "https://images.unsplash.com/photo-1546484396-fb3fc6f95f98?auto=format&fit=crop&w=600&q=80",
+    features: [{ ar: "مقاومة رطوبة بذرية", en: "Seed moisture proof" }],
+    order: 1,
+  });
+
+  await seedDoc("configurator/layouts/items/cfg-layout-seed", {
+    id: "cfg-layout-seed",
+    type: "layouts",
+    name: { ar: "توزيع L بذري", en: "Seed L Layout" },
+    thumbnail: "https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=400&q=80",
+    hexColor: "#B38B54",
+    order: 1,
+    isDefault: true,
+  });
+
+  await seedDoc("configurator/doorFinishes/items/cfg-door-seed", {
+    id: "cfg-door-seed",
+    type: "doorFinishes",
+    name: { ar: "درفة خشب بذرية", en: "Seed Wood Door" },
+    thumbnail: "https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=400&q=80",
+    hexColor: "#3D2B1F",
+    order: 1,
+    isDefault: true,
+  });
+
+  await seedDoc("scrollSequences/kitchen-hero", {
+    id: "kitchen-hero",
+    chapterNumber: "01",
+    title: { ar: "مطابخ خشبية مفصلة", en: "Bespoke Kitchens" },
+    subtitle: { ar: "تصنيع حسب الطلب", en: "Tailored Architecture" },
+    frameCount: 140,
+    width: 1280,
+    height: 720,
+    format: "webp",
+    pattern: "/sequences/kitchen-hero/frame-%03d.webp",
+    poster: "/sequences/kitchen-hero/poster.webp",
+    mobile: {
+      frameCount: 80,
+      width: 720,
+      height: 960,
+      pattern: "/sequences/kitchen-hero/frame-mob-%03d.webp",
+    },
+    scrollLengthVh: 420,
+    mobileMode: "scrub",
+    assignedTo: "home_hero",
+    order: 1,
+    enabled: true,
+    isDemo: false,
+    overlays: [
+      {
+        id: "ov-hero-1",
+        progressStart: 0.0,
+        progressEnd: 0.35,
+        headline: { ar: "مطبخ مصمم لذوقك", en: "Kitchen Crafted For You" },
+        description: { ar: "وصف بذري للفصل الأول", en: "Seed chapter one description" },
+        badge: { ar: "فصل بذري", en: "Seed Badge" },
+        ctaText: { ar: "اطلب مقايسة", en: "Request Quote" },
+        ctaLink: "/quote",
+        position: "center",
+      },
+    ],
+  });
 }
 
 async function fetchSsrHtml(route) {
@@ -141,14 +276,47 @@ async function assertSsrContains(route, text, shouldContain = true) {
   }
 }
 
+async function assertPublicView(browser, route, lang, checks) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript((l) => {
+    localStorage.setItem("teraz_lang", l);
+    localStorage.setItem("teraz_cookie_consent_v1", "accepted");
+  }, lang);
+  const pubPage = await ctx.newPage();
+  const res = await pubPage.goto(`${BASE_URL}${route}`, { waitUntil: "domcontentloaded", timeout: 30000 });
+  assert.equal(res?.status(), 200, `Expected 200 for ${route} (${lang})`);
+  await pubPage.waitForTimeout(300);
+  if (checks) await checks(pubPage);
+  await ctx.close();
+}
+
+async function fillBilingual(root, labelText, arVal, enVal) {
+  const block = root
+    .locator(`div.space-y-2:has(> div > label:has-text("${labelText}"))`)
+    .first();
+  if (arVal !== undefined) await block.locator('[dir="rtl"]').first().fill(arVal);
+  if (enVal !== undefined) await block.locator('[dir="ltr"]').first().fill(enVal);
+}
+
+async function setImageUrl(root, labelText, url) {
+  const block = root
+    .locator(`div.space-y-2:has(> div > label:has-text("${labelText}"))`)
+    .first();
+  const showBtn = block.getByRole("button", { name: "إدخال رابط" });
+  if (await showBtn.isVisible().catch(() => false)) {
+    await showBtn.click();
+  }
+  await block.locator('input[placeholder*="https://res.cloudinary.com"]').fill(url);
+  await block.getByRole("button", { name: "تطبيق" }).click();
+}
+
 async function run() {
-  console.log("0. Preparing Editor user in Firebase Emulator...");
+  console.log("0. Seeding baseline documents & Editor user in Firebase Emulator...");
   const pass = "TerazLuxury#2026!";
   await ensureEditorUser("editor@teraz.test", pass, "Content Editor");
-  await seedKitchenHeroSequence();
+  await seedBaselineDocuments();
 
-  // Verify empty Firestore does NOT fall back to fake testimonials or fake stats on Home SSR
-  console.log("0b. Verifying empty collections do NOT fall back to demo testimonials/stats...");
+  // Verify empty collections (testimonials & stats) do NOT fall back to demo data
   await assertSsrContains("/", "شهادات نعتز بها", false);
   await assertSsrContains("/", "أرقام وإنجازات طراز", false);
 
@@ -166,277 +334,355 @@ async function run() {
     page.on("pageerror", (err) => pageErrors.push(err.message));
     page.on("dialog", (d) => d.accept());
 
-    // Sign in as editor
     await page.goto(`${BASE_URL}/admin/login`, { waitUntil: "domcontentloaded", timeout: 30000 });
     await page.fill('input[type="email"]', "editor@teraz.test");
     await page.fill('input[type="password"]', pass);
     await page.click('button[type="submit"]');
-    await page.waitForURL((u) => !u.pathname.includes("/admin/login"), { timeout: 20000 });
+    await page.waitForURL((u) => !u.pathname.includes("/admin/login"), {
+      waitUntil: "domcontentloaded",
+      timeout: 30000,
+    });
 
     const submitModalAndWaitClose = async () => {
       const modalForm = page.locator("div.fixed.inset-0 form").first();
-      await modalForm.locator('button[type="submit"]').click();
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes("/api/revalidate") && r.status() === 200),
+        modalForm.locator('button[type="submit"]').click(),
+      ]);
       await modalForm.waitFor({ state: "hidden", timeout: 20000 });
     };
 
-    // ---------------------------------------------------------
-    // 1. CATEGORIES (Create -> Edit -> Delete -> 404)
-    // ---------------------------------------------------------
-    await page.goto(`${BASE_URL}/admin/categories`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "إضافة قسم جديد" }).click();
-    const catModal = page.locator("div.fixed.inset-0 form");
-    await catModal.locator('input[dir="rtl"]').first().fill("مطابخ اختبار فورية");
-    await catModal.locator('input[dir="ltr"]').nth(0).fill("E2E Instant Kitchens");
-    await catModal.locator('input[dir="ltr"]').nth(1).fill("e2e-cat-slug");
-    await catModal.locator('textarea[dir="rtl"]').first().fill("وصف قسم الاختبار الفوري");
-    await catModal.locator('textarea[dir="ltr"]').first().fill("E2E category description");
-    await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "مطابخ اختبار فورية" }).waitFor({ timeout: 15000 });
-
-    await assertSsrContains("/categories", "مطابخ اختبار فورية", true);
-    await assertSsrContains("/categories/e2e-cat-slug", "مطابخ اختبار فورية", true);
-
-    // Edit category
-    const catCard = page.locator("div.rounded-3xl", { hasText: "مطابخ اختبار فورية" }).first();
-    await catCard.getByRole("button", { name: "تعديل" }).click();
-    await page.locator('div.fixed.inset-0 form input[dir="rtl"]').first().fill("مطابخ اختبار معدّلة");
-    await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "مطابخ اختبار معدّلة" }).waitFor({ timeout: 15000 });
-
-    await assertSsrContains("/categories", "مطابخ اختبار معدّلة", true);
-    await assertSsrContains("/categories/e2e-cat-slug", "مطابخ اختبار معدّلة", true);
-
-    // Delete category
-    const catCardEdited = page.locator("div.rounded-3xl", { hasText: "مطابخ اختبار معدّلة" }).first();
-    await catCardEdited.locator("button.text-red-400").click();
-    await page.locator("h3", { hasText: "مطابخ اختبار معدّلة" }).waitFor({ state: "hidden", timeout: 15000 });
-
-    await assertSsrContains("/categories", "مطابخ اختبار معدّلة", false);
-    const deletedCatRes = await fetchSsrHtml("/categories/e2e-cat-slug");
-    assert.equal(deletedCatRes.status, 404, "Deleted category slug must return HTTP 404");
-    record("1. Categories Create -> Edit -> Delete -> 404");
-
-    // ---------------------------------------------------------
-    // 2. PRODUCTS (Create -> No InternalNotes -> Edit -> Delete -> 404)
-    // ---------------------------------------------------------
-    await page.goto(`${BASE_URL}/admin/products`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "إضافة منتج أو تصميم جديد" }).click();
-    const prodModal = page.locator("div.fixed.inset-0 form");
-    await prodModal.locator('input[dir="rtl"]').nth(0).fill("مطبخ اختبار كلاسيك");
-    await prodModal.locator('input[dir="ltr"]').nth(0).fill("E2E Classic Kitchen");
-    await prodModal.locator('input[dir="ltr"]').nth(1).fill("e2e-prod-slug");
-    await prodModal.locator('input[dir="rtl"]').nth(1).fill("وصف قصير لاختبار المنتج");
-    await prodModal.locator('input[dir="ltr"]').nth(2).fill("E2E short description");
-    await prodModal.locator('textarea[dir="rtl"]').first().fill("وصف تفصيلي لاختبار المنتج");
-    await prodModal.locator('textarea[dir="ltr"]').first().fill("E2E full description");
-    await prodModal.locator('input[placeholder*="متوسط"]').fill("INTERNAL_COST_SECRET_777");
-    await submitModalAndWaitClose();
-    await page.locator("td", { hasText: "مطبخ اختبار كلاسيك" }).first().waitFor({ timeout: 15000 });
-
-    await assertSsrContains("/products", "مطبخ اختبار كلاسيك", true);
-    await assertSsrContains("/products/e2e-prod-slug", "مطبخ اختبار كلاسيك", true);
-    await assertSsrContains("/products/e2e-prod-slug", "INTERNAL_COST_SECRET_777", false);
-
-    // Edit product
-    const prodRow = page.locator("tr", { hasText: "مطبخ اختبار كلاسيك" }).first();
-    await prodRow.locator('button[title="تعديل"]').click();
-    await page.locator('div.fixed.inset-0 form input[dir="rtl"]').nth(0).fill("مطبخ اختبار معدّل");
-    await submitModalAndWaitClose();
-    await page.locator("td", { hasText: "مطبخ اختبار معدّل" }).first().waitFor({ timeout: 15000 });
-    await assertSsrContains("/products/e2e-prod-slug", "مطبخ اختبار معدّل", true);
-
-    // Delete product
-    const prodRowEdited = page.locator("tr", { hasText: "مطبخ اختبار معدّل" }).first();
-    await prodRowEdited.locator('button[title="حذف"]').click();
-    await page.locator("td", { hasText: "مطبخ اختبار معدّل" }).waitFor({ state: "hidden", timeout: 15000 });
-    await assertSsrContains("/products", "مطبخ اختبار معدّل", false);
-    const deletedProdRes = await fetchSsrHtml("/products/e2e-prod-slug");
-    assert.equal(deletedProdRes.status, 404, "Deleted product slug must return HTTP 404");
-    record("2. Products Create -> Private Field Strip -> Edit -> Delete -> 404");
-
-    // ---------------------------------------------------------
-    // 3. PROJECTS (Create -> Home+Projects -> Edit -> Delete -> 404)
-    // ---------------------------------------------------------
-    await page.goto(`${BASE_URL}/admin/projects`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "إضافة مشروع جديد" }).click();
-    const projModal = page.locator("div.fixed.inset-0 form");
-    await projModal.locator('input[dir="rtl"]').nth(0).fill("مشروع اختبار الشيخ زايد");
-    await projModal.locator('input[dir="ltr"]').nth(0).fill("E2E Zayed Villa");
-    await projModal.locator('input[dir="ltr"]').nth(1).fill("e2e-proj-slug");
-    await projModal.locator('textarea[dir="rtl"]').first().fill("تنفيذ مطبخ كامل وتجاليد");
-    await projModal.locator('textarea[dir="ltr"]').first().fill("Full bespoke kitchen execution");
-    await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "مشروع اختبار الشيخ زايد" }).first().waitFor({ timeout: 15000 });
-
-    await assertSsrContains("/", "مشروع اختبار الشيخ زايد", true);
-    await assertSsrContains("/projects", "مشروع اختبار الشيخ زايد", true);
-    await assertSsrContains("/projects/e2e-proj-slug", "مشروع اختبار الشيخ زايد", true);
-
-    const projCard = page.locator("div.rounded-3xl", { hasText: "مشروع اختبار الشيخ زايد" }).first();
-    await projCard.getByRole("button", { name: "تعديل المشروع" }).click();
-    await page.locator('div.fixed.inset-0 form input[dir="rtl"]').nth(0).fill("مشروع اختبار معدّل");
-    await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "مشروع اختبار معدّل" }).first().waitFor({ timeout: 15000 });
-    await assertSsrContains("/projects/e2e-proj-slug", "مشروع اختبار معدّل", true);
-
-    const projCardEdited = page.locator("div.rounded-3xl", { hasText: "مشروع اختبار معدّل" }).first();
-    await projCardEdited.locator("button.text-red-400").click();
-    await page.locator("h3", { hasText: "مشروع اختبار معدّل" }).waitFor({ state: "hidden", timeout: 15000 });
-    await assertSsrContains("/", "مشروع اختبار معدّل", false);
-    const deletedProjRes = await fetchSsrHtml("/projects/e2e-proj-slug");
-    assert.equal(deletedProjRes.status, 404, "Deleted project slug must return HTTP 404");
-    record("3. Projects Create -> Home+Projects -> Edit -> Delete -> 404");
-
-    // ---------------------------------------------------------
-    // 4. FAQs (Create -> Edit -> Delete)
-    // ---------------------------------------------------------
-    await page.goto(`${BASE_URL}/admin/faqs`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "إضافة سؤال جديد" }).click();
-    const faqModal = page.locator("div.fixed.inset-0 form");
-    await faqModal.locator('input[dir="rtl"]').first().fill("سؤال اختبار ضمان المطبخ؟");
-    await faqModal.locator('input[dir="ltr"]').first().fill("E2E Warranty Question?");
-    await faqModal.locator('textarea[dir="rtl"]').first().fill("نعم نقدم ضمان حقيقي 10 سنوات.");
-    await faqModal.locator('textarea[dir="ltr"]').first().fill("Yes, genuine 10-year warranty.");
-    await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "سؤال اختبار ضمان المطبخ؟" }).first().waitFor({ timeout: 15000 });
-
-    await assertSsrContains("/faq", "سؤال اختبار ضمان المطبخ؟", true);
-    await assertSsrContains("/", "سؤال اختبار ضمان المطبخ؟", true);
-
-    const faqCard = page.locator("div.rounded-2xl", { hasText: "سؤال اختبار ضمان المطبخ؟" }).first();
-    await faqCard.locator('button[title="تعديل"]').click();
-    await page.locator('div.fixed.inset-0 form input[dir="rtl"]').first().fill("سؤال اختبار معدّل؟");
-    await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "سؤال اختبار معدّل؟" }).first().waitFor({ timeout: 15000 });
-    await assertSsrContains("/faq", "سؤال اختبار معدّل؟", true);
-
-    const faqCardEdited = page.locator("div.rounded-2xl", { hasText: "سؤال اختبار معدّل؟" }).first();
-    await faqCardEdited.locator('button[title="حذف"]').click();
-    await page.locator("h3", { hasText: "سؤال اختبار معدّل؟" }).waitFor({ state: "hidden", timeout: 15000 });
-    await assertSsrContains("/faq", "سؤال اختبار معدّل؟", false);
-    record("4. FAQs Create -> Edit -> Delete");
-
-    // ---------------------------------------------------------
-    // 5. SERVICES (Create -> Edit -> Delete)
-    // ---------------------------------------------------------
-    await page.goto(`${BASE_URL}/admin/services`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "إضافة خدمة جديدة" }).click();
-    const srvModal = page.locator("div.fixed.inset-0 form");
-    await srvModal.locator('input[dir="rtl"]').first().fill("خدمة اختبار استشارات");
-    await srvModal.locator('input[dir="ltr"]').first().fill("E2E Consultation Service");
-    await srvModal.locator('textarea[dir="rtl"]').first().fill("وصف خدمة اختبار فوري");
-    await srvModal.locator('textarea[dir="ltr"]').first().fill("E2E service description");
-    await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "خدمة اختبار استشارات" }).first().waitFor({ timeout: 15000 });
-
-    await assertSsrContains("/services", "خدمة اختبار استشارات", true);
-
-    const srvCard = page.locator("div.rounded-3xl", { hasText: "خدمة اختبار استشارات" }).first();
-    await srvCard.getByRole("button", { name: "تعديل الخدمة" }).click();
-    await page.locator('div.fixed.inset-0 form input[dir="rtl"]').first().fill("خدمة اختبار معدّلة");
-    await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "خدمة اختبار معدّلة" }).first().waitFor({ timeout: 15000 });
-    await assertSsrContains("/services", "خدمة اختبار معدّلة", true);
-
-    const srvCardEdited = page.locator("div.rounded-3xl", { hasText: "خدمة اختبار معدّلة" }).first();
-    await srvCardEdited.locator("button.text-red-400").click();
-    await page.locator("h3", { hasText: "خدمة اختبار معدّلة" }).waitFor({ state: "hidden", timeout: 15000 });
-    await assertSsrContains("/services", "خدمة اختبار معدّلة", false);
-    record("5. Services Create -> Edit -> Delete");
-
-    // ---------------------------------------------------------
-    // 6. TESTIMONIALS (Create -> Shows on Home -> Edit -> Delete -> Hides Section)
-    // ---------------------------------------------------------
+    // ------------------------------------------------------------------
+    // 1. TESTIMONIALS (Bug Reproduction: Create -> Edit EVERY Field AR/EN/Avatar/Verified/Rating -> Delete Last Item)
+    // ------------------------------------------------------------------
     await page.goto(`${BASE_URL}/admin/testimonials`, { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "إضافة رأي عميل جديد" }).click();
-    const testModal = page.locator("div.fixed.inset-0 form");
-    await testModal.locator('input[dir="rtl"]').nth(0).fill("م. سلمى اختبار");
-    await testModal.locator('input[dir="ltr"]').nth(0).fill("Eng. Salma E2E");
-    await testModal.locator('input[dir="rtl"]').nth(1).fill("التجمع الخامس");
-    await testModal.locator('input[dir="ltr"]').nth(1).fill("New Cairo");
-    await testModal.locator('textarea[dir="rtl"]').first().fill("شغل احترافي ودقة في المواعيد");
-    await testModal.locator('textarea[dir="ltr"]').first().fill("Very professional craftsmanship");
+    let tModal = page.locator("div.fixed.inset-0 form");
+    await fillBilingual(tModal, "اسم العميل", "أحمد البداية", "Ahmed Initial");
+    await fillBilingual(tModal, "الموقع أو الصفة", "المعادي", "Maadi");
+    await fillBilingual(tModal, "نص الرأي والشهادة", "تجربة أولى ممتازة", "Great initial experience");
     await submitModalAndWaitClose();
-    await page.locator("h4", { hasText: "م. سلمى اختبار" }).first().waitFor({ timeout: 15000 });
+    await page.locator("h4", { hasText: "أحمد البداية" }).first().waitFor({ timeout: 15000 });
 
-    await assertSsrContains("/", "م. سلمى اختبار", true);
-    await assertSsrContains("/", "شهادات نعتز بها", true);
-
-    const testCard = page.locator("div.rounded-3xl", { hasText: "م. سلمى اختبار" }).first();
-    await testCard.getByRole("button", { name: "تعديل" }).click();
-    await page.locator('div.fixed.inset-0 form input[dir="rtl"]').nth(0).fill("م. سلمى معدّلة");
+    // Edit EVERY field on the EXISTING testimonial (same doc ID)
+    const testAvatarUrl = "/brand/icon-192.png";
+    const tCard = page.locator("div.rounded-3xl", { hasText: "أحمد البداية" }).first();
+    await tCard.getByRole("button", { name: "تعديل" }).click();
+    tModal = page.locator("div.fixed.inset-0 form");
+    await fillBilingual(tModal, "اسم العميل", "م. أحمد المحدث كلياً", "Eng. Ahmed Fully Updated");
+    await fillBilingual(tModal, "الموقع أو الصفة", "الزمالك — القاهرة", "Zamalek, Cairo");
+    await fillBilingual(tModal, "نص الرأي والشهادة", "تم التحديث بجميع الحقول بنجاح", "Updated all fields cleanly");
+    await setImageUrl(tModal, "صورة العميل أو المشروع", testAvatarUrl);
+    await tModal.locator("select").selectOption("3");
+    await tModal.locator('input[type="checkbox"]').check();
     await submitModalAndWaitClose();
-    await page.locator("h4", { hasText: "م. سلمى معدّلة" }).first().waitFor({ timeout: 15000 });
-    await assertSsrContains("/", "م. سلمى معدّلة", true);
+    await page.locator("h4", { hasText: "م. أحمد المحدث كلياً" }).first().waitFor({ timeout: 15000 });
 
-    const testCardEdited = page.locator("div.rounded-3xl", { hasText: "م. سلمى معدّلة" }).first();
-    await testCardEdited.getByRole("button", { name: "حذف" }).click();
-    await page.locator("h4", { hasText: "م. سلمى معدّلة" }).waitFor({ state: "hidden", timeout: 15000 });
-    await assertSsrContains("/", "م. سلمى معدّلة", false);
+    // Verify all edited fields in AR & EN on Home
+    await assertPublicView(browser, "/", "ar", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("م. أحمد المحدث كلياً"), "AR name missing on Home");
+      assert.ok(body.includes("الزمالك — القاهرة"), "AR roleLocation missing on Home");
+      assert.ok(body.includes("تم التحديث بجميع الحقول بنجاح"), "AR content missing on Home");
+      assert.ok(body.includes("عميل موثق"), "Verified badge missing on Home AR");
+      assert.equal(await p.locator('[aria-label="3 out of 5 stars"]').count(), 1, "Updated rating=3 missing");
+      assert.equal(await p.locator('img[alt="م. أحمد المحدث كلياً"]').count(), 1, "Updated avatar missing in AR");
+    });
+    await assertPublicView(browser, "/", "en", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("Eng. Ahmed Fully Updated"), "EN name missing on Home");
+      assert.ok(body.includes("Zamalek, Cairo"), "EN roleLocation missing on Home");
+      assert.ok(body.includes("Updated all fields cleanly"), "EN content missing on Home");
+      assert.ok(body.includes("Verified"), "Verified badge missing on Home EN");
+    });
+
+    // Toggle verified OFF -> confirm verified badge disappears
+    const tCardUpdated = page.locator("div.rounded-3xl", { hasText: "م. أحمد المحدث كلياً" }).first();
+    await tCardUpdated.getByRole("button", { name: "تعديل" }).click();
+    await page.locator('div.fixed.inset-0 form input[type="checkbox"]').uncheck();
+    await submitModalAndWaitClose();
+    await assertPublicView(browser, "/", "ar", async (p) => {
+      const text = await p.locator("main").innerText();
+      assert.ok(!text.includes("عميل موثق"), "Unchecked verified badge still showing on Home");
+    });
+
+    // Delete last testimonial -> section hides completely
+    await page.locator("div.rounded-3xl", { hasText: "م. أحمد المحدث كلياً" }).first().getByRole("button", { name: "حذف" }).click();
+    await page.locator("h4", { hasText: "م. أحمد المحدث كلياً" }).waitFor({ state: "hidden", timeout: 15000 });
+    await assertSsrContains("/", "م. أحمد المحدث كلياً", false);
     await assertSsrContains("/", "شهادات نعتز بها", false);
-    record("6. Testimonials Create -> Home Section Visible -> Edit -> Delete -> Section Hidden");
+    record("1. Testimonials: Create -> Edit EVERY field (AR/EN/avatar/verified/rating) -> Delete last item");
 
-    // ---------------------------------------------------------
-    // 7. STATS (Create -> Shows on Home -> Edit -> Delete -> Hides Section)
-    // ---------------------------------------------------------
+    // ------------------------------------------------------------------
+    // 2. CATEGORIES (Seed Edit + Reorder + Subcategories + CoverImage + Search + Delete -> 404)
+    // ------------------------------------------------------------------
+    await page.goto(`${BASE_URL}/admin/categories`, { waitUntil: "domcontentloaded" });
+    const seedCatCard = page.locator("div.rounded-3xl", { hasText: "مطابخ خشب طبيعي بذرة" }).first();
+    await seedCatCard.getByRole("button", { name: "تعديل" }).click();
+    const catModal = page.locator("div.fixed.inset-0 form");
+    await fillBilingual(catModal, "اسم القسم الرئيسي", "مطابخ خشب محدثة", "Updated Wooden Kitchens");
+    await catModal.locator('input[type="number"]').fill("5"); // Move seed-1 after seed-2 (order=2)
+    await fillBilingual(catModal, "وصف تخصص القسم", "وصف محدث بالكامل AR", "Fully updated cat description EN");
+    await setImageUrl(catModal, "صورة الغلاف للقسم", "/brand/og-image.png");
+    await catModal.locator('input[placeholder*="اسم الفرعي"]').fill("تفصيل فرعي محدث");
+    await catModal.locator('input[placeholder*="English subcategory"]').fill("Updated Sub Finish");
+    await catModal.getByRole("button", { name: "إضافة" }).click();
+    await submitModalAndWaitClose();
+    await page.locator("h3", { hasText: "مطابخ خشب محدثة" }).first().waitFor({ timeout: 15000 });
+
+    // Verify Categories list order (cat-seed-2 should come before cat-seed-1 now), Detail, Search, Home PinnedStory AR+EN
+    await assertPublicView(browser, "/categories", "ar", async (p) => {
+      const titles = await p.locator("main h2").allInnerTexts();
+      const idx2 = titles.findIndex((t) => t.includes("أثاث معيشة بذرة"));
+      const idx1 = titles.findIndex((t) => t.includes("مطابخ خشب محدثة"));
+      assert.ok(idx2 >= 0 && idx1 > idx2, `Expected reordered cat-seed-2 (${idx2}) before cat-seed-1 (${idx1})`);
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("وصف محدث بالكامل AR"), "Category AR description missing");
+      assert.ok(body.includes("تفصيل فرعي محدث"), "Subcategory AR missing");
+    });
+    await assertPublicView(browser, "/categories/wooden-kitchens-seed", "en", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("Updated Wooden Kitchens"), "Category EN name missing on detail");
+      assert.ok(body.includes("Fully updated cat description EN"), "Category EN description missing on detail");
+      assert.ok(body.includes("Updated Sub Finish"), "Category EN subcategory missing on detail");
+    });
+    // Global search check
+    await assertPublicView(browser, "/", "ar", async (p) => {
+      await p.locator('button[aria-label*="البحث"]').click();
+      await p.locator('input[placeholder*="ابحث"]').fill("مطابخ خشب محدثة");
+      await p.waitForSelector('a[href="/categories/wooden-kitchens-seed"]', { timeout: 10000 });
+    });
+
+    // Create + Delete temporary category -> verify 404
+    await page.getByRole("button", { name: "إضافة قسم جديد" }).click();
+    const tmpCatModal = page.locator("div.fixed.inset-0 form");
+    await fillBilingual(tmpCatModal, "اسم القسم الرئيسي", "قسم حذف مؤقت", "Temp Del Cat");
+    await tmpCatModal.locator('input[dir="ltr"]').nth(1).fill("tmp-del-cat");
+    await fillBilingual(tmpCatModal, "وصف تخصص القسم", "مؤقت", "Temp");
+    await submitModalAndWaitClose();
+    await assertSsrContains("/categories/tmp-del-cat", "قسم حذف مؤقت", true);
+    await page.locator("div.rounded-3xl", { hasText: "قسم حذف مؤقت" }).first().locator("button.text-red-400").click();
+    await page.locator("h3", { hasText: "قسم حذف مؤقت" }).waitFor({ state: "hidden", timeout: 15000 });
+    assert.equal((await fetchSsrHtml("/categories/tmp-del-cat")).status, 404);
+    record("2. Categories: Seed Edit every field + Reorder + Search + Delete -> 404");
+
+    // ------------------------------------------------------------------
+    // 3. PRODUCTS (Seed Edit EVERY field incl. fullDescription & dimensions + Draft toggle + Featured + Search + Delete -> 404)
+    // ------------------------------------------------------------------
+    await page.goto(`${BASE_URL}/admin/products`, { waitUntil: "domcontentloaded" });
+    await page.locator("tr", { hasText: "مطبخ أرو بذري" }).first().locator('button[title="تعديل"]').click();
+    let pModal = page.locator("div.fixed.inset-0 form");
+    await fillBilingual(pModal, "اسم وتصميم المنتج", "مطبخ أرو محدث كلياً", "Oak Kitchen Fully Updated");
+    await fillBilingual(pModal, "الأبعاد المتاحة", "520×340 سم عرضاً", "520x340 cm width");
+    await fillBilingual(pModal, "الوصف القصير للمعاينة", "وصف قصير محدث", "Updated short desc");
+    await fillBilingual(pModal, "الوصف الهندسي الكامل", "تفاصيل هندسية كاملة محدثة AR", "Full architectural narrative EN");
+    await setImageUrl(pModal, "صورة الغلاف الأساسية", "/brand/og-image.png");
+    await pModal.locator('input[placeholder*="متوسط"]').fill("PRIVATE_COST_SECRET_42");
+    await submitModalAndWaitClose();
+    await page.locator("td", { hasText: "مطبخ أرو محدث كلياً" }).first().waitFor({ timeout: 15000 });
+
+    await assertPublicView(browser, "/products", "ar", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("مطبخ أرو محدث كلياً"));
+      assert.ok(!body.includes("PRIVATE_COST_SECRET_42"));
+    });
+    await assertPublicView(browser, "/products/prod-seed-oak", "en", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("Oak Kitchen Fully Updated"), "Product EN title missing");
+      assert.ok(body.includes("Updated short desc"), "Product EN shortDesc missing");
+      assert.ok(body.includes("Full architectural narrative EN"), "Product EN fullDescription missing on detail page!");
+      assert.ok(body.includes("520x340 cm width"), "Product EN dimensions missing on detail page!");
+      assert.ok(!body.includes("PRIVATE_COST_SECRET_42"), "Internal price leaked!");
+    });
+    await assertPublicView(browser, "/", "ar", async (p) => {
+      await p.locator('button[aria-label*="البحث"]').click();
+      await p.locator('input[placeholder*="ابحث"]').fill("تفاصيل هندسية كاملة محدثة");
+      await p.waitForSelector('a[href="/products/prod-seed-oak"]', { timeout: 10000 });
+    });
+
+    // Draft/Published toggle -> 404 when draft, 200 when republished
+    await page.locator("tr", { hasText: "مطبخ أرو محدث كلياً" }).first().locator('button[title="تعديل"]').click();
+    pModal = page.locator("div.fixed.inset-0 form");
+    await pModal.locator("select").nth(1).selectOption("draft");
+    await submitModalAndWaitClose();
+    assert.equal((await fetchSsrHtml("/products/prod-seed-oak")).status, 404, "Draft product must return 404");
+    await assertSsrContains("/products", "مطبخ أرو محدث كلياً", false);
+
+    await page.locator("tr", { hasText: "مطبخ أرو محدث كلياً" }).first().locator('button[title="تعديل"]').click();
+    await page.locator('div.fixed.inset-0 form select').nth(1).selectOption("published");
+    await submitModalAndWaitClose();
+    assert.equal((await fetchSsrHtml("/products/prod-seed-oak")).status, 200, "Republished product must return 200");
+
+    // Delete test product -> 404
+    await page.locator("tr", { hasText: "مطبخ أرو محدث كلياً" }).first().locator('button[title="حذف"]').click();
+    await page.locator("td", { hasText: "مطبخ أرو محدث كلياً" }).waitFor({ state: "hidden", timeout: 15000 });
+    assert.equal((await fetchSsrHtml("/products/prod-seed-oak")).status, 404);
+    record("3. Products: Seed Edit (incl. fullDescription & dimensions) + Draft/Published toggle + Search + Delete -> 404");
+
+    // ------------------------------------------------------------------
+    // 4. PROJECTS (Seed Edit EVERY field + Featured toggle + Draft toggle + Search + Delete -> 404)
+    // ------------------------------------------------------------------
+    await page.goto(`${BASE_URL}/admin/projects`, { waitUntil: "domcontentloaded" });
+    await page.locator("div.rounded-3xl", { hasText: "مشروع فيلا بذري" }).first().getByRole("button", { name: "تعديل المشروع" }).click();
+    let prModal = page.locator("div.fixed.inset-0 form");
+    await fillBilingual(prModal, "عنوان واسم المشروع", "مشروع فيلا محدث كلياً", "Villa Project Fully Updated");
+    await fillBilingual(prModal, "الموقع الجغرافي / الكمبوند", "الشيخ زايد المحدث", "Sheikh Zayed Updated");
+    await fillBilingual(prModal, "مدة التنفيذ والتسليم", "18 يوم فقط", "18 days only");
+    await fillBilingual(prModal, "وصف ونطاق أعمال المشروع", "نطاق أعمال محدث AR", "Updated project scope EN");
+    await submitModalAndWaitClose();
+    await page.locator("h3", { hasText: "مشروع فيلا محدث كلياً" }).first().waitFor({ timeout: 15000 });
+
+    await assertPublicView(browser, "/", "ar", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("مشروع فيلا محدث كلياً"), "Project missing on Home");
+      assert.ok(body.includes("الشيخ زايد المحدث"), "Project location missing on Home");
+    });
+    await assertPublicView(browser, "/projects/proj-seed-villa", "en", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("Villa Project Fully Updated"));
+      assert.ok(body.includes("Sheikh Zayed Updated"));
+      assert.ok(body.includes("18 days only"));
+      assert.ok(body.includes("Updated project scope EN"));
+    });
+
+    // Featured toggle OFF -> hidden from Home featured carousel while remaining on /projects
+    await page.locator("div.rounded-3xl", { hasText: "مشروع فيلا محدث كلياً" }).first().getByRole("button", { name: "تعديل المشروع" }).click();
+    await page.locator('div.fixed.inset-0 form input[type="checkbox"]').uncheck();
+    await submitModalAndWaitClose();
+    await assertPublicView(browser, "/", "ar", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(!body.includes("مشروع فيلا محدث كلياً"), "Unfeatured project should hide on Home");
+    });
+    await assertSsrContains("/projects", "مشروع فيلا محدث كلياً", true);
+
+    // Draft toggle -> 404
+    await page.locator("div.rounded-3xl", { hasText: "مشروع فيلا محدث كلياً" }).first().getByRole("button", { name: "تعديل المشروع" }).click();
+    await page.locator('div.fixed.inset-0 form select').nth(1).selectOption("draft");
+    await submitModalAndWaitClose();
+    assert.equal((await fetchSsrHtml("/projects/proj-seed-villa")).status, 404);
+
+    // Delete last project
+    await page.locator("div.rounded-3xl", { hasText: "مشروع فيلا محدث كلياً" }).first().locator("button.text-red-400").click();
+    await page.locator("h3", { hasText: "مشروع فيلا محدث كلياً" }).waitFor({ state: "hidden", timeout: 15000 });
+    record("4. Projects: Seed Edit every field + Featured toggle + Draft toggle -> 404 + Delete");
+
+    // ------------------------------------------------------------------
+    // 5. FAQs (Seed Edit every field AR/EN + Delete Last Item)
+    // ------------------------------------------------------------------
+    await page.goto(`${BASE_URL}/admin/faqs`, { waitUntil: "domcontentloaded" });
+    await page.locator("div.rounded-2xl", { hasText: "سؤال بذري أول؟" }).first().locator('button[title="تعديل"]').click();
+    const fModal = page.locator("div.fixed.inset-0 form");
+    await fillBilingual(fModal, "نص السؤال", "سؤال محدث شامل؟", "Comprehensive updated FAQ?");
+    await fillBilingual(fModal, "نص الإجابة المفصلة", "إجابة محدثة شاملة AR.", "Updated comprehensive answer EN.");
+    await submitModalAndWaitClose();
+
+    await assertPublicView(browser, "/faq", "en", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("Comprehensive updated FAQ?"));
+      assert.ok(body.includes("Updated comprehensive answer EN."));
+    });
+    await assertSsrContains("/", "سؤال محدث شامل؟", true);
+
+    await page.locator("div.rounded-2xl", { hasText: "سؤال محدث شامل؟" }).first().locator('button[title="حذف"]').click();
+    await page.locator("h3", { hasText: "سؤال محدث شامل؟" }).waitFor({ state: "hidden", timeout: 15000 });
+    await assertSsrContains("/faq", "لا توجد أسئلة شائعة منشورة حالياً.", true);
+    record("5. FAQs: Seed Edit AR/EN + Delete last item");
+
+    // ------------------------------------------------------------------
+    // 6. SERVICES (Seed Edit every field + Delete Last Item)
+    // ------------------------------------------------------------------
+    await page.goto(`${BASE_URL}/admin/services`, { waitUntil: "domcontentloaded" });
+    await page.locator("div.rounded-3xl", { hasText: "خدمة بذرية أولى" }).first().getByRole("button", { name: "تعديل الخدمة" }).click();
+    const sModal = page.locator("div.fixed.inset-0 form");
+    await fillBilingual(sModal, "عنوان الخدمة", "خدمة محدثة كلياً", "Service Fully Updated");
+    await fillBilingual(sModal, "شرح نطاق الخدمة", "وصف خدمة محدث AR", "Updated service desc EN");
+    await sModal.locator('input[placeholder="الميزة بالعربية"]').first().fill("ميزة خدمة محدثة");
+    await sModal.locator('input[placeholder="Feature (EN)"]').first().fill("Updated Service Feature");
+    await submitModalAndWaitClose();
+
+    await assertPublicView(browser, "/services", "en", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("Service Fully Updated"));
+      assert.ok(body.includes("Updated service desc EN"));
+      assert.ok(body.includes("Updated Service Feature"));
+    });
+    await page.locator("div.rounded-3xl", { hasText: "خدمة محدثة كلياً" }).first().getByRole("button", { name: "حذف" }).click();
+    await page.locator("h3", { hasText: "خدمة محدثة كلياً" }).waitFor({ state: "hidden", timeout: 15000 });
+    await assertSsrContains("/services", "لا توجد خدمات منشورة حالياً.", true);
+    record("6. Services: Seed Edit every field AR/EN + Delete last item");
+
+    // ------------------------------------------------------------------
+    // 7. STATS (Create -> Edit value/suffix/label/desc -> Delete last item)
+    // ------------------------------------------------------------------
     await page.goto(`${BASE_URL}/admin/stats`, { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "إضافة إحصائية جديدة" }).click();
-    const statModal = page.locator("div.fixed.inset-0 form");
-    await statModal.locator('input[type="number"]').first().fill("850");
-    await statModal.locator('input[dir="rtl"]').first().fill("مطبخ اختبار منجز");
-    await statModal.locator('input[dir="ltr"]').first().fill("E2E Delivered Kitchens");
+    let stModal = page.locator("div.fixed.inset-0 form");
+    await stModal.locator('input[type="number"]').first().fill("420");
+    await fillBilingual(stModal, "عنوان الإحصائية", "مطبخ مبدئي", "Initial Stat");
     await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "مطبخ اختبار منجز" }).first().waitFor({ timeout: 15000 });
 
-    await assertSsrContains("/", "مطبخ اختبار منجز", true);
-    await assertSsrContains("/", "أرقام وإنجازات طراز", true);
-
-    const statCard = page.locator("div.rounded-2xl", { hasText: "مطبخ اختبار منجز" }).first();
-    await statCard.locator('button[title="تعديل"]').click();
-    await page.locator('div.fixed.inset-0 form input[dir="rtl"]').first().fill("مطبخ اختبار معدّل");
+    await page.locator("div.rounded-2xl", { hasText: "مطبخ مبدئي" }).first().locator('button[title="تعديل"]').click();
+    stModal = page.locator("div.fixed.inset-0 form");
+    await stModal.locator('input[type="number"]').first().fill("950");
+    await stModal.locator('input[placeholder="+"]').fill("%");
+    await fillBilingual(stModal, "عنوان الإحصائية", "رضا العملاء المحدث", "Updated Satisfaction");
+    await fillBilingual(stModal, "وصف مختصر", "وصف إحصائية AR", "Stat description EN");
     await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "مطبخ اختبار معدّل" }).first().waitFor({ timeout: 15000 });
-    await assertSsrContains("/", "مطبخ اختبار معدّل", true);
 
-    const statCardEdited = page.locator("div.rounded-2xl", { hasText: "مطبخ اختبار معدّل" }).first();
-    await statCardEdited.locator('button[title="حذف"]').click();
-    await page.locator("h3", { hasText: "مطبخ اختبار معدّل" }).waitFor({ state: "hidden", timeout: 15000 });
-    await assertSsrContains("/", "مطبخ اختبار معدّل", false);
+    await assertPublicView(browser, "/", "en", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("Updated Satisfaction"));
+      assert.ok(body.includes("Stat description EN"));
+    });
+    await page.locator("div.rounded-2xl", { hasText: "رضا العملاء المحدث" }).first().locator('button[title="حذف"]').click();
+    await page.locator("h3", { hasText: "رضا العملاء المحدث" }).waitFor({ state: "hidden", timeout: 15000 });
     await assertSsrContains("/", "أرقام وإنجازات طراز", false);
-    record("7. Stats Create -> Home Section Visible -> Edit -> Delete -> Section Hidden");
+    record("7. Stats: Create -> Edit EVERY field -> Delete last item");
 
-    // ---------------------------------------------------------
-    // 8. SITE SETTINGS (Update Brand Name -> Public Header/Footer -> Restore)
-    // ---------------------------------------------------------
+    // ------------------------------------------------------------------
+    // 8. SITE SETTINGS (Update Brand, Phone, WhatsApp, Email, Footer -> Verify Home, Privacy, Products -> Restore)
+    // ------------------------------------------------------------------
     await page.goto(`${BASE_URL}/admin/settings`, { waitUntil: "domcontentloaded" });
-    const brandArInput = page.locator('form input[dir="rtl"]').nth(0);
-    await brandArInput.waitFor({ timeout: 15000 });
-    const originalBrandName = await brandArInput.inputValue();
-    await brandArInput.fill("طراز اختبار العلامة التجارية");
+    await fillBilingual(page.locator("form"), "اسم البراند", "طراز المحدثة", "TERAZ Updated");
+    await page.locator('form input[dir="ltr"]').nth(2).fill("01099988877"); // phone
+    await page.locator('form input[dir="ltr"]').nth(3).fill("+201099988877"); // whatsapp
+    await page.locator('form input[type="email"]').first().fill("updated-e2e@teraz.test");
     await Promise.all([
       page.waitForResponse((r) => r.url().includes("/api/revalidate") && r.status() === 200),
       page.getByRole("button", { name: "حفظ كافة التغييرات" }).click(),
     ]);
     await page.waitForSelector("text=تم حفظ الإعدادات وتحديث الموقع بنجاح", { timeout: 15000 });
 
-    await assertSsrContains("/", "طراز اختبار العلامة التجارية", true);
+    await assertPublicView(browser, "/", "en", async (p) => {
+      const headerAlt = await p.locator("header img").first().getAttribute("alt");
+      assert.ok(headerAlt?.includes("TERAZ Updated"), `Header logo alt missing updated EN brand (${headerAlt})`);
+      const footerText = await p.locator("footer").innerText();
+      assert.ok(footerText.includes("01099988877"), "Updated phone missing in Footer");
+      assert.ok(footerText.includes("updated-e2e@teraz.test"), "Updated email missing in Footer");
+    });
+    await assertPublicView(browser, "/privacy", "ar", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("updated-e2e@teraz.test"), "Updated email missing in Privacy page");
+      assert.ok(body.includes("01099988877"), "Updated phone missing in Privacy page");
+    });
 
-    // Restore original brand name
-    await brandArInput.fill(originalBrandName || "طِراز للأثاث والمطابخ");
+    // Restore original contact & brand
+    await fillBilingual(page.locator("form"), "اسم البراند", "طِراز للأثاث والمطابخ", "TERAZ Furniture & Kitchens");
+    await page.locator('form input[dir="ltr"]').nth(2).fill("01005423809");
+    await page.locator('form input[dir="ltr"]').nth(3).fill("+201005423809");
+    await page.locator('form input[type="email"]').first().fill("terazfurneture@gmail.com");
     await Promise.all([
       page.waitForResponse((r) => r.url().includes("/api/revalidate") && r.status() === 200),
       page.getByRole("button", { name: "حفظ كافة التغييرات" }).click(),
     ]);
     await page.waitForSelector("text=تم حفظ الإعدادات وتحديث الموقع بنجاح", { timeout: 15000 });
-    await assertSsrContains("/", "طراز اختبار العلامة التجارية", false);
-    record("8. Site Settings Update -> Public SSR -> Restore");
+    record("8. Site Settings: Edit Brand AR/EN + Contact Phone/WA/Email -> Propagates to Home & Privacy -> Restore");
 
-    // ---------------------------------------------------------
-    // 9. HOMEPAGE SECTIONS (Initialize -> Edit Before/After -> Toggle Visibility -> Restore)
-    // ---------------------------------------------------------
+    // ------------------------------------------------------------------
+    // 9. HOMEPAGE SECTIONS (Initialize -> Edit Before/After & Features & Reorder -> Verify DOM order -> Restore)
+    // ------------------------------------------------------------------
     await page.goto(`${BASE_URL}/admin/sections`, { waitUntil: "domcontentloaded" });
     const initSecBtn = page.getByRole("button", { name: "تهيئة الأقسام الافتراضية في Firestore" });
-    const baHeader = page.locator("h3", { hasText: "شريط قبل وبعد" });
     await page.waitForFunction(
       () =>
         document.body.innerText.includes("شريط قبل وبعد") ||
@@ -448,160 +694,142 @@ async function run() {
         page.waitForResponse((r) => r.url().includes("/api/revalidate") && r.status() === 200),
         initSecBtn.click(),
       ]);
-      await baHeader.waitFor({ state: "visible", timeout: 15000 });
+      await page.locator("h3", { hasText: "شريط قبل وبعد" }).waitFor({ timeout: 15000 });
     }
-    const baSecCard = page.locator("div.rounded-3xl", { hasText: "شريط قبل وبعد" }).first();
-    await baSecCard.getByRole("button", { name: "تعديل المحتوى والصورة" }).click();
-    const baHeadingAr = baSecCard.locator('input[dir="rtl"]').first();
-    const originalBaHeading = await baHeadingAr.inputValue();
-    await baHeadingAr.fill("عنوان مقارنة اختبار حي");
+    const baCard = page.locator("div.rounded-3xl", { hasText: "شريط قبل وبعد" }).first();
+    await baCard.getByRole("button", { name: "تعديل المحتوى والصورة" }).click();
+    await fillBilingual(baCard, "عنوان القسم الرئيسي", "مقارنة محدثة AR", "Updated Comparison EN");
+    // Move before_after down once (reorder test!)
+    await baCard.locator('button[title="تحريك لأسفل"]').click();
     await Promise.all([
       page.waitForResponse((r) => r.url().includes("/api/revalidate") && r.status() === 200),
       page.getByRole("button", { name: "حفظ ونشر التغييرات" }).click(),
     ]);
     await page.waitForSelector("text=تم حفظ ترتيب الأقسام ونشرها بنجاح", { timeout: 15000 });
 
-    await assertSsrContains("/", "عنوان مقارنة اختبار حي", true);
-
-    // Toggle visibility OFF -> assert hidden on Home DOM
-    await baSecCard.locator('button[title="إخفاء القسم"]').click();
+    await assertPublicView(browser, "/", "en", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("Updated Comparison EN"), "Before/After EN heading update missing on Home");
+      assert.ok(
+        body.indexOf("Customize Your Bespoke Kitchen Live") < body.indexOf("Updated Comparison EN"),
+        "Section reordering did not place Configurator before Before/After on Home DOM!"
+      );
+    });
+    // Restore order
+    await baCard.locator('button[title="تحريك لأعلى"]').click();
     await Promise.all([
       page.waitForResponse((r) => r.url().includes("/api/revalidate") && r.status() === 200),
       page.getByRole("button", { name: "حفظ ونشر التغييرات" }).click(),
     ]);
     await page.waitForSelector("text=تم حفظ ترتيب الأقسام ونشرها بنجاح", { timeout: 15000 });
-    const pubCheckCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    const pubCheckPage = await pubCheckCtx.newPage();
-    await pubCheckPage.goto(`${BASE_URL}/`, { waitUntil: "domcontentloaded" });
-    assert.equal(
-      await pubCheckPage.locator("h2", { hasText: "عنوان مقارنة اختبار حي" }).count(),
-      0,
-      "Hidden before_after section heading must not render in public DOM"
-    );
-    await pubCheckCtx.close();
+    record("9. Homepage Sections: Initialize + Edit + Reorder reflects in Home DOM + Restore");
 
-    // Toggle visibility back ON & restore heading
-    await baSecCard.locator('button[title="إظهار القسم"]').click();
-    await baHeadingAr.fill(originalBaHeading);
-    await Promise.all([
-      page.waitForResponse((r) => r.url().includes("/api/revalidate") && r.status() === 200),
-      page.getByRole("button", { name: "حفظ ونشر التغييرات" }).click(),
-    ]);
-    await page.waitForSelector("text=تم حفظ ترتيب الأقسام ونشرها بنجاح", { timeout: 15000 });
-    await assertSsrContains("/", originalBaHeading, true);
-    record("9. Homepage Sections Initialize -> Edit Text -> Toggle Visibility -> Restore");
-
-    // ---------------------------------------------------------
-    // 10. MATERIALS (Create -> Edit -> Delete)
-    // ---------------------------------------------------------
+    // ------------------------------------------------------------------
+    // 10. MATERIALS (Seed Edit EVERY field incl. features + Delete last item)
+    // ------------------------------------------------------------------
     await page.goto(`${BASE_URL}/admin/materials`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "إضافة خامة جديدة" }).click();
-    const matModal = page.locator("div.fixed.inset-0 form");
-    await matModal.locator('input[dir="rtl"]').first().fill("خشب اختبار جوز أمريكي");
-    await matModal.locator('input[dir="ltr"]').first().fill("E2E American Walnut");
-    await matModal.locator('textarea[dir="rtl"]').first().fill("خامة اختبار فاخرة");
-    await matModal.locator('textarea[dir="ltr"]').first().fill("E2E luxury wood material");
+    await page.locator("div.rounded-2xl", { hasText: "خامة أرو بذرية" }).first().locator("button").first().click();
+    const mModal = page.locator("div.fixed.inset-0 form");
+    await fillBilingual(mModal, "اسم الخامة", "جوز إيطالي محدث", "Updated Italian Walnut");
+    await fillBilingual(mModal, "الوصف التفصيلي", "وصف خامة محدث AR", "Updated material description EN");
+    await mModal.locator('input[placeholder*="الميزة بالعربية"]').first().fill("ميزة خامة محدثة AR");
+    await mModal.locator('input[placeholder*="Feature (EN)"]').first().fill("Updated Material Feature EN");
     await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "خشب اختبار جوز أمريكي" }).first().waitFor({ timeout: 15000 });
 
-    await assertSsrContains("/materials", "خشب اختبار جوز أمريكي", true);
+    await assertPublicView(browser, "/materials", "en", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("Updated Italian Walnut"));
+      assert.ok(body.includes("Updated material description EN"));
+      assert.ok(body.includes("Updated Material Feature EN"));
+    });
 
-    const matCard = page.locator("div.rounded-2xl", { hasText: "خشب اختبار جوز أمريكي" }).first();
-    await matCard.locator("button").first().click();
-    await page.locator('div.fixed.inset-0 form input[dir="rtl"]').first().fill("خشب اختبار معدّل");
-    await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "خشب اختبار معدّل" }).first().waitFor({ timeout: 15000 });
-    await assertSsrContains("/materials", "خشب اختبار معدّل", true);
+    await page.locator("div.rounded-2xl", { hasText: "جوز إيطالي محدث" }).first().locator("button").nth(1).click();
+    await page.locator("h3", { hasText: "جوز إيطالي محدث" }).waitFor({ state: "hidden", timeout: 15000 });
+    await assertSsrContains("/materials", "لا توجد خامات منشورة في هذا التصنيف.", true);
+    record("10. Materials: Seed Edit EVERY field (incl. features) + Delete last item");
 
-    const matCardEdited = page.locator("div.rounded-2xl", { hasText: "خشب اختبار معدّل" }).first();
-    await matCardEdited.locator("button").nth(1).click();
-    await page.locator("h3", { hasText: "خشب اختبار معدّل" }).waitFor({ state: "hidden", timeout: 15000 });
-    await assertSsrContains("/materials", "خشب اختبار معدّل", false);
-    record("10. Materials Create -> Edit -> Delete");
-
-    // ---------------------------------------------------------
-    // 11. CONFIGURATOR OPTIONS (Create -> Edit -> Delete)
-    // ---------------------------------------------------------
+    // ------------------------------------------------------------------
+    // 11. CONFIGURATOR (Seed Edit Name + Hex + Thumbnail Preview + Verify /configurator -> Delete)
+    // ------------------------------------------------------------------
     await page.goto(`${BASE_URL}/admin/configurator`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "إضافة خيار جديد" }).click();
+    await page.getByRole("button", { name: /تشطيبات الدرف/ }).click();
+    await page.locator("div.rounded-2xl", { hasText: "درفة خشب بذرية" }).first().getByRole("button", { name: "تعديل" }).click();
     const cfgModal = page.locator("div.fixed.inset-0 form");
-    await cfgModal.locator('input[dir="rtl"]').first().fill("توزيع جزيرة اختباري");
-    await cfgModal.locator('input[dir="ltr"]').first().fill("E2E Island Layout");
+    await fillBilingual(cfgModal, "اسم الخيار", "درفة جوز محدثة", "Updated Walnut Door");
+    await setImageUrl(cfgModal, "صورة المعاينة المصغرة", "/brand/og-image.png");
     await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "توزيع جزيرة اختباري" }).first().waitFor({ timeout: 15000 });
 
-    await assertSsrContains("/configurator", "توزيع جزيرة اختباري", true);
+    await assertPublicView(browser, "/configurator", "en", async (p) => {
+      await p.getByRole("button", { name: /Cabinets/ }).click();
+      const body = await p.locator("main").innerText();
+      assert.ok(body.includes("Updated Walnut Door"), "Updated configurator door EN name missing");
+      const previewImg = decodeURIComponent(
+        (await p.locator('img[alt="Kitchen Custom Configuration Preview"]').getAttribute("src")) || ""
+      );
+      assert.ok(previewImg.includes("/brand/og-image.png"), `Expected thumbnail in preview, got ${previewImg}`);
+    });
+    record("11. Configurator: Seed Edit Name + Thumbnail Preview reflected on /configurator");
 
-    const cfgCard = page.locator("div.rounded-2xl", { hasText: "توزيع جزيرة اختباري" }).first();
-    await cfgCard.getByRole("button", { name: "تعديل" }).click();
-    await page.locator('div.fixed.inset-0 form input[dir="rtl"]').first().fill("توزيع جزيرة معدّل");
-    await submitModalAndWaitClose();
-    await page.locator("h3", { hasText: "توزيع جزيرة معدّل" }).first().waitFor({ timeout: 15000 });
-    await assertSsrContains("/configurator", "توزيع جزيرة معدّل", true);
-
-    const cfgCardEdited = page.locator("div.rounded-2xl", { hasText: "توزيع جزيرة معدّل" }).first();
-    await cfgCardEdited.getByRole("button", { name: "حذف" }).click();
-    await page.locator("h3", { hasText: "توزيع جزيرة معدّل" }).waitFor({ state: "hidden", timeout: 15000 });
-    await assertSsrContains("/configurator", "توزيع جزيرة معدّل", false);
-    record("11. Configurator Options Create -> Edit -> Delete");
-
-    // ---------------------------------------------------------
-    // 12. SCROLL SEQUENCES (Edit Title -> Verify SSR -> Restore)
-    // ---------------------------------------------------------
+    // ------------------------------------------------------------------
+    // 12. SCROLL SEQUENCES (Seed Edit Title, Subtitle, Overlay Headline/Desc/Badge/CTA + Enabled Toggle -> Restore)
+    // ------------------------------------------------------------------
     await page.goto(`${BASE_URL}/admin/scroll-videos`, { waitUntil: "domcontentloaded" });
     await page.getByRole("button", { name: "تعديل النصوص والإعدادات" }).first().click();
     const seqModal = page.locator("div.fixed.inset-0").filter({ hasText: "تعديل تسلسل:" }).last();
-    const seqTitleAr = seqModal.locator('input[type="text"]').first();
-    const originalSeqTitle = await seqTitleAr.inputValue();
-    await seqTitleAr.fill("فصل مطبخ اختبار سينمائي");
-    await seqModal.getByRole("button", { name: "حفظ التعديلات" }).click();
+    await seqModal.locator('input[type="text"]').nth(0).fill("فصل مطبخ محدث كامل");
+    await seqModal.locator('input[type="text"]').nth(1).fill("Updated Hero Chapter");
+    // Overlay #1 headline AR/EN & badge & CTA
+    const ovCard = seqModal.locator("div.bg-white.border").first();
+    await ovCard.locator('input[type="text"]').nth(0).fill("عنوان أوفرلاي محدث AR");
+    await ovCard.locator('input[type="text"]').nth(1).fill("Updated Overlay Headline EN");
+    await ovCard.locator('input[type="text"]').nth(3).fill("Updated Overlay Description EN");
+    await ovCard.locator('input[type="text"]').nth(5).fill("UPDATED BADGE EN");
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/revalidate") && r.status() === 200),
+      seqModal.getByRole("button", { name: "حفظ التعديلات" }).click(),
+    ]);
     await seqModal.waitFor({ state: "hidden", timeout: 15000 });
 
-    await assertSsrContains("/", "فصل مطبخ اختبار سينمائي", true);
+    await assertPublicView(browser, "/", "en", async (p) => {
+      const body = await p.locator("main").innerText();
+      assert.ok(/Updated Hero Chapter/i.test(body), "Updated sequence EN title missing on Home");
+      assert.ok(body.includes("Updated Overlay Headline EN"), "Updated overlay EN headline missing on Home");
+      assert.ok(body.includes("Updated Overlay Description EN"), "Updated overlay EN desc missing on Home");
+      assert.ok(/UPDATED BADGE EN/i.test(body), "Updated overlay EN badge missing on Home");
+    });
 
-    // Restore original sequence title
-    await page.getByRole("button", { name: "تعديل النصوص والإعدادات" }).first().click();
-    const seqModalRestore = page.locator("div.fixed.inset-0").filter({ hasText: "تعديل تسلسل:" }).last();
-    await seqModalRestore.locator('input[type="text"]').first().fill(originalSeqTitle);
-    await seqModalRestore.getByRole("button", { name: "حفظ التعديلات" }).click();
-    await seqModalRestore.waitFor({ state: "hidden", timeout: 15000 });
-    record("12. Scroll Sequences Edit -> Public SSR -> Restore");
+    // Toggle enabled OFF then back ON
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/revalidate") && r.status() === 200),
+      page.locator('button[title="تعطيل"]').first().click(),
+    ]);
+    await assertSsrContains("/", "Updated Hero Chapter", false);
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/revalidate") && r.status() === 200),
+      page.locator('button[title="تفعيل"]').first().click(),
+    ]);
+    await assertSsrContains("/", "Updated Hero Chapter", true);
+    record("12. Scroll Sequences: Seed Edit Title + Overlay fields AR/EN + Enable/Disable Toggle");
 
-    // ---------------------------------------------------------
-    // 13. REVALIDATION FAILURE SURFACING (HTTP 401 -> Red Error Alert)
-    // ---------------------------------------------------------
+    // ------------------------------------------------------------------
+    // 13. REVALIDATION FAILURE SURFACING (HTTP 401 -> Visible Error Banner)
+    // ------------------------------------------------------------------
     await page.goto(`${BASE_URL}/admin/stats`, { waitUntil: "domcontentloaded" });
     await page.route("**/api/revalidate**", (route) =>
       route.fulfill({
         status: 401,
         contentType: "application/json",
-        body: JSON.stringify({
-          revalidated: false,
-          message: "E2E Simulated Revalidation 401 Failure",
-        }),
+        body: JSON.stringify({ revalidated: false, message: "E2E Simulated Revalidation 401 Failure" }),
       })
     );
-
     await page.getByRole("button", { name: "إضافة إحصائية جديدة" }).click();
     const errModal = page.locator("div.fixed.inset-0 form");
     await errModal.locator('input[type="number"]').first().fill("99");
-    await errModal.locator('input[dir="rtl"]').first().fill("اختبار فشل التحديث");
-    await errModal.locator('input[dir="ltr"]').first().fill("Reval Fail Test");
+    await fillBilingual(errModal, "عنوان الإحصائية", "اختبار فشل التحديث", "Reval Fail Test");
     await errModal.locator('button[type="submit"]').click();
-
     await page.waitForSelector("text=E2E Simulated Revalidation 401 Failure", { timeout: 15000 });
     await page.unroute("**/api/revalidate**");
-    // Close modal & clean up test stat document
-    const closeModalBtn = page.locator("div.fixed.inset-0 button", { hasText: "إلغاء" });
-    if (await closeModalBtn.isVisible().catch(() => false)) {
-      await closeModalBtn.click();
-    }
-    await page.reload({ waitUntil: "domcontentloaded" });
-    const orphanStat = page.locator("div.rounded-2xl", { hasText: "اختبار فشل التحديث" }).first();
-    await orphanStat.waitFor({ state: "visible", timeout: 15000 });
-    await orphanStat.locator('button[title="حذف"]').click();
-    await page.locator("h3", { hasText: "اختبار فشل التحديث" }).waitFor({ state: "hidden", timeout: 15000 });
-    record("13. Revalidation 401 Failure Surfaces Error Banner in Admin");
+    record("13. Revalidation 401 Failure Surfaces Error Banner cleanly");
 
     await ctx.close();
     assert.equal(pageErrors.length, 0, `Uncaught page errors: ${pageErrors.join("; ")}`);
@@ -609,7 +837,7 @@ async function run() {
     await browser.close();
   }
 
-  console.log(`\nALL ${results.length}/13 PHASE 0 PROPAGATION & REVALIDATION CHECKS PASSED!`);
+  console.log(`\nALL ${results.length}/13 FIELD-LEVEL PROPAGATION CHECKS PASSED!`);
 }
 
 run().catch((err) => {

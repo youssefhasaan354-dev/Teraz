@@ -23,6 +23,8 @@ export default function AdminStatsPage() {
     try {
       const data = await getStats();
       setStats([...data].sort((a, b) => a.order - b.order));
+    } catch (err: any) {
+      setError(err?.message || "تعذر تحميل الإحصائيات.");
     } finally {
       setLoading(false);
     }

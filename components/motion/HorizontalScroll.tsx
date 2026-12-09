@@ -5,14 +5,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, MapPin, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { Project } from "@/lib/types";
+import { PageSection, Project } from "@/lib/types";
 import { TiltCard } from "./TiltCard";
 
 interface HorizontalScrollProps {
   projects: Project[];
+  sectionData?: PageSection["data"];
 }
 
-export function HorizontalScroll({ projects }: HorizontalScrollProps) {
+export function HorizontalScroll({ projects, sectionData }: HorizontalScrollProps) {
   const { language, localize } = useLanguage();
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -29,10 +30,12 @@ export function HorizontalScroll({ projects }: HorizontalScrollProps) {
       <div className="flex items-center justify-between mb-8">
         <div>
           <span className="text-xs font-bold text-gold uppercase tracking-widest block mb-1">
-            {language === "ar" ? "معرض الإنجازات" : "Portfolio Showcase"}
+            {(sectionData?.subheading && localize(sectionData.subheading)) ||
+              (language === "ar" ? "معرض الإنجازات" : "Portfolio Showcase")}
           </span>
           <h2 className="text-2xl sm:text-3xl font-bold text-espresso">
-            {language === "ar" ? "أحدث المشاريع المنفذة على أرض الواقع" : "Recently Handed-Over Projects"}
+            {(sectionData?.heading && localize(sectionData.heading)) ||
+              (language === "ar" ? "أحدث المشاريع المنفذة على أرض الواقع" : "Recently Handed-Over Projects")}
           </h2>
         </div>
 

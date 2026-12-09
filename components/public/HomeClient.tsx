@@ -18,6 +18,7 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useSiteSettings } from "@/components/public/SiteSettingsProvider";
 import {
   getCategories,
   getProjects,
@@ -96,6 +97,8 @@ export function HomeClient({
   initialConfiguratorOptions,
 }: HomeClientProps) {
   const { language, localize } = useLanguage();
+  const { settings } = useSiteSettings();
+  const waDigits = (settings.contact.whatsapp || "201005423809").replace(/\D/g, "");
   const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [projects, setProjects] = useState<Project[]>(initialProjects);
   const [testimonials, setTestimonials] = useState<Testimonial[]>(initialTestimonials);
@@ -185,11 +188,64 @@ export function HomeClient({
   };
 
   const heroSec = getSec("hero");
+  const storySec = getSec("storytelling");
+  const projectsSec = getSec("projects");
   const beforeAfterSec = getSec("before_after");
   const configuratorSec = getSec("configurator");
+  const processSec = getSec("process");
+  const statsSec = getSec("stats");
+  const testimonialsSec = getSec("testimonials");
   const faqSec = getSec("faq");
   const ctaSec = getSec("cta");
   const featuresSec = getSec("features");
+
+  const featuredProjects = useMemo(
+    () => projects.filter((p) => p.featured !== false),
+    [projects]
+  );
+
+  const orderedSectionTypes = useMemo(() => {
+    const defaultOrder: PageSection["type"][] = [
+      "hero",
+      "features",
+      "storytelling",
+      "projects",
+      "before_after",
+      "configurator",
+      "process",
+      "stats",
+      "testimonials",
+      "faq",
+      "cta",
+    ];
+    if (!sections || sections.length === 0) return defaultOrder;
+    const sortedTypes = [...sections]
+      .sort((a, b) => (a.order || 0) - (b.order || 0))
+      .map((s) => s.type);
+    const seen = new Set<PageSection["type"]>();
+    const result: PageSection["type"][] = [];
+    // Keep hero first for LCP framing, then honor CMS section order
+    if (sortedTypes.includes("hero")) {
+      seen.add("hero");
+      result.push("hero");
+    } else {
+      seen.add("hero");
+      result.push("hero");
+    }
+    for (const t of sortedTypes) {
+      if (!seen.has(t)) {
+        seen.add(t);
+        result.push(t);
+      }
+    }
+    for (const t of defaultOrder) {
+      if (!seen.has(t)) {
+        seen.add(t);
+        result.push(t);
+      }
+    }
+    return result;
+  }, [sections]);
 
   const marqueeItems =
     language === "ar"
@@ -213,27 +269,25 @@ export function HomeClient({
           "Live in Elegance with TERAZ",
         ];
 
-  return (
-    <div className="space-y-24 sm:space-y-36">
-      {/* ============================================================ */}
-      {/* 1. SCROLL-DRIVEN HERO: CHAPTER 01 KITCHEN ORBIT (PRIORITY 1)  */}
-      {/* ============================================================ */}
-      {isSecVisible("hero") && kitchenSeq && (
-        <section className="-mt-20">
-          <ScrollVideoSection manifest={kitchenSeq} priority={true} />
-        </section>
-      )}
+  const renderSectionBlock = (secType: PageSection["type"]) => {
+    switch (secType) {
+      case "hero":
+        return (
+          <React.Fragment key="sec-hero">
+            {isSecVisible("hero") && kitchenSeq && (
+              <section className="-mt-20">
+                <ScrollVideoSection manifest={kitchenSeq} priority={true} />
+              </section>
+            )}
+            <Marquee items={marqueeItems} speed={32} />
+          </React.Fragment>
+        );
 
-      {/* ============================================================ */}
-      {/* 2. INFINITE MARQUEE STRIP                                    */}
-      {/* ============================================================ */}
-      <Marquee items={marqueeItems} speed={32} />
-
-      {/* ============================================================ */}
-      {/* 3. BRAND EDITORIAL INTRO & CRAFTSMANSHIP (SCRUB HIGHLIGHT)   */}
-      {/* ============================================================ */}
-      {isSecVisible("features") && (
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+      case "features":
+        return (
+          <React.Fragment key="sec-features">
+            {isSecVisible("features") && (
+              <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-6 space-y-6">
               <span className={`text-xs font-bold text-gold block ${language === "en" ? "uppercase tracking-widest" : ""}`}>
@@ -312,57 +366,53 @@ export function HomeClient({
             </Reveal>
           </div>
         </section>
-      )}
+            )}
+            <div className="max-w-4xl mx-auto px-4">
+              <LineDraw variant="arc" className="w-full h-8 opacity-60" />
+            </div>
+            {bedroomsSeq && (
+              <section className="relative">
+                <ScrollVideoSectionLazy manifest={bedroomsSeq} />
+              </section>
+            )}
+          </React.Fragment>
+        );
 
-      <div className="max-w-4xl mx-auto px-4">
-        <LineDraw variant="arc" className="w-full h-8 opacity-60" />
-      </div>
+      case "storytelling":
+        return (
+          <React.Fragment key="sec-storytelling">
+            {isSecVisible("storytelling") && categories.length > 0 && (
+              <section className="relative">
+                <PinnedStory categories={categories} sectionData={storySec?.data} />
+              </section>
+            )}
+            <div className="max-w-4xl mx-auto px-4">
+              <LineDraw variant="horizontal" className="w-full opacity-40" />
+            </div>
+          </React.Fragment>
+        );
 
-      {/* ============================================================ */}
-      {/* CHAPTER 02: MASTER BEDROOMS & DRESSING ROOMS                 */}
-      {/* ============================================================ */}
-      {bedroomsSeq && (
-        <section className="relative">
-          <ScrollVideoSectionLazy manifest={bedroomsSeq} />
-        </section>
-      )}
+      case "projects":
+        return (
+          <React.Fragment key="sec-projects">
+            {isSecVisible("projects") && featuredProjects.length > 0 && (
+              <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+                <HorizontalScroll projects={featuredProjects} sectionData={projectsSec?.data} />
+              </section>
+            )}
+            {livingSeq && (
+              <section className="relative">
+                <ScrollVideoSectionLazy manifest={livingSeq} />
+              </section>
+            )}
+          </React.Fragment>
+        );
 
-      {/* ============================================================ */}
-      {/* 4. PINNED STORYTELLING CATEGORIES                            */}
-      {/* ============================================================ */}
-      {isSecVisible("storytelling") && categories.length > 0 && (
-        <section className="relative">
-          <PinnedStory categories={categories} />
-        </section>
-      )}
-
-      <div className="max-w-4xl mx-auto px-4">
-        <LineDraw variant="horizontal" className="w-full opacity-40" />
-      </div>
-
-      {/* ============================================================ */}
-      {/* 5. FEATURED PROJECTS (HORIZONTAL SCROLL — HIDDEN WHEN EMPTY) */}
-      {/* ============================================================ */}
-      {isSecVisible("projects") && projects.length > 0 && (
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
-          <HorizontalScroll projects={projects} />
-        </section>
-      )}
-
-      {/* ============================================================ */}
-      {/* CHAPTER 03: LUXURY LIVING ROOMS & SALON FURNITURE            */}
-      {/* ============================================================ */}
-      {livingSeq && (
-        <section className="relative">
-          <ScrollVideoSectionLazy manifest={livingSeq} />
-        </section>
-      )}
-
-      {/* ============================================================ */}
-      {/* 6. BEFORE & AFTER TRANSFORMATION HIGHLIGHT                   */}
-      {/* ============================================================ */}
-      {isSecVisible("before_after") && (
-        <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+      case "before_after":
+        return (
+          <React.Fragment key="sec-before-after">
+            {isSecVisible("before_after") && (
+              <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center space-y-3 mb-8">
             <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
               {(beforeAfterSec?.data?.subheading && localize(beforeAfterSec.data.subheading)) ||
@@ -395,22 +445,20 @@ export function HomeClient({
             />
           </Reveal>
         </section>
-      )}
+            )}
+            {aluminumSeq && (
+              <section className="relative">
+                <ScrollVideoSectionLazy manifest={aluminumSeq} />
+              </section>
+            )}
+          </React.Fragment>
+        );
 
-      {/* ============================================================ */}
-      {/* CHAPTER 04: MODERN ALUMINUM & GLASS KITCHENS                 */}
-      {/* ============================================================ */}
-      {aluminumSeq && (
-        <section className="relative">
-          <ScrollVideoSectionLazy manifest={aluminumSeq} />
-        </section>
-      )}
-
-      {/* ============================================================ */}
-      {/* 7. INTERACTIVE KITCHEN CONFIGURATOR                          */}
-      {/* ============================================================ */}
-      {isSecVisible("configurator") && (
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+      case "configurator":
+        return (
+          <React.Fragment key="sec-configurator">
+            {isSecVisible("configurator") && (
+              <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center space-y-3 mb-10">
             <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
               {(configuratorSec?.data?.subheading && localize(configuratorSec.data.subheading)) ||
@@ -430,35 +478,36 @@ export function HomeClient({
 
           <KitchenConfigurator initialOptions={configuratorOptions} />
         </section>
-      )}
+            )}
+            {claddingSeq && (
+              <section className="relative">
+                <ScrollVideoSectionLazy manifest={claddingSeq} />
+              </section>
+            )}
+          </React.Fragment>
+        );
 
-      {/* ============================================================ */}
-      {/* CHAPTER 05: ARCHITECTURAL WALL CLADDING & CONCEALED DOORS     */}
-      {/* ============================================================ */}
-      {claddingSeq && (
-        <section className="relative">
-          <ScrollVideoSectionLazy manifest={claddingSeq} />
-        </section>
-      )}
-
-      {/* ============================================================ */}
-      {/* 8. OUR SEAMLESS PROCESS (WITH VERTICAL LINE DRAW)             */}
-      {/* ============================================================ */}
-      {isSecVisible("process") && (
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center space-y-3 mb-12">
-            <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
-              {language === "ar" ? "خطوات العمل المنظمة" : "Our Seamless Workflow"}
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-bold text-espresso">
-              {language === "ar" ? "من الفكرة إلى التسليم بأعلى معايير الإتقان" : "From Concept to Turnkey Handover"}
-            </h2>
-            <p className="text-sm text-taupe max-w-xl mx-auto">
-              {language === "ar"
-                ? "خطوات مدروسة تضمن لك دقة المقاسات وجمال التنفيذ بدون مفاجآت."
-                : "A transparent six-stage engineering journey ensuring precision, punctuality, and excellence."}
-            </p>
-          </div>
+      case "process":
+        return (
+          <React.Fragment key="sec-process">
+            {isSecVisible("process") && (
+              <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="text-center space-y-3 mb-12">
+                  <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
+                    {(processSec?.data?.subheading && localize(processSec.data.subheading)) ||
+                      (language === "ar" ? "خطوات العمل المنظمة" : "Our Seamless Workflow")}
+                  </span>
+                  <h2 className="text-3xl sm:text-4xl font-bold text-espresso">
+                    {(processSec?.data?.heading && localize(processSec.data.heading)) ||
+                      (language === "ar" ? "من الفكرة إلى التسليم بأعلى معايير الإتقان" : "From Concept to Turnkey Handover")}
+                  </h2>
+                  <p className="text-sm text-taupe max-w-xl mx-auto">
+                    {(processSec?.data?.body && localize(processSec.data.body)) ||
+                      (language === "ar"
+                        ? "خطوات مدروسة تضمن لك دقة المقاسات وجمال التنفيذ بدون مفاجآت."
+                        : "A transparent six-stage engineering journey ensuring precision, punctuality, and excellence.")}
+                  </p>
+                </div>
 
           <RevealStagger className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 relative">
             {[
@@ -541,128 +590,155 @@ export function HomeClient({
             })}
           </RevealStagger>
         </section>
-      )}
+            )}
+            {officeSeq && (
+              <section className="relative">
+                <ScrollVideoSectionLazy manifest={officeSeq} />
+              </section>
+            )}
+          </React.Fragment>
+        );
 
-      {/* ============================================================ */}
-      {/* CHAPTER 06: EXECUTIVE OFFICE SUITES & WORKSPACES             */}
-      {/* ============================================================ */}
-      {officeSeq && (
-        <section className="relative">
-          <ScrollVideoSectionLazy manifest={officeSeq} />
-        </section>
-      )}
-
-      {/* ============================================================ */}
-      {/* 9. STATS COUNTERS (HIDDEN WHEN EMPTY)                        */}
-      {/* ============================================================ */}
-      {isSecVisible("stats") && stats.length > 0 && (
-        <section className="bg-espresso text-cream py-16 border-y border-gold/30 relative overflow-hidden">
-          <h2 className="sr-only">
-            {language === "ar" ? "أرقام وإنجازات طراز" : "Key Milestones & Numbers"}
-          </h2>
-          <div className="absolute inset-0 bg-gold/5 pointer-events-none" />
-          <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-              {stats.map((s) => (
-                <div key={s.id} className="space-y-2">
-                  <div className="text-4xl sm:text-5xl font-bold font-serif text-gold-light">
-                    <Counter to={s.value} suffix={s.suffix} />
+      case "stats":
+        return isSecVisible("stats") && settings.features?.showStats !== false && stats.length > 0 ? (
+          <section key="sec-stats" className="bg-espresso text-cream py-16 border-y border-gold/30 relative overflow-hidden">
+            <h2 className="sr-only">
+              {(statsSec?.data?.heading && localize(statsSec.data.heading)) ||
+                (language === "ar" ? "أرقام وإنجازات طراز" : "Key Milestones & Numbers")}
+            </h2>
+            <div className="absolute inset-0 bg-gold/5 pointer-events-none" />
+            <div className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+                {stats.map((s) => (
+                  <div key={s.id} className="space-y-2">
+                    <div className="text-4xl sm:text-5xl font-bold font-serif text-gold-light">
+                      <Counter to={s.value} suffix={s.suffix} />
+                    </div>
+                    <h3 className="text-xs sm:text-sm font-bold text-cream">{localize(s.label)}</h3>
+                    {s.description && (
+                      <p className="text-xs text-cream/85 max-w-[200px] mx-auto leading-relaxed">
+                        {localize(s.description)}
+                      </p>
+                    )}
                   </div>
-                  <h3 className="text-xs sm:text-sm font-bold text-cream">{localize(s.label)}</h3>
-                  {s.description && (
-                    <p className="text-xs text-cream/85 max-w-[200px] mx-auto leading-relaxed">
-                      {localize(s.description)}
-                    </p>
-                  )}
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
-      )}
+          </section>
+        ) : null;
 
-      {/* ============================================================ */}
-      {/* 10. CLIENT TESTIMONIALS (HIDDEN WHEN EMPTY)                  */}
-      {/* ============================================================ */}
-      {isSecVisible("testimonials") && testimonials.length > 0 && (
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-12">
-            <div className="text-center sm:text-start space-y-2">
+      case "testimonials":
+        return isSecVisible("testimonials") && settings.features?.showTestimonials !== false && testimonials.length > 0 ? (
+          <section key="sec-testimonials" className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-12">
+              <div className="text-center sm:text-start space-y-2">
+                <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
+                  {(testimonialsSec?.data?.subheading && localize(testimonialsSec.data.subheading)) ||
+                    (language === "ar" ? "شهادات نعتز بها" : "Client Voices")}
+                </span>
+                <h2 className="text-3xl font-bold text-espresso">
+                  {(testimonialsSec?.data?.heading && localize(testimonialsSec.data.heading)) ||
+                    (language === "ar" ? "ماذا يقول عملاؤنا عن تجربتهم مع طراز؟" : "Trusted by Discerning Homeowners & Designers")}
+                </h2>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() =>
+                    setActiveTestimonial((prev) => (prev > 0 ? prev - 1 : testimonials.length - 1))
+                  }
+                  aria-label={language === "ar" ? "الشهادة السابقة" : "Previous Testimonial"}
+                  className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border border-gold/40 flex items-center justify-center text-espresso hover:bg-gold hover:text-white transition-all shadow-sm active:scale-95"
+                >
+                  {language === "ar" ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
+                </button>
+                <button
+                  onClick={() =>
+                    setActiveTestimonial((prev) => (prev < testimonials.length - 1 ? prev + 1 : 0))
+                  }
+                  aria-label={language === "ar" ? "الشهادة التالية" : "Next Testimonial"}
+                  className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border border-gold/40 flex items-center justify-center text-espresso hover:bg-gold hover:text-white transition-all shadow-sm active:scale-95"
+                >
+                  {language === "ar" ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+                </button>
+              </div>
+            </div>
+
+            <RevealStagger className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {testimonials.map((t, idx) => {
+                const safeRating = Math.max(1, Math.min(5, Math.round(Number(t.rating) || 5)));
+                return (
+                  <Reveal key={t.id} staggerIndex={idx} variant="up" className="h-full">
+                    <TiltCard maxTilt={4} className="h-full">
+                      <div
+                        className={`p-6 rounded-2xl bg-cream-dark/60 border transition-all duration-300 flex flex-col justify-between space-y-4 h-full ${
+                          idx === activeTestimonial
+                            ? "border-gold shadow-xl scale-[1.02]"
+                            : "border-gold/25 hover:border-gold"
+                        }`}
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <div
+                              className="flex text-gold text-sm"
+                              aria-label={`${safeRating} out of 5 stars`}
+                            >
+                              {"★".repeat(safeRating)}
+                            </div>
+                            {t.verified && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gold/15 border border-gold/30 text-[10px] font-bold text-espresso shrink-0">
+                                <ShieldCheck className="w-3 h-3 text-gold" />
+                                <span>{language === "ar" ? "عميل موثق" : "Verified"}</span>
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-espresso/90 leading-relaxed italic">
+                            &ldquo;{localize(t.content)}&rdquo;
+                          </p>
+                        </div>
+
+                        <div className="pt-3 border-t border-gold/15 flex items-center gap-3">
+                          {t.avatar && (
+                            <div className="relative w-10 h-10 rounded-full overflow-hidden border border-gold/40 shrink-0 bg-espresso/10">
+                              <Image
+                                src={t.avatar}
+                                alt={localize(t.name)}
+                                fill
+                                sizes="40px"
+                                className="object-cover"
+                              />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <h3 className="text-xs font-bold text-espresso truncate">{localize(t.name)}</h3>
+                            <span className="text-[11px] text-taupe block truncate">{localize(t.roleLocation)}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </TiltCard>
+                  </Reveal>
+                );
+              })}
+            </RevealStagger>
+          </section>
+        ) : null;
+
+      case "faq":
+        return isSecVisible("faq") && faqs.length > 0 ? (
+          <section key="sec-faq" className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center space-y-3 mb-10">
               <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
-                {language === "ar" ? "شهادات نعتز بها" : "Client Voices"}
+                {(faqSec?.data?.subheading && localize(faqSec.data.subheading)) ||
+                  (language === "ar" ? "الأسئلة الشائعة" : "Frequently Asked Questions")}
               </span>
               <h2 className="text-3xl font-bold text-espresso">
-                {language === "ar" ? "ماذا يقول عملاؤنا عن تجربتهم مع طراز؟" : "Trusted by Discerning Homeowners & Designers"}
+                {(faqSec?.data?.heading && localize(faqSec.data.heading)) ||
+                  (language === "ar" ? "إجابات واضحة لكل ما يدور بذهنك" : "Everything You Need to Know")}
               </h2>
+              {faqSec?.data?.body && localize(faqSec.data.body) && (
+                <p className="text-sm text-taupe max-w-xl mx-auto">{localize(faqSec.data.body)}</p>
+              )}
             </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() =>
-                  setActiveTestimonial((prev) => (prev > 0 ? prev - 1 : testimonials.length - 1))
-                }
-                aria-label={language === "ar" ? "الشهادة السابقة" : "Previous Testimonial"}
-                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border border-gold/40 flex items-center justify-center text-espresso hover:bg-gold hover:text-white transition-all shadow-sm active:scale-95"
-              >
-                {language === "ar" ? <ChevronRight className="w-5 h-5" /> : <ChevronLeft className="w-5 h-5" />}
-              </button>
-              <button
-                onClick={() =>
-                  setActiveTestimonial((prev) => (prev < testimonials.length - 1 ? prev + 1 : 0))
-                }
-                aria-label={language === "ar" ? "الشهادة التالية" : "Next Testimonial"}
-                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full border border-gold/40 flex items-center justify-center text-espresso hover:bg-gold hover:text-white transition-all shadow-sm active:scale-95"
-              >
-                {language === "ar" ? <ChevronLeft className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
-              </button>
-            </div>
-          </div>
-
-          <RevealStagger className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {testimonials.map((t, idx) => (
-              <Reveal key={t.id} staggerIndex={idx} variant="up" className="h-full">
-                <TiltCard maxTilt={4} className="h-full">
-                  <div
-                    className={`p-6 rounded-2xl bg-cream-dark/60 border transition-all duration-300 flex flex-col justify-between space-y-4 h-full ${
-                      idx === activeTestimonial
-                        ? "border-gold shadow-xl scale-[1.02]"
-                        : "border-gold/25 hover:border-gold"
-                    }`}
-                  >
-                    <div className="space-y-3">
-                      <div className="flex text-gold text-sm">{"★".repeat(t.rating)}</div>
-                      <p className="text-xs text-espresso/90 leading-relaxed italic">
-                        &ldquo;{localize(t.content)}&rdquo;
-                      </p>
-                    </div>
-
-                    <div className="pt-3 border-t border-gold/15">
-                      <h3 className="text-xs font-bold text-espresso">{localize(t.name)}</h3>
-                      <span className="text-[11px] text-taupe block">{localize(t.roleLocation)}</span>
-                    </div>
-                  </div>
-                </TiltCard>
-              </Reveal>
-            ))}
-          </RevealStagger>
-        </section>
-      )}
-
-      {/* ============================================================ */}
-      {/* 11. FAQ ACCORDION                                            */}
-      {/* ============================================================ */}
-      {isSecVisible("faq") && faqs.length > 0 && (
-        <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center space-y-3 mb-10">
-            <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
-              {(faqSec?.data?.subheading && localize(faqSec.data.subheading)) ||
-                (language === "ar" ? "الأسئلة الشائعة" : "Frequently Asked Questions")}
-            </span>
-            <h2 className="text-3xl font-bold text-espresso">
-              {(faqSec?.data?.heading && localize(faqSec.data.heading)) ||
-                (language === "ar" ? "إجابات واضحة لكل ما يدور بذهنك" : "Everything You Need to Know")}
-            </h2>
-          </div>
 
           <RevealStagger className="space-y-3">
             {faqs.map((faq, idx) => {
@@ -696,13 +772,11 @@ export function HomeClient({
             })}
           </RevealStagger>
         </section>
-      )}
+        ) : null;
 
-      {/* ============================================================ */}
-      {/* 12. FINAL CTA BANNER (PARALLAX + PULSE)                     */}
-      {/* ============================================================ */}
-      {isSecVisible("cta") && (
-        <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 pb-12">
+      case "cta":
+        return isSecVisible("cta") ? (
+          <section key="sec-cta" className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 pb-12">
           <Reveal
             variant="clip"
             className="relative rounded-3xl overflow-hidden bg-espresso text-cream p-8 sm:p-14 lg:p-16 border border-gold/40 shadow-2xl text-center space-y-6"
@@ -764,7 +838,7 @@ export function HomeClient({
 
                 <Magnetic strength={0.3}>
                   <a
-                    href="https://wa.me/201005423809"
+                    href={`https://wa.me/${waDigits}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-6 py-3.5 rounded-full bg-[#25D366] text-white font-bold text-xs flex items-center gap-2 hover:bg-green-600 transition-colors shadow-lg active:scale-95"
@@ -777,7 +851,16 @@ export function HomeClient({
             </div>
           </Reveal>
         </section>
-      )}
+        ) : null;
+
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="space-y-24 sm:space-y-36">
+      {orderedSectionTypes.map((secType) => renderSectionBlock(secType))}
     </div>
   );
 }

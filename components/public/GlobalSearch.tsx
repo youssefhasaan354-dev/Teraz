@@ -22,9 +22,9 @@ export function GlobalSearch({ isOpen, onClose }: GlobalSearchProps) {
 
   useEffect(() => {
     if (isOpen) {
-      getProducts().then(setProducts);
-      getProjects().then(setProjects);
-      getCategories().then(setCategories);
+      getProducts().then(setProducts).catch(() => {});
+      getProjects().then(setProjects).catch(() => {});
+      getCategories().then(setCategories).catch(() => {});
     }
   }, [isOpen]);
 
@@ -48,7 +48,8 @@ export function GlobalSearch({ isOpen, onClose }: GlobalSearchProps) {
     ? products.filter(
         (p) =>
           localize(p.title).toLowerCase().includes(q) ||
-          localize(p.shortDescription).toLowerCase().includes(q)
+          localize(p.shortDescription).toLowerCase().includes(q) ||
+          localize(p.fullDescription).toLowerCase().includes(q)
       )
     : [];
 

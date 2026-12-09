@@ -32,8 +32,10 @@ export function Header() {
   }, [serverCategories]);
 
   useEffect(() => {
-    getCategories().then(setCategories);
+    getCategories().then(setCategories).catch(() => {});
+  }, []);
 
+  useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
       setIsScrolled(currentScrollY > 20);

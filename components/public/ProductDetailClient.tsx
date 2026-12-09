@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useSiteSettings } from "@/components/public/SiteSettingsProvider";
 import { getProductBySlug, getProducts, getCategories } from "@/lib/firebase/firestore-service";
 import { Product, Category } from "@/lib/types";
 import { Reveal, RevealStagger } from "@/components/motion/Reveal";
@@ -32,6 +33,7 @@ export function ProductDetailClient({
   initialRelated: Product[];
 }) {
   const { language, localize } = useLanguage();
+  const { settings } = useSiteSettings();
   const [product, setProduct] = useState<Product>(initialProduct);
   const [category, setCategory] = useState<Category | null>(initialCategory);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>(initialRelated);
@@ -60,11 +62,14 @@ export function ProductDetailClient({
   }, [slug]);
 
   const currentUrl = typeof window !== "undefined" ? window.location.href : "";
-  const whatsappMsg =
-    language === "ar"
-      ? `السلام عليكم، أنا مهتم بـ: ${localize(product.title)} من خلال موقع طراز للأثاث. أود الاستفسار والحصول على عرض سعر ومقايسة. الرابط: ${currentUrl} 🌿`
-      : `Hello TERAZ team, I am interested in: ${localize(product.title)} on your website. Could you provide details and a custom quote? Link: ${currentUrl}`;
-  const whatsappUrl = `https://wa.me/201005423809?text=${encodeURIComponent(whatsappMsg)}`;
+  const waDigits = (settings.contact.whatsapp || "201005423809").replace(/\D/g, "");
+  const prefix = localize(settings.whatsappMessages?.productPrefix);
+  const whatsappMsg = prefix
+    ? `${prefix}${localize(product.title)} (${currentUrl})`
+    : language === "ar"
+    ? `السلام عليكم، أنا مهتم بـ: ${localize(product.title)} من خلال موقع طراز للأثاث. أود الاستفسار والحصول على عرض سعر ومقايسة. الرابط: ${currentUrl} 🌿`
+    : `Hello TERAZ team, I am interested in: ${localize(product.title)} on your website. Could you provide details and a custom quote? Link: ${currentUrl}`;
+  const whatsappUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(whatsappMsg)}`;
 
   const handleShare = () => {
     if (navigator.clipboard) {
@@ -189,6 +194,14 @@ export function ProductDetailClient({
             <p className="prose-measure text-sm sm:text-base text-taupe leading-relaxed">
               {localize(product.shortDescription)}
             </p>
+
+            {product.fullDescription && localize(product.fullDescription) && (
+              <div className="pt-2 border-t border-gold/15">
+                <p className="prose-measure text-xs sm:text-sm text-espresso/90 leading-relaxed whitespace-pre-line">
+                  {localize(product.fullDescription)}
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="p-6 rounded-2xl bg-cream-dark/50 border border-gold/30 space-y-4">
@@ -219,6 +232,26 @@ export function ProductDetailClient({
                     <span className="leading-relaxed">{localize(mat)}</span>
                   </div>
                 ))
+              )}
+              {product.dimensions && localize(product.dimensions) && (
+                <div className="flex items-center justify-between text-xs text-espresso border-b border-gold/10 pb-2">
+                  <span className="font-semibold text-espresso">
+                    {language === "ar" ? "الأبعاد المتاحة" : "Dimensions"}
+                  </span>
+                  <span className="text-taupe">{localize(product.dimensions)}</span>
+                </div>
+              )}
+              {product.colorsFinishes && product.colorsFinishes.length > 0 && (
+                <div className="pt-1 flex flex-wrap gap-1.5">
+                  {product.colorsFinishes.map((cf, cIdx) => (
+                    <span
+                      key={cIdx}
+                      className="text-[11px] px-2.5 py-0.5 rounded-full bg-cream border border-gold/25 text-espresso"
+                    >
+                      {localize(cf)}
+                    </span>
+                  ))}
+                </div>
               )}
             </div>
 

@@ -20,8 +20,12 @@ export default function AdminConfiguratorPage() {
   }, []);
 
   const loadOptions = async () => {
-    const res = await getConfiguratorOptions();
-    setOptions(res);
+    try {
+      const res = await getConfiguratorOptions();
+      setOptions(res);
+    } catch (err: any) {
+      setError(err?.message || "تعذر تحميل خيارات المحاكي.");
+    }
   };
 
   const filtered = options.filter((o) => o.type === activeTab);

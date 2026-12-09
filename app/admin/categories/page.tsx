@@ -25,8 +25,12 @@ export default function AdminCategoriesPage() {
   }, []);
 
   const loadCategories = async () => {
-    const res = await getCategories();
-    setCategories(res);
+    try {
+      const res = await getCategories();
+      setCategories(res);
+    } catch (err: any) {
+      setError(err?.message || "تعذر تحميل الأقسام.");
+    }
   };
 
   const handleCreateNew = () => {

@@ -2,6 +2,7 @@ import {
   db,
   isFirebaseConfigured,
 } from "./config";
+import { CMS_COLLECTION_TAGS, CmsCollectionTag } from "./cms-tags";
 import {
   collection,
   doc,
@@ -63,6 +64,23 @@ async function triggerClientRevalidation(tag?: string): Promise<void> {
         `تم الحفظ في قاعدة البيانات لكن تعذر تحديث كاش الصفحات العامة (HTTP ${res.status}). • Saved to Firestore, but public cache revalidation failed.`
     );
   }
+}
+
+/**
+ * Single centralized mutation gate for every CMS collection:
+ * writes to Firestore when configured, immediately invalidates its cache tag + public paths,
+ * and updates the local fallback store consistently.
+ */
+async function mutateAndRevalidate<T>(
+  tag: CmsCollectionTag,
+  firestoreOp: (firestore: NonNullable<typeof db>) => Promise<void>,
+  localOp: () => T
+): Promise<T> {
+  if (isFirebaseConfigured && db) {
+    await firestoreOp(db);
+    await triggerClientRevalidation(tag);
+  }
+  return localOp();
 }
 
 function stripUndefinedDeep<T>(value: T): T {
@@ -491,49 +509,44 @@ export async function getSiteSettings(): Promise<SiteSettings> {
 
 export async function updateSiteSettings(settings: Partial<SiteSettings>): Promise<SiteSettings> {
   const payload = { ...settings, updatedAt: new Date().toISOString() };
-  if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, "settings", "site"), payload, { merge: true });
-    await triggerClientRevalidation("settings");
-  }
-  return localStore.updateSettings(payload);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.settings,
+    async (firestore) => {
+      await setDoc(doc(firestore, "settings", "site"), payload, { merge: true });
+    },
+    () => localStore.updateSettings(payload)
+  );
 }
 
 // Page Sections — never fall back to initial-data when Firebase is configured
 export async function getPageSections(): Promise<PageSection[]> {
   if (isFirebaseConfigured && db) {
-    try {
-      const snap = await getDocs(query(collection(db, "sections"), orderBy("order", "asc")));
-      return snap.docs.map((d) => ({ ...d.data(), id: d.id } as PageSection));
-    } catch {
-      return [];
-    }
+    const snap = await getDocs(query(collection(db, "sections"), orderBy("order", "asc")));
+    return snap.docs.map((d) => ({ ...d.data(), id: d.id } as PageSection));
   }
   return localStore.getSections();
 }
 
 export async function savePageSections(sections: PageSection[]): Promise<PageSection[]> {
   const ordered = sections.map((s, idx) => ({ ...s, order: idx + 1 }));
-  if (isFirebaseConfigured && db) {
-    const firestore = db;
-    await Promise.all(
-      ordered.map((sec) => setDoc(doc(firestore, "sections", sec.id), sec, { merge: true }))
-    );
-    await triggerClientRevalidation("sections");
-  }
-  return localStore.saveSections(ordered);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.sections,
+    async (firestore) => {
+      await Promise.all(
+        ordered.map((sec) => setDoc(doc(firestore, "sections", sec.id), sec, { merge: true }))
+      );
+    },
+    () => localStore.saveSections(ordered)
+  );
 }
 
 // Categories — never fall back to initial-data when Firebase is configured
 export async function getCategories(includeDeleted = false): Promise<Category[]> {
   if (isFirebaseConfigured && db) {
-    try {
-      const q = query(collection(db, "categories"), orderBy("order", "asc"));
-      const snap = await getDocs(q);
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Category));
-      return includeDeleted ? list : list.filter((c) => !c.deletedAt);
-    } catch {
-      return [];
-    }
+    const q = query(collection(db, "categories"), orderBy("order", "asc"));
+    const snap = await getDocs(q);
+    const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Category));
+    return includeDeleted ? list : list.filter((c) => !c.deletedAt);
   }
   const local = localStore.getCategories();
   return includeDeleted ? local : local.filter((c) => !c.deletedAt);
@@ -549,40 +562,50 @@ export async function getCategoryBySlug(slug: string): Promise<Category | undefi
 
 export async function saveCategory(category: Category): Promise<Category> {
   const clean: Category = { ...category, updatedAt: new Date().toISOString() };
-  if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, "categories", clean.id), clean, { merge: true });
-    await triggerClientRevalidation("categories");
-  }
-  return localStore.saveCategory(clean);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.categories,
+    async (firestore) => {
+      await setDoc(doc(firestore, "categories", clean.id), clean, { merge: true });
+    },
+    () => localStore.saveCategory(clean)
+  );
 }
 
 export async function deleteCategory(id: string, hard = false): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    if (hard) {
-      await deleteDoc(doc(db, "categories", id));
-    } else {
-      await updateDoc(doc(db, "categories", id), { deletedAt: new Date().toISOString() });
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.categories,
+    async (firestore) => {
+      if (hard) {
+        await deleteDoc(doc(firestore, "categories", id));
+      } else {
+        await updateDoc(doc(firestore, "categories", id), { deletedAt: new Date().toISOString() });
+      }
+    },
+    () => {
+      if (hard) {
+        localStore.deleteCategory(id);
+      } else {
+        const existing = localStore.getCategories().find((c) => c.id === id);
+        if (existing) localStore.saveCategory({ ...existing, deletedAt: new Date().toISOString() });
+      }
     }
-    await triggerClientRevalidation("categories");
-  }
-  if (hard) {
-    localStore.deleteCategory(id);
-  } else {
-    const existing = localStore.getCategories().find((c) => c.id === id);
-    if (existing) localStore.saveCategory({ ...existing, deletedAt: new Date().toISOString() });
-  }
+  );
 }
 
 export async function restoreCategory(id: string): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    await updateDoc(doc(db, "categories", id), { deletedAt: null });
-    await triggerClientRevalidation("categories");
-  }
-  const existing = localStore.getCategories().find((c) => c.id === id);
-  if (existing) {
-    const { deletedAt: _d, ...rest } = existing;
-    localStore.saveCategory(rest as Category);
-  }
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.categories,
+    async (firestore) => {
+      await updateDoc(doc(firestore, "categories", id), { deletedAt: null });
+    },
+    () => {
+      const existing = localStore.getCategories().find((c) => c.id === id);
+      if (existing) {
+        const { deletedAt: _d, ...rest } = existing;
+        localStore.saveCategory(rest as Category);
+      }
+    }
+  );
 }
 
 // Products (internalNotesPrice isolated in products/{id}/private/pricing!)
@@ -591,35 +614,31 @@ export async function getProducts(
   options?: { includePrivate?: boolean; includeDrafts?: boolean; includeDeleted?: boolean }
 ): Promise<Product[]> {
   if (isFirebaseConfigured && db) {
-    try {
-      const ref = collection(db, "products");
-      const q = options?.includeDrafts ? ref : query(ref, where("status", "==", "published"));
-      const snap = await getDocs(q);
-      let items = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Product));
-      if (!options?.includeDeleted) items = items.filter((p) => !p.deletedAt);
-      if (categoryId) items = items.filter((p) => p.categoryId === categoryId);
+    const ref = collection(db, "products");
+    const q = options?.includeDrafts ? ref : query(ref, where("status", "==", "published"));
+    const snap = await getDocs(q);
+    let items = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Product));
+    if (!options?.includeDeleted) items = items.filter((p) => !p.deletedAt);
+    if (categoryId) items = items.filter((p) => p.categoryId === categoryId);
 
-      if (options?.includePrivate) {
-        items = await Promise.all(
-          items.map(async (prod) => {
-            try {
-              const privSnap = await getDoc(doc(db!, "products", prod.id, "private", "pricing"));
-              if (privSnap.exists()) {
-                return { ...prod, internalNotesPrice: privSnap.data()?.internalNotesPrice || "" };
-              }
-            } catch {
-              // ignore if not permitted
+    if (options?.includePrivate) {
+      items = await Promise.all(
+        items.map(async (prod) => {
+          try {
+            const privSnap = await getDoc(doc(db!, "products", prod.id, "private", "pricing"));
+            if (privSnap.exists()) {
+              return { ...prod, internalNotesPrice: privSnap.data()?.internalNotesPrice || "" };
             }
-            return prod;
-          })
-        );
-      } else {
-        items = items.map(stripPrivateProductFields);
-      }
-      return items;
-    } catch {
-      return [];
+          } catch {
+            // ignore if not permitted
+          }
+          return prod;
+        })
+      );
+    } else {
+      items = items.map(stripPrivateProductFields);
     }
+    return items;
   }
   let prods = localStore.getProducts();
   if (!options?.includeDeleted) prods = prods.filter((p) => !p.deletedAt);
@@ -642,73 +661,79 @@ export async function saveProduct(product: Product): Promise<Product> {
     updatedAt: new Date().toISOString(),
   };
 
-  if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, "products", product.id), publicData, { merge: true });
-    if (internalNotesPrice !== undefined) {
-      await setDoc(
-        doc(db, "products", product.id, "private", "pricing"),
-        { internalNotesPrice, updatedAt: new Date().toISOString() },
-        { merge: true }
-      );
-    }
-    await triggerClientRevalidation("products");
-  }
-  return localStore.saveProduct(product);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.products,
+    async (firestore) => {
+      await setDoc(doc(firestore, "products", product.id), publicData, { merge: true });
+      if (internalNotesPrice !== undefined) {
+        await setDoc(
+          doc(firestore, "products", product.id, "private", "pricing"),
+          { internalNotesPrice, updatedAt: new Date().toISOString() },
+          { merge: true }
+        );
+      }
+    },
+    () => localStore.saveProduct(product)
+  );
 }
 
 export async function deleteProduct(id: string, hard = false): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    if (hard) {
-      await deleteDoc(doc(db, "products", id));
-    } else {
-      await updateDoc(doc(db, "products", id), {
-        deletedAt: new Date().toISOString(),
-        status: "archived",
-      });
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.products,
+    async (firestore) => {
+      if (hard) {
+        await deleteDoc(doc(firestore, "products", id));
+      } else {
+        await updateDoc(doc(firestore, "products", id), {
+          deletedAt: new Date().toISOString(),
+          status: "archived",
+        });
+      }
+    },
+    () => {
+      if (hard) localStore.deleteProduct(id);
+      else {
+        const existing = localStore.getProducts().find((p) => p.id === id);
+        if (existing) {
+          localStore.saveProduct({
+            ...existing,
+            status: "archived",
+            deletedAt: new Date().toISOString(),
+          });
+        }
+      }
     }
-    await triggerClientRevalidation();
-  }
-  if (hard) localStore.deleteProduct(id);
-  else {
-    const existing = localStore.getProducts().find((p) => p.id === id);
-    if (existing) {
-      localStore.saveProduct({
-        ...existing,
-        status: "archived",
-        deletedAt: new Date().toISOString(),
-      });
-    }
-  }
+  );
 }
 
 export async function restoreProduct(id: string): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    await updateDoc(doc(db, "products", id), {
-      deletedAt: null,
-      status: "published",
-    });
-    await triggerClientRevalidation();
-  }
-  const existing = localStore.getProducts().find((p) => p.id === id);
-  if (existing) {
-    const { deletedAt: _d, ...rest } = existing;
-    localStore.saveProduct({ ...(rest as Product), status: "published" });
-  }
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.products,
+    async (firestore) => {
+      await updateDoc(doc(firestore, "products", id), {
+        deletedAt: null,
+        status: "published",
+      });
+    },
+    () => {
+      const existing = localStore.getProducts().find((p) => p.id === id);
+      if (existing) {
+        const { deletedAt: _d, ...rest } = existing;
+        localStore.saveProduct({ ...(rest as Product), status: "published" });
+      }
+    }
+  );
 }
 
 // Projects
 export async function getProjects(options?: { includeDrafts?: boolean; includeDeleted?: boolean }): Promise<Project[]> {
   if (isFirebaseConfigured && db) {
-    try {
-      const ref = collection(db, "projects");
-      const q = options?.includeDrafts ? ref : query(ref, where("status", "==", "published"));
-      const snap = await getDocs(q);
-      let items = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Project));
-      if (!options?.includeDeleted) items = items.filter((p) => !p.deletedAt && p.status !== "archived");
-      return items;
-    } catch {
-      return [];
-    }
+    const ref = collection(db, "projects");
+    const q = options?.includeDrafts ? ref : query(ref, where("status", "==", "published"));
+    const snap = await getDocs(q);
+    let items = snap.docs.map((d) => ({ ...d.data(), id: d.id } as Project));
+    if (!options?.includeDeleted) items = items.filter((p) => !p.deletedAt && p.status !== "archived");
+    return items;
   }
   let local = localStore.getProjects();
   if (!options?.includeDeleted) local = local.filter((p) => !p.deletedAt);
@@ -725,233 +750,245 @@ export async function getProjectBySlug(slug: string): Promise<Project | undefine
 }
 
 export async function saveProject(project: Project): Promise<Project> {
-  if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, "projects", project.id), project, { merge: true });
-    await triggerClientRevalidation("projects");
-  }
-  return localStore.saveProject(project);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.projects,
+    async (firestore) => {
+      await setDoc(doc(firestore, "projects", project.id), project, { merge: true });
+    },
+    () => localStore.saveProject(project)
+  );
 }
 
 export async function deleteProject(id: string, hard = false): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    if (hard) await deleteDoc(doc(db, "projects", id));
-    else {
-      await updateDoc(doc(db, "projects", id), {
-        deletedAt: new Date().toISOString(),
-        status: "archived",
-      });
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.projects,
+    async (firestore) => {
+      if (hard) await deleteDoc(doc(firestore, "projects", id));
+      else {
+        await updateDoc(doc(firestore, "projects", id), {
+          deletedAt: new Date().toISOString(),
+          status: "archived",
+        });
+      }
+    },
+    () => {
+      if (hard) localStore.deleteProject(id);
+      else {
+        const existing = localStore.getProjects().find((p) => p.id === id);
+        if (existing) {
+          localStore.saveProject({
+            ...existing,
+            status: "archived",
+            deletedAt: new Date().toISOString(),
+          });
+        }
+      }
     }
-    await triggerClientRevalidation();
-  }
-  if (hard) localStore.deleteProject(id);
-  else {
-    const existing = localStore.getProjects().find((p) => p.id === id);
-    if (existing) {
-      localStore.saveProject({
-        ...existing,
-        status: "archived",
-        deletedAt: new Date().toISOString(),
-      });
-    }
-  }
+  );
 }
 
 export async function restoreProject(id: string): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    await updateDoc(doc(db, "projects", id), {
-      deletedAt: null,
-      status: "published",
-    });
-    await triggerClientRevalidation();
-  }
-  const existing = localStore.getProjects().find((p) => p.id === id);
-  if (existing) {
-    const { deletedAt: _d, ...rest } = existing;
-    localStore.saveProject({ ...(rest as Project), status: "published" });
-  }
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.projects,
+    async (firestore) => {
+      await updateDoc(doc(firestore, "projects", id), {
+        deletedAt: null,
+        status: "published",
+      });
+    },
+    () => {
+      const existing = localStore.getProjects().find((p) => p.id === id);
+      if (existing) {
+        const { deletedAt: _d, ...rest } = existing;
+        localStore.saveProject({ ...(rest as Project), status: "published" });
+      }
+    }
+  );
 }
 
 // Configurator Options — never fall back to initial-data when Firebase is configured
 export async function getConfiguratorOptions(): Promise<ConfiguratorOption[]> {
   if (isFirebaseConfigured && db) {
-    try {
-      const types: ConfiguratorOption["type"][] = ["layouts", "doorFinishes", "countertops", "handles"];
-      const snaps = await Promise.all(
-        types.map((t) => getDocs(query(collection(db!, "configurator", t, "items"), orderBy("order", "asc"))))
-      );
-      const all: ConfiguratorOption[] = [];
-      snaps.forEach((s) => s.forEach((d) => all.push({ ...d.data(), id: d.id } as ConfiguratorOption)));
-      return all.sort((a, b) => a.order - b.order);
-    } catch {
-      return [];
-    }
+    const types: ConfiguratorOption["type"][] = ["layouts", "doorFinishes", "countertops", "handles"];
+    const snaps = await Promise.all(
+      types.map((t) => getDocs(query(collection(db!, "configurator", t, "items"), orderBy("order", "asc"))))
+    );
+    const all: ConfiguratorOption[] = [];
+    snaps.forEach((s) => s.forEach((d) => all.push({ ...d.data(), id: d.id } as ConfiguratorOption)));
+    return all.sort((a, b) => a.order - b.order);
   }
   return localStore.getConfiguratorOptions();
 }
 
 export async function saveConfiguratorOption(opt: ConfiguratorOption): Promise<ConfiguratorOption> {
-  if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, "configurator", opt.type, "items", opt.id), opt, { merge: true });
-    await triggerClientRevalidation("configurator");
-  }
-  return localStore.saveConfiguratorOption(opt);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.configurator,
+    async (firestore) => {
+      await setDoc(doc(firestore, "configurator", opt.type, "items", opt.id), opt, { merge: true });
+    },
+    () => localStore.saveConfiguratorOption(opt)
+  );
 }
 
 export async function deleteConfiguratorOption(id: string, type?: ConfiguratorOption["type"]): Promise<void> {
   const resolvedType =
     type || localStore.getConfiguratorOptions().find((o) => o.id === id)?.type || "layouts";
-  if (isFirebaseConfigured && db) {
-    await deleteDoc(doc(db, "configurator", resolvedType, "items", id));
-    await triggerClientRevalidation("configurator");
-  }
-  localStore.deleteConfiguratorOption(id);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.configurator,
+    async (firestore) => {
+      await deleteDoc(doc(firestore, "configurator", resolvedType, "items", id));
+    },
+    () => localStore.deleteConfiguratorOption(id)
+  );
 }
 
 // Testimonials — never fall back to initial-data when Firebase is configured
 export async function getTestimonials(): Promise<Testimonial[]> {
   if (isFirebaseConfigured && db) {
-    try {
-      const snap = await getDocs(collection(db, "testimonials"));
-      return snap.docs.map((d) => ({ ...d.data(), id: d.id } as Testimonial));
-    } catch {
-      return [];
-    }
+    const snap = await getDocs(collection(db, "testimonials"));
+    return snap.docs
+      .map((d) => ({ ...d.data(), id: d.id } as Testimonial))
+      .sort((a, b) => (a.id || "").localeCompare(b.id || ""));
   }
   return localStore.getTestimonials();
 }
 
 export async function saveTestimonial(item: Testimonial): Promise<Testimonial> {
-  if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, "testimonials", item.id), item, { merge: true });
-    await triggerClientRevalidation("testimonials");
-  }
-  return localStore.saveTestimonial(item);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.testimonials,
+    async (firestore) => {
+      await setDoc(doc(firestore, "testimonials", item.id), item, { merge: true });
+    },
+    () => localStore.saveTestimonial(item)
+  );
 }
 
 export async function deleteTestimonial(id: string): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    await deleteDoc(doc(db, "testimonials", id));
-    await triggerClientRevalidation("testimonials");
-  }
-  localStore.deleteTestimonial(id);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.testimonials,
+    async (firestore) => {
+      await deleteDoc(doc(firestore, "testimonials", id));
+    },
+    () => localStore.deleteTestimonial(id)
+  );
 }
 
 // FAQs — never fall back to initial-data when Firebase is configured
 export async function getFAQs(): Promise<FAQItem[]> {
   if (isFirebaseConfigured && db) {
-    try {
-      const snap = await getDocs(query(collection(db, "faqs"), orderBy("order", "asc")));
-      return snap.docs.map((d) => ({ ...d.data(), id: d.id } as FAQItem));
-    } catch {
-      return [];
-    }
+    const snap = await getDocs(query(collection(db, "faqs"), orderBy("order", "asc")));
+    return snap.docs.map((d) => ({ ...d.data(), id: d.id } as FAQItem));
   }
   return localStore.getFAQs();
 }
 
 export async function saveFAQ(item: FAQItem): Promise<FAQItem> {
-  if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, "faqs", item.id), item, { merge: true });
-    await triggerClientRevalidation("faqs");
-  }
-  return localStore.saveFAQ(item);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.faqs,
+    async (firestore) => {
+      await setDoc(doc(firestore, "faqs", item.id), item, { merge: true });
+    },
+    () => localStore.saveFAQ(item)
+  );
 }
 
 export async function deleteFAQ(id: string): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    await deleteDoc(doc(db, "faqs", id));
-    await triggerClientRevalidation("faqs");
-  }
-  localStore.deleteFAQ(id);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.faqs,
+    async (firestore) => {
+      await deleteDoc(doc(firestore, "faqs", id));
+    },
+    () => localStore.deleteFAQ(id)
+  );
 }
 
 // Stats — never fall back to initial-data when Firebase is configured
 export async function getStats(): Promise<StatItem[]> {
   if (isFirebaseConfigured && db) {
-    try {
-      const snap = await getDocs(query(collection(db, "stats"), orderBy("order", "asc")));
-      return snap.docs.map((d) => ({ ...d.data(), id: d.id } as StatItem));
-    } catch {
-      return [];
-    }
+    const snap = await getDocs(query(collection(db, "stats"), orderBy("order", "asc")));
+    return snap.docs.map((d) => ({ ...d.data(), id: d.id } as StatItem));
   }
   return localStore.getStats();
 }
 
 export async function saveStat(item: StatItem): Promise<StatItem> {
-  if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, "stats", item.id), item, { merge: true });
-    await triggerClientRevalidation("stats");
-  }
-  return localStore.saveStat(item);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.stats,
+    async (firestore) => {
+      await setDoc(doc(firestore, "stats", item.id), item, { merge: true });
+    },
+    () => localStore.saveStat(item)
+  );
 }
 
 export async function deleteStat(id: string): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    await deleteDoc(doc(db, "stats", id));
-    await triggerClientRevalidation("stats");
-  }
-  localStore.deleteStat(id);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.stats,
+    async (firestore) => {
+      await deleteDoc(doc(firestore, "stats", id));
+    },
+    () => localStore.deleteStat(id)
+  );
 }
 
 // Services — never fall back to initial-data when Firebase is configured
 export async function getServices(): Promise<ServiceItem[]> {
   if (isFirebaseConfigured && db) {
-    try {
-      const snap = await getDocs(query(collection(db, "services"), orderBy("order", "asc")));
-      return snap.docs.map((d) => ({ ...d.data(), id: d.id } as ServiceItem));
-    } catch {
-      return [];
-    }
+    const snap = await getDocs(query(collection(db, "services"), orderBy("order", "asc")));
+    return snap.docs.map((d) => ({ ...d.data(), id: d.id } as ServiceItem));
   }
   return localStore.getServices();
 }
 
 export async function saveService(item: ServiceItem): Promise<ServiceItem> {
-  if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, "services", item.id), item, { merge: true });
-    await triggerClientRevalidation("services");
-  }
-  return localStore.saveService(item);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.services,
+    async (firestore) => {
+      await setDoc(doc(firestore, "services", item.id), item, { merge: true });
+    },
+    () => localStore.saveService(item)
+  );
 }
 
 export async function deleteService(id: string): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    await deleteDoc(doc(db, "services", id));
-    await triggerClientRevalidation("services");
-  }
-  localStore.deleteService(id);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.services,
+    async (firestore) => {
+      await deleteDoc(doc(firestore, "services", id));
+    },
+    () => localStore.deleteService(id)
+  );
 }
 
 // Materials — never fall back to initial-data when Firebase is configured
 export async function getMaterials(includeDeleted = false): Promise<MaterialItem[]> {
   if (isFirebaseConfigured && db) {
-    try {
-      const snap = await getDocs(query(collection(db, "materials"), orderBy("order", "asc")));
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as MaterialItem));
-      return includeDeleted ? list : list.filter((m) => !m.deletedAt);
-    } catch {
-      return [];
-    }
+    const snap = await getDocs(query(collection(db, "materials"), orderBy("order", "asc")));
+    const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as MaterialItem));
+    return includeDeleted ? list : list.filter((m) => !m.deletedAt);
   }
   const local = localStore.getMaterials();
   return includeDeleted ? local : local.filter((m) => !m.deletedAt);
 }
 
 export async function saveMaterial(item: MaterialItem): Promise<MaterialItem> {
-  if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, "materials", item.id), item, { merge: true });
-    await triggerClientRevalidation("materials");
-  }
-  return localStore.saveMaterial(item);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.materials,
+    async (firestore) => {
+      await setDoc(doc(firestore, "materials", item.id), item, { merge: true });
+    },
+    () => localStore.saveMaterial(item)
+  );
 }
 
 export async function deleteMaterial(id: string): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    await deleteDoc(doc(db, "materials", id));
-    await triggerClientRevalidation("materials");
-  }
-  localStore.deleteMaterial(id);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.materials,
+    async (firestore) => {
+      await deleteDoc(doc(firestore, "materials", id));
+    },
+    () => localStore.deleteMaterial(id)
+  );
 }
 
 // Leads CRM
@@ -1042,20 +1079,16 @@ export async function deleteMediaItem(id: string): Promise<void> {
 // Scroll Sequences — never fall back to initial-data when Firebase is configured
 export async function getScrollSequences(includeDisabled = false): Promise<ScrollSequenceManifest[]> {
   if (isFirebaseConfigured && db) {
-    try {
-      const q = includeDisabled
-        ? query(collection(db, "scrollSequences"), orderBy("order", "asc"))
-        : query(
-            collection(db, "scrollSequences"),
-            where("enabled", "==", true),
-            orderBy("order", "asc")
-          );
-      const snap = await getDocs(q);
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as ScrollSequenceManifest));
-      return includeDisabled ? list : list.filter((s) => s.enabled !== false);
-    } catch {
-      return [];
-    }
+    const q = includeDisabled
+      ? query(collection(db, "scrollSequences"), orderBy("order", "asc"))
+      : query(
+          collection(db, "scrollSequences"),
+          where("enabled", "==", true),
+          orderBy("order", "asc")
+        );
+    const snap = await getDocs(q);
+    const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as ScrollSequenceManifest));
+    return includeDisabled ? list : list.filter((s) => s.enabled !== false);
   }
   const local = localStore.getSequences();
   const base = local && local.length > 0 ? local : initialScrollSequences;
@@ -1064,15 +1097,11 @@ export async function getScrollSequences(includeDisabled = false): Promise<Scrol
 
 export async function getScrollSequenceById(id: string): Promise<ScrollSequenceManifest | undefined> {
   if (isFirebaseConfigured && db) {
-    try {
-      const snap = await getDoc(doc(db, "scrollSequences", id));
-      if (snap.exists()) {
-        return { ...snap.data(), id: snap.id } as ScrollSequenceManifest;
-      }
-      return undefined;
-    } catch {
-      return undefined;
+    const snap = await getDoc(doc(db, "scrollSequences", id));
+    if (snap.exists()) {
+      return { ...snap.data(), id: snap.id } as ScrollSequenceManifest;
     }
+    return undefined;
   }
   return localStore.getSequenceById(id);
 }
@@ -1082,17 +1111,21 @@ export async function saveScrollSequence(seq: ScrollSequenceManifest): Promise<S
     ...seq,
     updatedAt: new Date().toISOString(),
   };
-  if (isFirebaseConfigured && db) {
-    await setDoc(doc(db, "scrollSequences", payload.id), payload, { merge: true });
-    await triggerClientRevalidation("scroll-sequences");
-  }
-  return localStore.saveSequence(payload);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.scrollSequences,
+    async (firestore) => {
+      await setDoc(doc(firestore, "scrollSequences", payload.id), payload, { merge: true });
+    },
+    () => localStore.saveSequence(payload)
+  );
 }
 
 export async function deleteScrollSequence(id: string): Promise<void> {
-  if (isFirebaseConfigured && db) {
-    await deleteDoc(doc(db, "scrollSequences", id));
-    await triggerClientRevalidation("scroll-sequences");
-  }
-  localStore.deleteSequence(id);
+  return mutateAndRevalidate(
+    CMS_COLLECTION_TAGS.scrollSequences,
+    async (firestore) => {
+      await deleteDoc(doc(firestore, "scrollSequences", id));
+    },
+    () => localStore.deleteSequence(id)
+  );
 }

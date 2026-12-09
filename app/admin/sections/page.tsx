@@ -37,6 +37,7 @@ export default function AdminSectionsPage() {
   useEffect(() => {
     getPageSections()
       .then((res) => setSections([...res].sort((a, b) => a.order - b.order)))
+      .catch((err: any) => setError(err?.message || "تعذر تحميل أقسام الموقع."))
       .finally(() => setLoading(false));
   }, []);
 

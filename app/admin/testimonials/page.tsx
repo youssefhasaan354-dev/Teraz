@@ -28,6 +28,8 @@ export default function AdminTestimonialsPage() {
     try {
       const data = await getTestimonials();
       setTestimonials(data);
+    } catch (err: any) {
+      setError(err?.message || "تعذر تحميل آراء العملاء.");
     } finally {
       setLoading(false);
     }

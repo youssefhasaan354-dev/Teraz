@@ -211,7 +211,9 @@ export const getServerTestimonials = cachedRead<Testimonial[]>(
     if (isAdminConfigured && adminDb) {
       try {
         const snap = await adminDb.collection("testimonials").get();
-        return snap.docs.map((d) => ({ ...(d.data() as Testimonial), id: d.id }));
+        return snap.docs
+          .map((d) => ({ ...(d.data() as Testimonial), id: d.id }))
+          .sort((a, b) => (a.id || "").localeCompare(b.id || ""));
       } catch (err) {
         console.error("getServerTestimonials failed:", err);
         return [];

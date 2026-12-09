@@ -952,6 +952,62 @@ export default function AdminScrollVideosPage() {
                   <option value="still">صورة ثابتة خفيفة (Still Poster)</option>
                 </select>
               </div>
+
+              <div>
+                <label className="block text-taupe mb-1">العنوان الفرعي بالعربية (Subtitle AR)</label>
+                <input
+                  type="text"
+                  value={editingSeq.subtitle?.ar || ""}
+                  onChange={(e) =>
+                    setEditingSeq({
+                      ...editingSeq,
+                      subtitle: { ar: e.target.value, en: editingSeq.subtitle?.en || "" },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-gold/30"
+                />
+              </div>
+
+              <div>
+                <label className="block text-taupe mb-1">العنوان الفرعي بالإنجليزية (Subtitle EN)</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={editingSeq.subtitle?.en || ""}
+                  onChange={(e) =>
+                    setEditingSeq({
+                      ...editingSeq,
+                      subtitle: { ar: editingSeq.subtitle?.ar || "", en: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-gold/30"
+                />
+              </div>
+
+              <div>
+                <label className="block text-taupe mb-1">رقم الفصل (Chapter Number)</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={editingSeq.chapterNumber || ""}
+                  onChange={(e) =>
+                    setEditingSeq({ ...editingSeq, chapterNumber: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-gold/30"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 pt-5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editingSeq.enabled !== false}
+                  onChange={(e) =>
+                    setEditingSeq({ ...editingSeq, enabled: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-gold"
+                />
+                <span className="text-xs font-bold text-espresso">تفعيل ظهور الفصل في الموقع</span>
+              </label>
             </div>
 
             {/* Overlays Editor */}
@@ -1059,12 +1115,116 @@ export default function AdminScrollVideosPage() {
                         <label className="text-[11px] text-taupe">العنوان (إنجليزي)</label>
                         <input
                           type="text"
+                          dir="ltr"
                           value={ov.headline.en}
                           onChange={(e) => {
                             const updated = [...editingSeq.overlays];
                             updated[idx].headline.en = e.target.value;
                             setEditingSeq({ ...editingSeq, overlays: updated });
                           }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-taupe">الوصف (عربي)</label>
+                        <input
+                          type="text"
+                          value={ov.description?.ar || ""}
+                          onChange={(e) => {
+                            const updated = [...editingSeq.overlays];
+                            updated[idx].description = {
+                              ar: e.target.value,
+                              en: updated[idx].description?.en || "",
+                            };
+                            setEditingSeq({ ...editingSeq, overlays: updated });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-taupe">الوصف (إنجليزي)</label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={ov.description?.en || ""}
+                          onChange={(e) => {
+                            const updated = [...editingSeq.overlays];
+                            updated[idx].description = {
+                              ar: updated[idx].description?.ar || "",
+                              en: e.target.value,
+                            };
+                            setEditingSeq({ ...editingSeq, overlays: updated });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-taupe">الشارة (Badge AR)</label>
+                        <input
+                          type="text"
+                          value={ov.badge?.ar || ""}
+                          onChange={(e) => {
+                            const updated = [...editingSeq.overlays];
+                            updated[idx].badge = {
+                              ar: e.target.value,
+                              en: updated[idx].badge?.en || "",
+                            };
+                            setEditingSeq({ ...editingSeq, overlays: updated });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-taupe">الشارة (Badge EN)</label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={ov.badge?.en || ""}
+                          onChange={(e) => {
+                            const updated = [...editingSeq.overlays];
+                            updated[idx].badge = {
+                              ar: updated[idx].badge?.ar || "",
+                              en: e.target.value,
+                            };
+                            setEditingSeq({ ...editingSeq, overlays: updated });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-taupe">نص الزر (CTA AR)</label>
+                        <input
+                          type="text"
+                          value={ov.ctaText?.ar || ""}
+                          onChange={(e) => {
+                            const updated = [...editingSeq.overlays];
+                            updated[idx].ctaText = {
+                              ar: e.target.value,
+                              en: updated[idx].ctaText?.en || "",
+                            };
+                            setEditingSeq({ ...editingSeq, overlays: updated });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-taupe">رابط الزر (CTA Link)</label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={ov.ctaLink || ""}
+                          onChange={(e) => {
+                            const updated = [...editingSeq.overlays];
+                            updated[idx].ctaLink = e.target.value;
+                            setEditingSeq({ ...editingSeq, overlays: updated });
+                          }}
+                          placeholder="/quote"
                           className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
                         />
                       </div>

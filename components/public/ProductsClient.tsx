@@ -6,6 +6,7 @@ import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useSiteSettings } from "@/components/public/SiteSettingsProvider";
 import { getProducts, getCategories } from "@/lib/firebase/firestore-service";
 import { Product, Category } from "@/lib/types";
 import { Reveal, RevealStagger } from "@/components/motion/Reveal";
@@ -21,6 +22,8 @@ export function ProductsClient({
   initialCategories: Category[];
 }) {
   const { language, localize } = useLanguage();
+  const { settings } = useSiteSettings();
+  const waDigits = (settings.contact.whatsapp || "201005423809").replace(/\D/g, "");
   const [products, setProducts] = useState<Product[]>(serverProducts);
   const [categories, setCategories] = useState<Category[]>(serverCategories);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
@@ -128,11 +131,13 @@ export function ProductsClient({
       ) : (
         <RevealStagger className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {filtered.map((p, idx) => {
-            const whatsappMsg =
-              language === "ar"
-                ? `السلام عليكم، أنا مهتم بـ: ${localize(p.title)} من خلال موقع طراز. ممكن مساعدة وعرض سعر؟ 🌿`
-                : `Hello TERAZ team, I am interested in: ${localize(p.title)}. Could you assist with details and a quote?`;
-            const waUrl = `https://wa.me/201005423809?text=${encodeURIComponent(whatsappMsg)}`;
+            const prefix = localize(settings.whatsappMessages?.productPrefix);
+            const whatsappMsg = prefix
+              ? `${prefix}${localize(p.title)}`
+              : language === "ar"
+              ? `السلام عليكم، أنا مهتم بـ: ${localize(p.title)} من خلال موقع طراز. ممكن مساعدة وعرض سعر؟ 🌿`
+              : `Hello TERAZ team, I am interested in: ${localize(p.title)}. Could you assist with details and a quote?`;
+            const waUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(whatsappMsg)}`;
 
             return (
               <Reveal key={p.id} staggerIndex={idx} variant="up" className="h-full">

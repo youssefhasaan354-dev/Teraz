@@ -23,6 +23,8 @@ export default function AdminFAQsPage() {
     try {
       const data = await getFAQs();
       setFaqs(data.sort((a, b) => a.order - b.order));
+    } catch (err: any) {
+      setError(err?.message || "تعذر تحميل الأسئلة الشائعة.");
     } finally {
       setLoading(false);
     }

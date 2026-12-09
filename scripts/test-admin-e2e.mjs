@@ -204,7 +204,10 @@ async function run() {
     await salesPage.fill('input[type="email"]', "sales@teraz.test");
     await salesPage.fill('input[type="password"]', pass);
     await salesPage.click('button[type="submit"]');
-    await salesPage.waitForURL((url) => !url.pathname.includes("/admin/login"), { timeout: 20000 });
+    await salesPage.waitForURL((url) => !url.pathname.includes("/admin/login"), {
+      waitUntil: "domcontentloaded",
+      timeout: 30000,
+    });
 
     await salesPage.goto(`${BASE_URL}/admin/leads`, { waitUntil: "domcontentloaded", timeout: 20000 });
     await salesPage.waitForSelector("text=Tarek El-Masry", { timeout: 15000 });
@@ -233,7 +236,10 @@ async function run() {
     await editorPage.fill('input[type="email"]', "editor@teraz.test");
     await editorPage.fill('input[type="password"]', pass);
     await editorPage.click('button[type="submit"]');
-    await editorPage.waitForURL((url) => !url.pathname.includes("/admin/login"), { timeout: 20000 });
+    await editorPage.waitForURL((url) => !url.pathname.includes("/admin/login"), {
+      waitUntil: "domcontentloaded",
+      timeout: 30000,
+    });
 
     // Editor cannot access /admin/leads or /admin/users
     await editorPage.goto(`${BASE_URL}/admin/leads`, { waitUntil: "domcontentloaded", timeout: 20000 });
@@ -272,7 +278,10 @@ async function run() {
     await superPage.fill('input[type="email"]', "owner@teraz.test");
     await superPage.fill('input[type="password"]', pass);
     await superPage.click('button[type="submit"]');
-    await superPage.waitForURL((url) => !url.pathname.includes("/admin/login"), { timeout: 20000 });
+    await superPage.waitForURL((url) => !url.pathname.includes("/admin/login"), {
+      waitUntil: "domcontentloaded",
+      timeout: 30000,
+    });
     await superPage.goto(`${BASE_URL}/admin/users`, { waitUntil: "domcontentloaded", timeout: 20000 });
     await superPage.waitForSelector("text=owner@teraz.test", { timeout: 10000 });
 

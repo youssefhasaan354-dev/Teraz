@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { ChevronDown, MessageCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useSiteSettings } from "@/components/public/SiteSettingsProvider";
 import { getFAQs } from "@/lib/firebase/firestore-service";
 import { FAQItem } from "@/lib/types";
 import { Reveal, RevealStagger } from "@/components/motion/Reveal";
@@ -13,6 +14,12 @@ import { LineDraw } from "@/components/motion/LineDraw";
 
 export function FaqClient({ initialFAQs: serverFaqs }: { initialFAQs: FAQItem[] }) {
   const { language, localize } = useLanguage();
+  const { settings } = useSiteSettings();
+  const waDigits = (settings.contact.whatsapp || "201005423809").replace(/\D/g, "");
+  const waMsg = localize(settings.whatsappMessages?.defaultMsg);
+  const waUrl = waMsg
+    ? `https://wa.me/${waDigits}?text=${encodeURIComponent(waMsg)}`
+    : `https://wa.me/${waDigits}`;
   const [faqs, setFaqs] = useState<FAQItem[]>(serverFaqs);
   const [openId, setOpenId] = useState<string | null>(serverFaqs[0]?.id || null);
 
@@ -119,7 +126,7 @@ export function FaqClient({ initialFAQs: serverFaqs }: { initialFAQs: FAQItem[] 
           <div className="pt-1 flex justify-center">
             <Magnetic strength={0.25}>
               <a
-                href="https://wa.me/201005423809"
+                href={waUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#25D366] text-white font-bold text-xs shadow-md hover:bg-green-600 transition-colors active:scale-95"

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getRevalidateSecret } from "@/lib/env";
 import { getVerifiedAdminSession, hasPermission } from "@/lib/auth/session";
+import { ALL_CMS_CACHE_TAGS } from "@/lib/firebase/cms-tags";
 
 const PUBLIC_ROUTES_TO_REVALIDATE = [
   "/",
@@ -20,21 +21,7 @@ const PUBLIC_ROUTES_TO_REVALIDATE = [
   "/sitemap.xml",
 ];
 
-const CMS_CACHE_TAGS = [
-  "teraz-cms",
-  "settings",
-  "sections",
-  "categories",
-  "products",
-  "projects",
-  "faqs",
-  "services",
-  "materials",
-  "testimonials",
-  "stats",
-  "configurator",
-  "scroll-sequences",
-];
+const CMS_CACHE_TAGS = ALL_CMS_CACHE_TAGS;
 
 export async function POST(req: NextRequest) {
   try {

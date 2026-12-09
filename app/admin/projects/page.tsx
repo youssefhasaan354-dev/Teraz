@@ -25,12 +25,16 @@ export default function AdminProjectsPage() {
   }, []);
 
   const loadData = async () => {
-    const [pr, c] = await Promise.all([
-      getProjects({ includeDrafts: true }),
-      getCategories(),
-    ]);
-    setProjects(pr);
-    setCategories(c);
+    try {
+      const [pr, c] = await Promise.all([
+        getProjects({ includeDrafts: true }),
+        getCategories(),
+      ]);
+      setProjects(pr);
+      setCategories(c);
+    } catch (err: any) {
+      setError(err?.message || "تعذر تحميل المشاريع.");
+    }
   };
 
   const handleCreateNew = () => {
@@ -250,6 +254,34 @@ export default function AdminProjectsPage() {
                     className="w-full px-3 py-2 rounded-xl bg-espresso-400 border border-gold/30 text-xs text-cream outline-none focus:border-gold"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-cream/90 block">حالة النشر</label>
+                  <select
+                    value={editingProject.status}
+                    onChange={(e) =>
+                      setEditingProject({ ...editingProject, status: e.target.value as any })
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-espresso-400 border border-gold/30 text-xs text-cream outline-none focus:border-gold"
+                  >
+                    <option value="published">منشور للعامة (Published)</option>
+                    <option value="draft">مسودة داخلية (Draft)</option>
+                  </select>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs text-cream cursor-pointer pt-5">
+                  <input
+                    type="checkbox"
+                    checked={editingProject.featured !== false}
+                    onChange={(e) =>
+                      setEditingProject({ ...editingProject, featured: e.target.checked })
+                    }
+                    className="w-4 h-4 accent-gold"
+                  />
+                  <span>عرض في الصفحة الرئيسية (Featured)</span>
+                </label>
               </div>
 
               <BilingualInput

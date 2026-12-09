@@ -27,12 +27,16 @@ export default function AdminProductsPage() {
   }, []);
 
   const loadData = async () => {
-    const [p, c] = await Promise.all([
-      getProducts(undefined, { includePrivate: true, includeDrafts: true }),
-      getCategories(),
-    ]);
-    setProducts(p);
-    setCategories(c);
+    try {
+      const [p, c] = await Promise.all([
+        getProducts(undefined, { includePrivate: true, includeDrafts: true }),
+        getCategories(),
+      ]);
+      setProducts(p);
+      setCategories(c);
+    } catch (err: any) {
+      setError(err?.message || "تعذر تحميل المنتجات.");
+    }
   };
 
   const filtered =
@@ -318,6 +322,53 @@ export default function AdminProductsPage() {
                   </select>
                 </div>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                {(() => {
+                  const selectedCatObj = categories.find((c) => c.id === editingProduct.categoryId);
+                  if (!selectedCatObj?.subcategories?.length) return <div />;
+                  return (
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-cream/90 block">التصنيف الفرعي</label>
+                      <select
+                        value={editingProduct.subcategoryId || ""}
+                        onChange={(e) =>
+                          setEditingProduct({
+                            ...editingProduct,
+                            subcategoryId: e.target.value || undefined,
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-espresso-400 border border-gold/30 text-xs text-cream outline-none focus:border-gold"
+                      >
+                        <option value="">بدون تصنيف فرعي محدد</option>
+                        {selectedCatObj.subcategories.map((sub) => (
+                          <option key={sub.id} value={sub.id}>
+                            {sub.name.ar}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })()}
+
+                <label className="flex items-center gap-2 text-xs text-cream cursor-pointer pt-2">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingProduct.featured)}
+                    onChange={(e) =>
+                      setEditingProduct({ ...editingProduct, featured: e.target.checked })
+                    }
+                    className="w-4 h-4 accent-gold"
+                  />
+                  <span>تمييز المنتج (Featured)</span>
+                </label>
+              </div>
+
+              <BilingualInput
+                label="الأبعاد المتاحة (اختياري)"
+                value={editingProduct.dimensions || { ar: "", en: "" }}
+                onChange={(dimensions) => setEditingProduct({ ...editingProduct, dimensions })}
+              />
 
               <BilingualInput
                 label="الوصف القصير للمعاينة"

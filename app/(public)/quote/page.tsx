@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useSiteSettings } from "@/components/public/SiteSettingsProvider";
 import { getAppCheckHeaders } from "@/lib/firebase/config";
 import { Reveal } from "@/components/motion/Reveal";
 import { SplitText } from "@/components/motion/SplitText";
@@ -25,6 +26,8 @@ import { LineDraw } from "@/components/motion/LineDraw";
 function QuoteWizardContent() {
   const searchParams = useSearchParams();
   const { language } = useLanguage();
+  const { settings } = useSiteSettings();
+  const waDigits = (settings.contact.whatsapp || "201005423809").replace(/\D/g, "");
 
   const [step, setStep] = useState(1);
   const [direction, setDirection] = useState(1);
@@ -280,7 +283,7 @@ function QuoteWizardContent() {
             </p>
             <div className="pt-4 flex justify-center gap-4">
               <a
-                href="https://wa.me/201005423809"
+                href={`https://wa.me/${waDigits}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-6 py-3 rounded-full bg-[#25D366] text-white font-bold text-xs flex items-center gap-2 hover:bg-green-600 transition-colors shadow-md active:scale-95"

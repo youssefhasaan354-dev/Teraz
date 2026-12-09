@@ -20,8 +20,12 @@ export default function AdminMaterialsPage() {
   useUnsavedChangesWarning(isModalOpen);
 
   const loadData = async () => {
-    const res = await getMaterials();
-    setMaterials(res);
+    try {
+      const res = await getMaterials();
+      setMaterials(res);
+    } catch (err: any) {
+      setError(err?.message || "تعذر تحميل الخامات.");
+    }
   };
 
   useEffect(() => {
@@ -227,6 +231,67 @@ export default function AdminMaterialsPage() {
               folder="teraz/materials"
               onChange={(image) => setEditing({ ...editing, image })}
             />
+
+            <div className="space-y-2.5 pt-2 border-t border-gold/15">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-cream/90">مميزات الخامة (Features)</label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditing({
+                      ...editing,
+                      features: [...(editing.features || []), { ar: "", en: "" }],
+                    })
+                  }
+                  className="px-3 py-1 rounded-lg bg-gold/20 text-gold-light text-[11px] font-bold hover:bg-gold hover:text-espresso"
+                >
+                  + إضافة ميزة
+                </button>
+              </div>
+              <div className="space-y-2">
+                {(editing.features || []).map((feat, fIdx) => (
+                  <div key={fIdx} className="grid grid-cols-1 sm:grid-cols-11 gap-2 items-center">
+                    <input
+                      type="text"
+                      dir="rtl"
+                      placeholder="الميزة بالعربية..."
+                      value={feat.ar}
+                      onChange={(e) => {
+                        const next = [...editing.features];
+                        next[fIdx] = { ...next[fIdx], ar: e.target.value };
+                        setEditing({ ...editing, features: next });
+                      }}
+                      className="sm:col-span-5 px-3 py-1.5 rounded-lg bg-espresso-400 border border-gold/30 text-xs text-cream outline-none"
+                    />
+                    <input
+                      type="text"
+                      dir="ltr"
+                      placeholder="Feature (EN)..."
+                      value={feat.en}
+                      onChange={(e) => {
+                        const next = [...editing.features];
+                        next[fIdx] = { ...next[fIdx], en: e.target.value };
+                        setEditing({ ...editing, features: next });
+                      }}
+                      className="sm:col-span-5 px-3 py-1.5 rounded-lg bg-espresso-400 border border-gold/30 text-xs text-cream outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditing({
+                          ...editing,
+                          features: editing.features.filter((_, i) => i !== fIdx),
+                        })
+                      }
+                      className="sm:col-span-1 p-1.5 text-red-400 hover:text-red-300 justify-self-end"
+                      title="حذف الميزة"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-gold/20">
               <button

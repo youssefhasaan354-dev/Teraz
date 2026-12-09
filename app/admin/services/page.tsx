@@ -23,6 +23,8 @@ export default function AdminServicesPage() {
     try {
       const data = await getServices();
       setServices(data.sort((a, b) => a.order - b.order));
+    } catch (err: any) {
+      setError(err?.message || "تعذر تحميل الخدمات.");
     } finally {
       setLoading(false);
     }
