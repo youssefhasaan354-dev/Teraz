@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const snap = await adminDb.collection("users").get();
-    const users = snap.docs.map((d) => ({ ...d.data(), uid: d.id }));
+    const users = snap.docs.map((d: { id: string; data: () => Record<string, unknown> }) => ({ ...d.data(), uid: d.id }));
     return NextResponse.json({ users });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Failed to list users" }, { status: 500 });
