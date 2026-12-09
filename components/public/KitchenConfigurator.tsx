@@ -8,31 +8,58 @@ import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { getConfiguratorOptions } from "@/lib/firebase/firestore-service";
 import { ConfiguratorOption } from "@/lib/types";
 
-export function KitchenConfigurator() {
+export function KitchenConfigurator({
+  initialOptions = [],
+}: {
+  initialOptions?: ConfiguratorOption[];
+} = {}) {
   const { language, localize } = useLanguage();
-  const [options, setOptions] = useState<ConfiguratorOption[]>([]);
+  const [options, setOptions] = useState<ConfiguratorOption[]>(initialOptions);
   const [activeStep, setActiveStep] = useState<"layouts" | "doorFinishes" | "countertops" | "handles">("layouts");
 
   // Selected state
-  const [selectedLayout, setSelectedLayout] = useState<string>("cfg-layout-l-shape");
-  const [selectedDoor, setSelectedDoor] = useState<string>("cfg-door-dark-oak");
-  const [selectedTop, setSelectedTop] = useState<string>("cfg-top-calacatta-gold");
-  const [selectedHandle, setSelectedHandle] = useState<string>("cfg-handle-gola-gold");
+  const [selectedLayout, setSelectedLayout] = useState<string>(
+    () =>
+      initialOptions.find((o) => o.type === "layouts" && o.isDefault)?.id ||
+      initialOptions.find((o) => o.type === "layouts")?.id ||
+      "cfg-layout-l-shape"
+  );
+  const [selectedDoor, setSelectedDoor] = useState<string>(
+    () =>
+      initialOptions.find((o) => o.type === "doorFinishes" && o.isDefault)?.id ||
+      initialOptions.find((o) => o.type === "doorFinishes")?.id ||
+      "cfg-door-dark-oak"
+  );
+  const [selectedTop, setSelectedTop] = useState<string>(
+    () =>
+      initialOptions.find((o) => o.type === "countertops" && o.isDefault)?.id ||
+      initialOptions.find((o) => o.type === "countertops")?.id ||
+      "cfg-top-calacatta-gold"
+  );
+  const [selectedHandle, setSelectedHandle] = useState<string>(
+    () =>
+      initialOptions.find((o) => o.type === "handles" && o.isDefault)?.id ||
+      initialOptions.find((o) => o.type === "handles")?.id ||
+      "cfg-handle-gola-gold"
+  );
+
+  useEffect(() => {
+    if (initialOptions.length > 0) setOptions(initialOptions);
+  }, [initialOptions]);
 
   useEffect(() => {
     getConfiguratorOptions().then((res) => {
       setOptions(res);
-      // Set defaults
-      const defLayout = res.find((o) => o.type === "layouts" && o.isDefault);
-      const defDoor = res.find((o) => o.type === "doorFinishes" && o.isDefault);
-      const defTop = res.find((o) => o.type === "countertops" && o.isDefault);
-      const defHandle = res.find((o) => o.type === "handles" && o.isDefault);
+      const defLayout = res.find((o) => o.type === "layouts" && o.isDefault) || res.find((o) => o.type === "layouts");
+      const defDoor = res.find((o) => o.type === "doorFinishes" && o.isDefault) || res.find((o) => o.type === "doorFinishes");
+      const defTop = res.find((o) => o.type === "countertops" && o.isDefault) || res.find((o) => o.type === "countertops");
+      const defHandle = res.find((o) => o.type === "handles" && o.isDefault) || res.find((o) => o.type === "handles");
 
       if (defLayout) setSelectedLayout(defLayout.id);
       if (defDoor) setSelectedDoor(defDoor.id);
       if (defTop) setSelectedTop(defTop.id);
       if (defHandle) setSelectedHandle(defHandle.id);
-    });
+    }).catch(() => {});
   }, []);
 
   const layoutOpts = options.filter((o) => o.type === "layouts");
@@ -45,8 +72,12 @@ export function KitchenConfigurator() {
   const curTop = options.find((o) => o.id === selectedTop);
   const curHandle = options.find((o) => o.id === selectedHandle);
 
-  // Dynamic preview visual image based on door finish
+  // Dynamic preview visual image based on DB option thumbnails first, with sensible fallback
   const getPreviewImage = () => {
+    if (curDoor?.thumbnail) return curDoor.thumbnail;
+    if (curTop?.thumbnail) return curTop.thumbnail;
+    if (curLayout?.thumbnail) return curLayout.thumbnail;
+    if (curHandle?.thumbnail) return curHandle.thumbnail;
     if (selectedDoor === "cfg-door-warm-cream") {
       return "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1200&q=80";
     }
@@ -124,10 +155,14 @@ export function KitchenConfigurator() {
             <span>{language === "ar" ? "معاينة تقديرية للمطبخ المصمم خصيصًا" : "Photorealistic preview of your custom kitchen"}</span>
             <button
               onClick={() => {
-                setSelectedLayout("cfg-layout-l-shape");
-                setSelectedDoor("cfg-door-dark-oak");
-                setSelectedTop("cfg-top-calacatta-gold");
-                setSelectedHandle("cfg-handle-gola-gold");
+                const defLayout = layoutOpts.find((o) => o.isDefault) || layoutOpts[0];
+                const defDoor = doorOpts.find((o) => o.isDefault) || doorOpts[0];
+                const defTop = topOpts.find((o) => o.isDefault) || topOpts[0];
+                const defHandle = handleOpts.find((o) => o.isDefault) || handleOpts[0];
+                if (defLayout) setSelectedLayout(defLayout.id);
+                if (defDoor) setSelectedDoor(defDoor.id);
+                if (defTop) setSelectedTop(defTop.id);
+                if (defHandle) setSelectedHandle(defHandle.id);
               }}
               className="flex items-center gap-1 text-gold hover:underline"
             >

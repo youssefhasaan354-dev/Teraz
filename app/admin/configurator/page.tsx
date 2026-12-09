@@ -13,14 +13,19 @@ export default function AdminConfiguratorPage() {
   const [activeTab, setActiveTab] = useState<ConfiguratorOption["type"]>("layouts");
   const [editingOpt, setEditingOpt] = useState<ConfiguratorOption | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     loadOptions();
   }, []);
 
   const loadOptions = async () => {
-    const res = await getConfiguratorOptions();
-    setOptions(res);
+    try {
+      const res = await getConfiguratorOptions();
+      setOptions(res);
+    } catch (err: any) {
+      setError(err?.message || "تعذر تحميل خيارات المحاكي.");
+    }
   };
 
   const filtered = options.filter((o) => o.type === activeTab);
@@ -41,16 +46,26 @@ export default function AdminConfiguratorPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingOpt) return;
-    await saveConfiguratorOption(editingOpt);
-    setIsModalOpen(false);
-    setEditingOpt(null);
-    loadOptions();
+    setError(null);
+    try {
+      await saveConfiguratorOption(editingOpt);
+      setIsModalOpen(false);
+      setEditingOpt(null);
+      loadOptions();
+    } catch (err: any) {
+      setError(err?.message || "تعذر حفظ الخيار.");
+    }
   };
 
   const handleDelete = async (id: string) => {
     if (confirm("هل أنت متأكد من حذف هذا الخيار من المحاكي؟")) {
-      await deleteConfiguratorOption(id);
-      loadOptions();
+      setError(null);
+      try {
+        await deleteConfiguratorOption(id);
+        loadOptions();
+      } catch (err: any) {
+        setError(err?.message || "تعذر حذف الخيار.");
+      }
     }
   };
 
@@ -76,6 +91,11 @@ export default function AdminConfiguratorPage() {
       </div>
 
       {/* Tabs */}
+      {error && (
+        <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-red-200 text-xs">
+          {error}
+        </div>
+      )}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
         {[
           { id: "layouts", label: "أشكال التوزيع (Layouts)" },

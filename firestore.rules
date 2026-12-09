@@ -1,110 +1,178 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper function to check if user is authenticated admin/staff
+    // -------------------------------------------------------------------------
+    // Helper Functions — RBAC based strictly on verified Firebase Auth custom
+    // claims (`request.auth.token.role`). Never trust client-supplied email.
+    // -------------------------------------------------------------------------
     function isAuthenticated() {
-      return request.auth != null;
-    }
-    
-    function isSuperAdmin() {
-      return isAuthenticated() && (request.auth.token.role == 'super_admin' || request.auth.token.email == 'terazfurneture@gmail.com');
-    }
-    
-    function isStaff() {
-      return isAuthenticated() && (
-        request.auth.token.role == 'super_admin' || 
-        request.auth.token.role == 'editor' || 
-        request.auth.token.role == 'sales' ||
-        request.auth.token.email == 'terazfurneture@gmail.com'
-      );
+      return request.auth != null && request.auth.token != null;
     }
 
-    // Public readable content collections
+    function userRole() {
+      return isAuthenticated() && ('role' in request.auth.token)
+        ? request.auth.token.role
+        : null;
+    }
+
+    function isSuperAdmin() {
+      return userRole() == 'superadmin' || userRole() == 'super_admin';
+    }
+
+    function isEditor() {
+      return isSuperAdmin() || userRole() == 'editor';
+    }
+
+    function isSales() {
+      return isSuperAdmin() || userRole() == 'sales';
+    }
+
+    function isValidPublicLeadCreate() {
+      let data = request.resource.data;
+      return data.keys().hasAll(['fullName', 'phone', 'serviceType', 'status'])
+        && data.keys().hasOnly([
+          'id',
+          'fullName',
+          'phone',
+          'email',
+          'serviceType',
+          'city',
+          'message',
+          'attachments',
+          'configuratorData',
+          'source',
+          'status',
+          'createdAt'
+        ])
+        && data.status == 'new'
+        && data.fullName is string
+        && data.fullName.size() >= 2
+        && data.fullName.size() <= 120
+        && data.phone is string
+        && data.phone.size() >= 8
+        && data.phone.size() <= 30
+        && data.serviceType is string
+        && data.serviceType.size() >= 1
+        && data.serviceType.size() <= 80
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 80))
+        && (!('message' in data) || (data.message is string && data.message.size() <= 3000))
+        && (!('attachments' in data) || (data.attachments is list && data.attachments.size() <= 5));
+    }
+
+    // -------------------------------------------------------------------------
+    // Public Site Configuration & Public Catalog Collections
+    // Provably listable (`getDocs`) without unindexed negative/missing-field rules
+    // -------------------------------------------------------------------------
     match /settings/{docId} {
       allow read: if true;
-      allow write: if isStaff();
+      allow write: if isEditor();
     }
 
-    match /categories/{categoryId} {
+    match /sections/{sectionId} {
       allow read: if true;
-      allow write: if isStaff();
+      allow write: if isEditor();
     }
 
-    match /products/{productId} {
-      allow read: if resource == null || resource.data.status == 'published' || isStaff();
-      allow write: if isStaff();
-    }
-
-    match /projects/{projectId} {
-      allow read: if resource == null || resource.data.status == 'published' || isStaff();
-      allow write: if isStaff();
-    }
-
-    match /pages/{pageId} {
+    match /categories/{catId} {
       allow read: if true;
-      allow write: if isStaff();
+      allow write: if isEditor();
     }
 
     match /materials/{materialId} {
       allow read: if true;
-      allow write: if isStaff();
+      allow write: if isEditor();
     }
 
-    match /configurator/{category}/items/{itemId} {
+    match /configurator/{type} {
       allow read: if true;
-      allow write: if isStaff();
+      allow write: if isEditor();
+
+      match /items/{itemId} {
+        allow read: if true;
+        allow write: if isEditor();
+      }
     }
 
-    match /testimonials/{id} {
+    match /testimonials/{testimonialId} {
       allow read: if true;
-      allow write: if isStaff();
+      allow write: if isEditor();
     }
 
-    match /faqs/{id} {
+    match /faqs/{faqId} {
       allow read: if true;
-      allow write: if isStaff();
+      allow write: if isEditor();
     }
 
-    match /services/{id} {
+    match /services/{serviceId} {
       allow read: if true;
-      allow write: if isStaff();
+      allow write: if isEditor();
     }
 
-    match /stats/{id} {
+    match /stats/{statId} {
       allow read: if true;
-      allow write: if isStaff();
+      allow write: if isEditor();
     }
 
+    // Products: listable publicly ONLY via `.where("status", "==", "published")`.
+    // Soft-deleted docs set status = 'archived'. Private pricing stays restricted.
+    match /products/{productId} {
+      allow get: if isEditor() || (resource == null || (resource.data.status == 'published' && (!('deletedAt' in resource.data) || resource.data.deletedAt == null)));
+      allow list: if isEditor() || resource.data.status == 'published';
+      allow write: if isEditor();
+
+      match /private/{privateDocId} {
+        allow read, write: if isEditor();
+      }
+    }
+
+    // Projects: listable publicly ONLY via `.where("status", "==", "published")`.
+    match /projects/{projectId} {
+      allow get: if isEditor() || (resource == null || (resource.data.status == 'published' && (!('deletedAt' in resource.data) || resource.data.deletedAt == null)));
+      allow list: if isEditor() || resource.data.status == 'published';
+      allow write: if isEditor();
+    }
+
+    // Scroll Sequences: listable publicly ONLY via `.where("enabled", "==", true)`.
+    match /scrollSequences/{seqId} {
+      allow get: if isEditor() || (resource == null || resource.data.enabled == true);
+      allow list: if isEditor() || resource.data.enabled == true;
+      allow write: if isEditor();
+    }
+
+    // Internal Media Library inventory (Cloudinary public URLs are embedded directly on docs)
     match /media/{mediaId} {
-      allow read: if true;
-      allow write: if isStaff();
+      allow read, write: if isEditor();
     }
 
-    match /scrollSequences/{sequenceId} {
-      allow read: if true;
-      allow write: if isStaff();
-    }
-
-    // Leads & Inquiries: Public can create, only staff can read and modify
+    // -------------------------------------------------------------------------
+    // Customer Leads (PII) — Public create only, Sales/Superadmin manage
+    // -------------------------------------------------------------------------
     match /leads/{leadId} {
-      allow create: if request.resource.data.fullName is string
-                    && request.resource.data.fullName.size() > 0
-                    && request.resource.data.phone is string
-                    && request.resource.data.phone.size() >= 8
-                    && request.resource.data.serviceType is string;
-      allow read, update, delete: if isStaff();
+      allow create: if isValidPublicLeadCreate();
+      allow read, update, delete: if isSales();
     }
 
-    // User collection
+    // -------------------------------------------------------------------------
+    // Admin Users & Audit Trail
+    // -------------------------------------------------------------------------
     match /users/{userId} {
-      allow read: if isStaff();
+      allow read: if isSuperAdmin() || (isAuthenticated() && request.auth.uid == userId);
       allow write: if isSuperAdmin();
     }
 
-    // Audit logs
     match /auditLogs/{logId} {
-      allow read, write: if isStaff();
+      allow read: if isSuperAdmin();
+      allow create: if isEditor() || isSales();
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Default Deny Everything Else
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

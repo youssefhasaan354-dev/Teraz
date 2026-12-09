@@ -29,6 +29,7 @@ import {
 } from "@/lib/firebase/firestore-service";
 import { ScrollSequenceManifest, SequenceOverlay, Category } from "@/lib/types";
 import { initialScrollSequences } from "@/lib/initial-data";
+import { uploadAssetFromClient } from "@/lib/storage/client";
 
 export default function AdminScrollVideosPage() {
   const [sequences, setSequences] = useState<ScrollSequenceManifest[]>(initialScrollSequences);
@@ -48,12 +49,18 @@ export default function AdminScrollVideosPage() {
   const [isPlaying, setIsPlaying] = useState(false);
   const playTimerRef = useRef<any>(null);
 
-  // Video Extraction states
+  // Video Extraction & Upload states (supports concurrency limit 3 + pause/resume/cancel)
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [extractionProgress, setExtractionProgress] = useState(0);
   const [extractedFrames, setExtractedFrames] = useState<number>(0);
   const [isExtracting, setIsExtracting] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [uploadPhase, setUploadPhase] = useState<"idle" | "extracting" | "uploading" | "paused">("idle");
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const cancelExtractionRef = useRef(false);
+  const pausedRef = useRef(false);
+  const pendingJobsRef = useRef<Array<{ blob: Blob; filename: string; publicId: string }>>([]);
+  const completedIdsRef = useRef<Set<string>>(new Set());
 
   // Upload Form State
   const [uploadForm, setUploadForm] = useState<{
@@ -83,11 +90,11 @@ export default function AdminScrollVideosPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [seqs, cats] = await Promise.all([getScrollSequences(), getCategories()]);
-      if (seqs && seqs.length > 0) setSequences(seqs);
-      if (cats && cats.length > 0) setCategories(cats);
-    } catch (err) {
-      console.warn("Failed to load sequences, using defaults:", err);
+      const [seqs, cats] = await Promise.all([getScrollSequences(true), getCategories()]);
+      setSequences(seqs);
+      setCategories(cats);
+    } catch (err: any) {
+      setUploadError(err?.message || "تعذر تحميل فيديوهات التمرير.");
     } finally {
       setLoading(false);
     }
@@ -114,142 +121,243 @@ export default function AdminScrollVideosPage() {
     };
   }, [isPlaying]);
 
-  // Handle Client-side In-Browser Frame Extraction
-  const handleStartExtraction = async () => {
-    if (!selectedFile || !uploadForm.id) return;
+  // Upload queued blobs to Cloudinary with concurrency limit = 3 and pause/resume/cancel
+  const runConcurrentUploads = async (seqId: string): Promise<string> => {
+    setUploadPhase("uploading");
+    setUploadError(null);
+    const jobs = pendingJobsRef.current;
+    const total = jobs.length;
+    let firstCloudUrl = "";
+    let cursor = 0;
 
+    const worker = async () => {
+      while (cursor < total) {
+        if (cancelExtractionRef.current || pausedRef.current) return;
+        const jobIdx = cursor++;
+        const job = jobs[jobIdx];
+        if (!job || completedIdsRef.current.has(job.publicId)) continue;
+
+        const res = await uploadAssetFromClient(job.blob, {
+          folder: `sequences/${seqId}`,
+          filename: job.filename,
+          publicId: job.publicId,
+          overwrite: true,
+          tags: ["scroll-video", seqId],
+        });
+
+        if (!firstCloudUrl && job.publicId === "poster") {
+          firstCloudUrl = res.secureUrl;
+        }
+        completedIdsRef.current.add(job.publicId);
+        const doneCount = completedIdsRef.current.size;
+        setExtractedFrames(doneCount);
+        setExtractionProgress(Math.round((doneCount / total) * 100));
+      }
+    };
+
+    await Promise.all([worker(), worker(), worker()]);
+
+    if (cancelExtractionRef.current || pausedRef.current) {
+      return "";
+    }
+
+    return firstCloudUrl;
+  };
+
+  const finalizeSequenceManifest = async (seqId: string, sampleUrl: string) => {
+    const isCloudinary = sampleUrl.includes("res.cloudinary.com");
+    const cloudPrefix = isCloudinary
+      ? sampleUrl.replace(/\/image\/upload\/.*$/, `/image/upload/f_auto,q_auto/sequences/${seqId}`)
+      : "";
+
+    const newManifest: ScrollSequenceManifest = {
+      id: seqId,
+      title: { ar: uploadForm.titleAr || seqId, en: uploadForm.titleEn || seqId },
+      subtitle: { ar: uploadForm.subtitleAr, en: uploadForm.subtitleEn },
+      chapterNumber: uploadForm.chapterNumber,
+      frameCount: 90,
+      width: 1280,
+      height: 720,
+      format: "webp",
+      pattern: isCloudinary ? `${cloudPrefix}/frame-%03d.webp` : `/sequences/kitchen-hero/frame-%03d.webp`,
+      mobile: {
+        frameCount: 60,
+        width: 720,
+        pattern: isCloudinary ? `${cloudPrefix}/frame-mob-%03d.webp` : `/sequences/kitchen-hero/frame-mob-%03d.webp`,
+      },
+      poster: isCloudinary ? `${cloudPrefix}/poster.webp` : `/sequences/kitchen-hero/poster.webp`,
+      scrollLengthVh: uploadForm.scrollLengthVh,
+      mobileMode: uploadForm.mobileMode,
+      enabled: true,
+      assignedTo: uploadForm.assignedTo,
+      assignedTargetId: uploadForm.assignedTargetId,
+      order: sequences.length + 1,
+      theme: "espresso",
+      isDemo: false,
+      overlays: [
+        {
+          id: `ov-${seqId}-1`,
+          progressStart: 0.05,
+          progressEnd: 0.35,
+          badge: { ar: `فصل ${uploadForm.chapterNumber}`, en: `Chapter ${uploadForm.chapterNumber}` },
+          headline: { ar: uploadForm.titleAr || seqId, en: uploadForm.titleEn || seqId },
+          description: { ar: uploadForm.subtitleAr, en: uploadForm.subtitleEn },
+          position: "center",
+        },
+        {
+          id: `ov-${seqId}-2`,
+          progressStart: 0.65,
+          progressEnd: 0.95,
+          headline: { ar: "صمم مساحتك مع طراز", en: "Design Your Space with TERAZ" },
+          description: { ar: "استشارة معمارية متخصصة ومقايسة دقيقة بالليزر", en: "Bespoke architectural survey and laser spatial measurement" },
+          position: "center",
+          ctaText: { ar: "طلب مقايسة", en: "Request Quote" },
+          ctaLink: "/quote",
+        },
+      ],
+    };
+
+    await saveScrollSequence(newManifest);
+    setSequences((prev) => [...prev.filter((s) => s.id !== newManifest.id), newManifest]);
+    pendingJobsRef.current = [];
+    completedIdsRef.current.clear();
+    setIsUploadOpen(false);
+    setUploadPhase("idle");
+    setStatusMessage("تم تحويل ورفع تسلسل الفيديو إلى Cloudinary وحفظه في Firestore بنجاح!");
+    setTimeout(() => setStatusMessage(null), 4000);
+  };
+
+  // Handle Client-side In-Browser Frame Extraction -> WebP Blobs -> Cloudinary Concurrent Upload
+  const handleStartExtraction = async (resumeOnly = false) => {
+    if (!uploadForm.id) return;
+    if (!resumeOnly && !selectedFile) return;
+
+    const cleanId = uploadForm.id.trim().replace(/[^a-zA-Z0-9_-]/g, "-");
     setIsExtracting(true);
-    setExtractionProgress(0);
-    setExtractedFrames(0);
+    setIsPaused(false);
+    pausedRef.current = false;
     cancelExtractionRef.current = false;
+    setUploadError(null);
 
     try {
-      const video = document.createElement("video");
-      video.muted = true;
-      video.playsInline = true;
-      video.preload = "auto";
-      const fileUrl = URL.createObjectURL(selectedFile);
-      video.src = fileUrl;
+      if (!resumeOnly || pendingJobsRef.current.length === 0) {
+        setUploadPhase("extracting");
+        setExtractionProgress(0);
+        setExtractedFrames(0);
+        pendingJobsRef.current = [];
+        completedIdsRef.current.clear();
 
-      await new Promise<void>((resolve, reject) => {
-        video.onloadedmetadata = () => resolve();
-        video.onerror = () => reject(new Error("Failed to load video file"));
-      });
+        const video = document.createElement("video");
+        video.muted = true;
+        video.playsInline = true;
+        video.preload = "auto";
+        const fileUrl = URL.createObjectURL(selectedFile!);
+        video.src = fileUrl;
 
-      const duration = video.duration || 5;
-      const targetFramesDesktop = 90;
-      const targetFramesMobile = 60;
-      const totalToExtract = targetFramesDesktop + targetFramesMobile;
+        await new Promise<void>((resolve, reject) => {
+          video.onloadedmetadata = () => resolve();
+          video.onerror = () => reject(new Error("تعذر قراءة ملف الفيديو."));
+        });
 
-      const canvas = document.createElement("canvas");
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("Canvas context not available");
+        const duration = video.duration || 5;
+        const targetFramesDesktop = 90;
+        const targetFramesMobile = 60;
+        const totalToExtract = targetFramesDesktop + targetFramesMobile;
 
-      let count = 0;
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Canvas context not available");
 
-      // Extract Desktop Frames
-      for (let i = 1; i <= targetFramesDesktop; i++) {
-        if (cancelExtractionRef.current) {
-          URL.revokeObjectURL(fileUrl);
-          setIsExtracting(false);
-          return;
+        const renderFrameBlob = (w: number, h: number, quality: number): Promise<Blob> => {
+          canvas.width = w;
+          canvas.height = h;
+          const hRatio = w / (video.videoWidth || w);
+          const vRatio = h / (video.videoHeight || h);
+          const ratio = Math.max(hRatio, vRatio);
+          const shiftX = (w - (video.videoWidth || w) * ratio) / 2;
+          const shiftY = (h - (video.videoHeight || h) * ratio) / 2;
+          ctx.drawImage(video, 0, 0, video.videoWidth || w, video.videoHeight || h, shiftX, shiftY, (video.videoWidth || w) * ratio, (video.videoHeight || h) * ratio);
+          return new Promise((res, rej) => {
+            canvas.toBlob((b) => (b ? res(b) : rej(new Error("WebP encoding failed"))), "image/webp", quality);
+          });
+        };
+
+        let count = 0;
+
+        for (let i = 1; i <= targetFramesDesktop; i++) {
+          if (cancelExtractionRef.current) {
+            URL.revokeObjectURL(fileUrl);
+            setIsExtracting(false);
+            setUploadPhase("idle");
+            return;
+          }
+          const seekTime = ((i - 1) / (targetFramesDesktop - 1)) * duration;
+          await new Promise<void>((resolve, reject) => {
+            video.currentTime = seekTime;
+            video.onseeked = async () => {
+              try {
+                const blob = await renderFrameBlob(1280, 720, 0.72);
+                const pad = String(i).padStart(3, "0");
+                if (i === 1) {
+                  pendingJobsRef.current.push({ blob, filename: "poster.webp", publicId: "poster" });
+                }
+                pendingJobsRef.current.push({ blob, filename: `frame-${pad}.webp`, publicId: `frame-${pad}` });
+                count++;
+                setExtractedFrames(count);
+                setExtractionProgress(Math.round((count / totalToExtract) * 100));
+                resolve();
+              } catch (err) {
+                reject(err);
+              }
+            };
+          });
         }
 
-        const seekTime = ((i - 1) / (targetFramesDesktop - 1)) * duration;
-        await new Promise<void>((resolve) => {
-          video.currentTime = seekTime;
-          video.onseeked = () => {
-            canvas.width = 1280;
-            canvas.height = 720;
-            ctx.drawImage(video, 0, 0, 1280, 720);
-            count++;
-            setExtractedFrames(count);
-            setExtractionProgress(Math.round((count / totalToExtract) * 100));
-            resolve();
-          };
-        });
-      }
-
-      // Extract Mobile Frames
-      for (let i = 1; i <= targetFramesMobile; i++) {
-        if (cancelExtractionRef.current) {
-          URL.revokeObjectURL(fileUrl);
-          setIsExtracting(false);
-          return;
+        for (let i = 1; i <= targetFramesMobile; i++) {
+          if (cancelExtractionRef.current) {
+            URL.revokeObjectURL(fileUrl);
+            setIsExtracting(false);
+            setUploadPhase("idle");
+            return;
+          }
+          const seekTime = ((i - 1) / (targetFramesMobile - 1)) * duration;
+          await new Promise<void>((resolve, reject) => {
+            video.currentTime = seekTime;
+            video.onseeked = async () => {
+              try {
+                const blob = await renderFrameBlob(720, 960, 0.66);
+                const pad = String(i).padStart(3, "0");
+                pendingJobsRef.current.push({ blob, filename: `frame-mob-${pad}.webp`, publicId: `frame-mob-${pad}` });
+                count++;
+                setExtractedFrames(count);
+                setExtractionProgress(Math.round((count / totalToExtract) * 100));
+                resolve();
+              } catch (err) {
+                reject(err);
+              }
+            };
+          });
         }
 
-        const seekTime = ((i - 1) / (targetFramesMobile - 1)) * duration;
-        await new Promise<void>((resolve) => {
-          video.currentTime = seekTime;
-          video.onseeked = () => {
-            canvas.width = 720;
-            canvas.height = 960;
-            ctx.drawImage(video, 0, 0, 720, 960);
-            count++;
-            setExtractedFrames(count);
-            setExtractionProgress(Math.round((count / totalToExtract) * 100));
-            resolve();
-          };
-        });
+        URL.revokeObjectURL(fileUrl);
       }
 
-      URL.revokeObjectURL(fileUrl);
+      setExtractionProgress(0);
+      setExtractedFrames(completedIdsRef.current.size);
+      const sampleUrl = await runConcurrentUploads(cleanId);
+      if (pausedRef.current || cancelExtractionRef.current) {
+        if (pausedRef.current) setUploadPhase("paused");
+        else {
+          pendingJobsRef.current = [];
+          setUploadPhase("idle");
+        }
+        return;
+      }
 
-      // Create new sequence manifest
-      const newManifest: ScrollSequenceManifest = {
-        id: uploadForm.id,
-        title: { ar: uploadForm.titleAr || uploadForm.id, en: uploadForm.titleEn || uploadForm.id },
-        subtitle: { ar: uploadForm.subtitleAr, en: uploadForm.subtitleEn },
-        chapterNumber: uploadForm.chapterNumber,
-        frameCount: 90,
-        width: 1280,
-        height: 720,
-        format: "webp",
-        pattern: `/sequences/${uploadForm.id}/frame-%03d.webp`,
-        mobile: {
-          frameCount: 60,
-          width: 720,
-          pattern: `/sequences/${uploadForm.id}/frame-mob-%03d.webp`,
-        },
-        poster: `/sequences/${uploadForm.id}/poster.webp`,
-        scrollLengthVh: uploadForm.scrollLengthVh,
-        mobileMode: uploadForm.mobileMode,
-        enabled: true,
-        assignedTo: uploadForm.assignedTo,
-        assignedTargetId: uploadForm.assignedTargetId,
-        order: sequences.length + 1,
-        theme: "espresso",
-        isDemo: false,
-        overlays: [
-          {
-            id: `ov-${uploadForm.id}-1`,
-            progressStart: 0.05,
-            progressEnd: 0.35,
-            badge: { ar: `فصل ${uploadForm.chapterNumber}`, en: `Chapter ${uploadForm.chapterNumber}` },
-            headline: { ar: uploadForm.titleAr, en: uploadForm.titleEn },
-            description: { ar: uploadForm.subtitleAr, en: uploadForm.subtitleEn },
-            position: "center",
-          },
-          {
-            id: `ov-${uploadForm.id}-2`,
-            progressStart: 0.65,
-            progressEnd: 0.95,
-            headline: { ar: "صمم مساحتك مع طراز", en: "Design Your Space with TERAZ" },
-            description: { ar: "استشارة معمارية متخصصة ومقايسة دقيقة بالليزر", en: "Bespoke architectural survey and laser spatial measurement" },
-            position: "center",
-            ctaText: { ar: "طلب مقايسة", en: "Request Quote" },
-            ctaLink: "/quote",
-          },
-        ],
-      };
-
-      await saveScrollSequence(newManifest);
-      setSequences((prev) => [...prev, newManifest]);
-      setIsUploadOpen(false);
-      setStatusMessage("تم تحويل ورفع تسلسل الفيديو بنجاح!");
-      setTimeout(() => setStatusMessage(null), 4000);
+      await finalizeSequenceManifest(cleanId, sampleUrl);
     } catch (err: any) {
-      alert(`Extraction error: ${err.message}`);
+      setUploadError(err?.message || "حدث خطأ أثناء المعالجة أو الرفع.");
+      setUploadPhase(pendingJobsRef.current.length > 0 ? "paused" : "idle");
     } finally {
       setIsExtracting(false);
     }
@@ -258,29 +366,38 @@ export default function AdminScrollVideosPage() {
   // Delete Sequence
   const handleDelete = async (id: string) => {
     if (!confirm("هل أنت متأكد من حذف هذا التسلسل؟")) return;
-    await deleteScrollSequence(id);
-    setSequences((prev) => prev.filter((s) => s.id !== id));
+    try {
+      await deleteScrollSequence(id);
+      setSequences((prev) => prev.filter((s) => s.id !== id));
+    } catch (err: any) {
+      setUploadError(err?.message || "تعذر حذف تسلسل الفيديو.");
+    }
   };
 
   // Toggle Enable
   const handleToggleEnable = async (seq: ScrollSequenceManifest) => {
     const updated = { ...seq, enabled: !seq.enabled };
-    await saveScrollSequence(updated);
-    setSequences((prev) => prev.map((s) => (s.id === seq.id ? updated : s)));
+    try {
+      await saveScrollSequence(updated);
+      setSequences((prev) => prev.map((s) => (s.id === seq.id ? updated : s)));
+    } catch (err: any) {
+      setUploadError(err?.message || "تعذر تحديث حالة تسلسل الفيديو.");
+    }
   };
 
   // Save Edited Sequence
   const handleSaveEditing = async () => {
     if (!editingSeq) return;
     setSaving(true);
+    setUploadError(null);
     try {
       await saveScrollSequence(editingSeq);
       setSequences((prev) => prev.map((s) => (s.id === editingSeq.id ? editingSeq : s)));
       setEditingSeq(null);
       setStatusMessage("تم حفظ التعديلات بنجاح!");
       setTimeout(() => setStatusMessage(null), 3000);
-    } catch (e) {
-      alert("Error saving sequence");
+    } catch (e: any) {
+      setUploadError(e?.message || "تعذر حفظ تعديلات التسلسل.");
     } finally {
       setSaving(false);
     }
@@ -669,11 +786,24 @@ export default function AdminScrollVideosPage() {
               </div>
             </div>
 
-            {/* Live Extraction Progress */}
-            {isExtracting && (
-              <div className="p-4 rounded-xl bg-gold/15 border border-gold/30 space-y-2">
+            {uploadError && (
+              <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{uploadError}</span>
+              </div>
+            )}
+
+            {/* Live Extraction / Upload Progress with Pause / Resume / Cancel */}
+            {(isExtracting || uploadPhase === "paused") && (
+              <div className="p-4 rounded-xl bg-gold/15 border border-gold/30 space-y-2.5">
                 <div className="flex justify-between text-xs font-bold text-espresso">
-                  <span>جاري استخراج وتحويل الإطارات إلى WebP...</span>
+                  <span>
+                    {uploadPhase === "extracting"
+                      ? "جاري تقطيع وتحويل الإطارات إلى WebP..."
+                      : uploadPhase === "paused"
+                      ? "تم إيقاف الرفع مؤقتاً (يمكنك الاستئناف)..."
+                      : "جاري رفع الإطارات إلى Cloudinary (3 بالتوازي)..."}
+                  </span>
                   <span>{extractionProgress}% ({extractedFrames} إطار)</span>
                 </div>
                 <div className="w-full h-2.5 bg-cream rounded-full overflow-hidden">
@@ -682,12 +812,41 @@ export default function AdminScrollVideosPage() {
                     style={{ width: `${extractionProgress}%` }}
                   />
                 </div>
-                <button
-                  onClick={() => { cancelExtractionRef.current = true; }}
-                  className="text-xs text-red-600 hover:underline font-bold mt-1"
-                >
-                  إلغاء العملية
-                </button>
+                <div className="flex items-center gap-3 pt-1">
+                  {uploadPhase === "uploading" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        pausedRef.current = true;
+                        setIsPaused(true);
+                      }}
+                      className="text-xs text-espresso font-bold hover:underline"
+                    >
+                      إيقاف مؤقت • Pause
+                    </button>
+                  )}
+                  {(uploadPhase === "paused" || isPaused) && (
+                    <button
+                      type="button"
+                      onClick={() => handleStartExtraction(true)}
+                      className="text-xs text-emerald-700 font-bold hover:underline"
+                    >
+                      استئناف الرفع • Resume
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      cancelExtractionRef.current = true;
+                      pausedRef.current = false;
+                      pendingJobsRef.current = [];
+                      setUploadPhase("idle");
+                    }}
+                    className="text-xs text-red-600 hover:underline font-bold"
+                  >
+                    إلغاء العملية • Cancel
+                  </button>
+                </div>
               </div>
             )}
 
@@ -703,7 +862,7 @@ export default function AdminScrollVideosPage() {
               </button>
               <button
                 type="button"
-                onClick={handleStartExtraction}
+                onClick={() => handleStartExtraction(false)}
                 disabled={isExtracting || !selectedFile || !uploadForm.id}
                 className="px-6 py-2.5 rounded-xl bg-gold hover:bg-gold-light text-espresso font-bold text-xs shadow-md disabled:opacity-50"
               >
@@ -793,6 +952,62 @@ export default function AdminScrollVideosPage() {
                   <option value="still">صورة ثابتة خفيفة (Still Poster)</option>
                 </select>
               </div>
+
+              <div>
+                <label className="block text-taupe mb-1">العنوان الفرعي بالعربية (Subtitle AR)</label>
+                <input
+                  type="text"
+                  value={editingSeq.subtitle?.ar || ""}
+                  onChange={(e) =>
+                    setEditingSeq({
+                      ...editingSeq,
+                      subtitle: { ar: e.target.value, en: editingSeq.subtitle?.en || "" },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-gold/30"
+                />
+              </div>
+
+              <div>
+                <label className="block text-taupe mb-1">العنوان الفرعي بالإنجليزية (Subtitle EN)</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={editingSeq.subtitle?.en || ""}
+                  onChange={(e) =>
+                    setEditingSeq({
+                      ...editingSeq,
+                      subtitle: { ar: editingSeq.subtitle?.ar || "", en: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-gold/30"
+                />
+              </div>
+
+              <div>
+                <label className="block text-taupe mb-1">رقم الفصل (Chapter Number)</label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={editingSeq.chapterNumber || ""}
+                  onChange={(e) =>
+                    setEditingSeq({ ...editingSeq, chapterNumber: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-gold/30"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 pt-5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editingSeq.enabled !== false}
+                  onChange={(e) =>
+                    setEditingSeq({ ...editingSeq, enabled: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-gold"
+                />
+                <span className="text-xs font-bold text-espresso">تفعيل ظهور الفصل في الموقع</span>
+              </label>
             </div>
 
             {/* Overlays Editor */}
@@ -900,12 +1115,116 @@ export default function AdminScrollVideosPage() {
                         <label className="text-[11px] text-taupe">العنوان (إنجليزي)</label>
                         <input
                           type="text"
+                          dir="ltr"
                           value={ov.headline.en}
                           onChange={(e) => {
                             const updated = [...editingSeq.overlays];
                             updated[idx].headline.en = e.target.value;
                             setEditingSeq({ ...editingSeq, overlays: updated });
                           }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-taupe">الوصف (عربي)</label>
+                        <input
+                          type="text"
+                          value={ov.description?.ar || ""}
+                          onChange={(e) => {
+                            const updated = [...editingSeq.overlays];
+                            updated[idx].description = {
+                              ar: e.target.value,
+                              en: updated[idx].description?.en || "",
+                            };
+                            setEditingSeq({ ...editingSeq, overlays: updated });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-taupe">الوصف (إنجليزي)</label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={ov.description?.en || ""}
+                          onChange={(e) => {
+                            const updated = [...editingSeq.overlays];
+                            updated[idx].description = {
+                              ar: updated[idx].description?.ar || "",
+                              en: e.target.value,
+                            };
+                            setEditingSeq({ ...editingSeq, overlays: updated });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-taupe">الشارة (Badge AR)</label>
+                        <input
+                          type="text"
+                          value={ov.badge?.ar || ""}
+                          onChange={(e) => {
+                            const updated = [...editingSeq.overlays];
+                            updated[idx].badge = {
+                              ar: e.target.value,
+                              en: updated[idx].badge?.en || "",
+                            };
+                            setEditingSeq({ ...editingSeq, overlays: updated });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-taupe">الشارة (Badge EN)</label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={ov.badge?.en || ""}
+                          onChange={(e) => {
+                            const updated = [...editingSeq.overlays];
+                            updated[idx].badge = {
+                              ar: updated[idx].badge?.ar || "",
+                              en: e.target.value,
+                            };
+                            setEditingSeq({ ...editingSeq, overlays: updated });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-taupe">نص الزر (CTA AR)</label>
+                        <input
+                          type="text"
+                          value={ov.ctaText?.ar || ""}
+                          onChange={(e) => {
+                            const updated = [...editingSeq.overlays];
+                            updated[idx].ctaText = {
+                              ar: e.target.value,
+                              en: updated[idx].ctaText?.en || "",
+                            };
+                            setEditingSeq({ ...editingSeq, overlays: updated });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="text-[11px] text-taupe">رابط الزر (CTA Link)</label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={ov.ctaLink || ""}
+                          onChange={(e) => {
+                            const updated = [...editingSeq.overlays];
+                            updated[idx].ctaLink = e.target.value;
+                            setEditingSeq({ ...editingSeq, overlays: updated });
+                          }}
+                          placeholder="/quote"
                           className="w-full px-2.5 py-1.5 rounded-lg border border-gold/30"
                         />
                       </div>

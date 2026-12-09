@@ -2,11 +2,12 @@
 
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
-import { Plus, Edit2, Trash2, FolderTree, Check, X, Sparkles } from "lucide-react";
-import { getCategories, saveCategory, deleteCategory } from "@/lib/firebase/firestore-service";
+import { Plus, Edit2, Trash2, FolderTree, Check, X, Sparkles, RotateCcw } from "lucide-react";
+import { getCategories, saveCategory, deleteCategory, restoreCategory } from "@/lib/firebase/firestore-service";
 import { Category } from "@/lib/types";
 import { BilingualInput } from "@/components/admin/BilingualInput";
 import { ImagePicker } from "@/components/admin/ImagePicker";
+import { useUnsavedChangesWarning } from "@/components/admin/AdminContext";
 
 export default function AdminCategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -14,14 +15,22 @@ export default function AdminCategoriesPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [subNameAr, setSubNameAr] = useState("");
   const [subNameEn, setSubNameEn] = useState("");
+  const [undoCategory, setUndoCategory] = useState<Category | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useUnsavedChangesWarning(isModalOpen);
 
   useEffect(() => {
     loadCategories();
   }, []);
 
   const loadCategories = async () => {
-    const res = await getCategories();
-    setCategories(res);
+    try {
+      const res = await getCategories();
+      setCategories(res);
+    } catch (err: any) {
+      setError(err?.message || "تعذر تحميل الأقسام.");
+    }
   };
 
   const handleCreateNew = () => {
@@ -42,16 +51,43 @@ export default function AdminCategoriesPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCat) return;
-    await saveCategory(editingCat);
-    setIsModalOpen(false);
-    setEditingCat(null);
-    loadCategories();
+    setError(null);
+    try {
+      await saveCategory(editingCat);
+      setIsModalOpen(false);
+      setEditingCat(null);
+      loadCategories();
+    } catch (err: any) {
+      setError(err?.message || "تعذر حفظ القسم.");
+    }
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm("هل أنت متأكد من حذف هذا القسم؟ سيتم حذف التصنيف وجميع عناصره.")) {
-      await deleteCategory(id);
+    const target = categories.find((c) => c.id === id) || null;
+    if (confirm("هل أنت متأكد من حذف هذا القسم؟ يمكن استرجاعه خلال ثوانٍ.")) {
+      setError(null);
+      try {
+        await deleteCategory(id);
+        if (target) {
+          setUndoCategory(target);
+          setTimeout(() => setUndoCategory((c) => (c?.id === target.id ? null : c)), 10000);
+        }
+        loadCategories();
+      } catch (err: any) {
+        setError(err?.message || "تعذر حذف القسم.");
+      }
+    }
+  };
+
+  const handleUndoDelete = async () => {
+    if (!undoCategory) return;
+    setError(null);
+    try {
+      await restoreCategory(undoCategory.id);
+      setUndoCategory(null);
       loadCategories();
+    } catch (err: any) {
+      setError(err?.message || "تعذر استعادة القسم.");
     }
   };
 
@@ -100,6 +136,23 @@ export default function AdminCategoriesPage() {
       </div>
 
       {/* Categories Grid */}
+      {error && (
+        <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-red-200 text-xs">
+          {error}
+        </div>
+      )}
+      {undoCategory && (
+        <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between">
+          <span>تم حذف قسم &quot;{undoCategory.name.ar}&quot;.</span>
+          <button
+            onClick={handleUndoDelete}
+            className="px-3 py-1 rounded-lg bg-gold text-espresso font-bold flex items-center gap-1 hover:bg-gold-light"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>تراجع</span>
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {categories.map((cat) => (
           <div

@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { Phone, Mail, Clock, MessageCircle, Send, CheckCircle2, AlertCircle, Sparkles } from "lucide-react";
+import { Phone, Mail, Clock, MessageCircle, Send, CheckCircle2, AlertCircle, Sparkles, Paperclip, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { createLead } from "@/lib/firebase/firestore-service";
+import { getAppCheckHeaders } from "@/lib/firebase/config";
+import { useSiteSettings } from "@/components/public/SiteSettingsProvider";
 import { Reveal, RevealStagger } from "@/components/motion/Reveal";
 import { SplitText } from "@/components/motion/SplitText";
 import { TiltCard } from "@/components/motion/TiltCard";
@@ -12,7 +13,8 @@ import { Magnetic } from "@/components/motion/Magnetic";
 import { LineDraw } from "@/components/motion/LineDraw";
 
 export default function ContactPage() {
-  const { language } = useLanguage();
+  const { language, localize } = useLanguage();
+  const { settings } = useSiteSettings();
   const [formData, setFormData] = useState({
     fullName: "",
     phone: "",
@@ -20,11 +22,52 @@ export default function ContactPage() {
     serviceType: "wooden_kitchens",
     preferredTime: "morning",
     message: "",
+    website_trap: "",
   });
+  const [attachments, setAttachments] = useState<string[]>([]);
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
   const [hasErrorShake, setHasErrorShake] = useState(false);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setError(
+        language === "ar"
+          ? "الحد الأقصى لحجم الملف هو 5 ميجابايت."
+          : "Maximum attachment file size is 5 MB."
+      );
+      return;
+    }
+    setUploadingFile(true);
+    setError("");
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const appCheckHeaders = await getAppCheckHeaders();
+      const res = await fetch("/api/upload/public", {
+        method: "POST",
+        headers: appCheckHeaders,
+        body: fd,
+      });
+      const json = await res.json();
+      if (!res.ok || !json.url) {
+        throw new Error(
+          json.error ||
+            (language === "ar" ? "فشل رفع المرفق." : "Failed to upload attachment.")
+        );
+      }
+      setAttachments((prev) => [...prev.slice(0, 4), json.url]);
+    } catch (err: any) {
+      setError(err?.message || (language === "ar" ? "تعذر رفع الملف." : "Upload failed."));
+    } finally {
+      setUploadingFile(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,17 +82,32 @@ export default function ContactPage() {
     setError("");
 
     try {
-      await createLead({
-        type: "contact",
-        fullName: formData.fullName,
-        phone: formData.phone,
-        email: formData.email,
-        serviceType: formData.serviceType,
-        preferredContactTime: formData.preferredTime,
-        message: formData.message,
+      const appCheckHeaders = await getAppCheckHeaders();
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...appCheckHeaders,
+        },
+        body: JSON.stringify({
+          type: "contact",
+          fullName: formData.fullName,
+          phone: formData.phone,
+          email: formData.email,
+          serviceType: formData.serviceType,
+          preferredContactTime: formData.preferredTime,
+          message: formData.message,
+          attachments,
+          website_trap: formData.website_trap,
+        }),
       });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "");
+      }
 
       setSuccess(true);
+      setAttachments([]);
       setFormData({
         fullName: "",
         phone: "",
@@ -57,9 +115,15 @@ export default function ContactPage() {
         serviceType: "wooden_kitchens",
         preferredTime: "morning",
         message: "",
+        website_trap: "",
       });
-    } catch (err) {
-      setError(language === "ar" ? "حدث خطأ أثناء الإرسال، يرجى المحاولة مرة أخرى." : "Error submitting. Please try again.");
+    } catch (err: any) {
+      setError(
+        err?.message ||
+          (language === "ar"
+            ? "حدث خطأ أثناء الإرسال، يرجى المحاولة مرة أخرى."
+            : "Error submitting. Please try again.")
+      );
       setHasErrorShake(true);
       setTimeout(() => setHasErrorShake(false), 600);
     } finally {
@@ -122,7 +186,7 @@ export default function ContactPage() {
                 <div className="space-y-4 pt-4 border-t border-gold/20">
                   <Magnetic strength={0.2}>
                     <a
-                      href="https://wa.me/201005423809?text="
+                      href={`https://wa.me/${settings.contact.whatsapp}?text=`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center gap-3 p-3.5 rounded-2xl bg-cream/10 hover:bg-gold/20 transition-colors border border-gold/20 group"
@@ -134,14 +198,14 @@ export default function ContactPage() {
                         <span className="text-xs text-gold-light block font-semibold">
                           {language === "ar" ? "واتساب مباشر 24/7" : "WhatsApp (Instant Response)"}
                         </span>
-                        <span className="text-sm font-bold text-cream" dir="ltr">+201005423809</span>
+                        <span className="text-sm font-bold text-cream" dir="ltr">+{settings.contact.whatsapp}</span>
                       </div>
                     </a>
                   </Magnetic>
 
                   <Magnetic strength={0.2}>
                     <a
-                      href="tel:+201005423809"
+                      href={`tel:${settings.contact.phoneInternational || settings.contact.phone}`}
                       className="flex items-center gap-3 p-3.5 rounded-2xl bg-cream/10 hover:bg-gold/20 transition-colors border border-gold/20 group"
                     >
                       <div className="w-10 h-10 rounded-full bg-gold/20 text-gold flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
@@ -151,13 +215,13 @@ export default function ContactPage() {
                         <span className="text-xs text-gold-light block font-semibold">
                           {language === "ar" ? "اتصال هاتفي مباشر" : "Direct Phone Line"}
                         </span>
-                        <span className="text-sm font-bold text-cream" dir="ltr">01005423809</span>
+                        <span className="text-sm font-bold text-cream" dir="ltr">{settings.contact.phone}</span>
                       </div>
                     </a>
                   </Magnetic>
 
                   <a
-                    href="mailto:terazfurneture@gmail.com"
+                    href={`mailto:${settings.contact.email}`}
                     className="flex items-center gap-3 p-3.5 rounded-2xl bg-cream/10 hover:bg-gold/20 transition-colors border border-gold/20"
                   >
                     <div className="w-10 h-10 rounded-full bg-gold/20 text-gold flex items-center justify-center shrink-0">
@@ -167,7 +231,7 @@ export default function ContactPage() {
                       <span className="text-xs text-gold-light block font-semibold">
                         {language === "ar" ? "البريد الإلكتروني" : "Email Address"}
                       </span>
-                      <span className="text-xs font-bold text-cream break-all">terazfurneture@gmail.com</span>
+                      <span className="text-xs font-bold text-cream break-all">{settings.contact.email}</span>
                     </div>
                   </a>
 
@@ -180,7 +244,7 @@ export default function ContactPage() {
                         {language === "ar" ? "أوقات العمل" : "Operating Hours"}
                       </span>
                       <span className="text-xs font-bold text-cream">
-                        {language === "ar" ? "متاحون دائمًا على مدار الساعة (24/7)" : "Always Open 24/7"}
+                        {localize(settings.contact.hoursNotice)}
                       </span>
                     </div>
                   </div>
@@ -326,6 +390,64 @@ export default function ContactPage() {
                           : "Describe your project requirements, space dimensions, or preferred finishes..."
                       }
                       className="w-full px-4 py-2.5 rounded-xl bg-cream border border-gold/30 text-xs focus:border-gold outline-none transition-colors"
+                    />
+                  </div>
+
+                  {/* Optional File Upload */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-bold text-espresso flex items-center gap-1.5">
+                      <Paperclip className="w-3.5 h-3.5 text-gold" />
+                      <span>
+                        {language === "ar"
+                          ? "إرفاق صورة أو ملف PDF (اختياري، حد أقصى 5MB)"
+                          : "Attach image or PDF (Optional, max 5MB)"}
+                      </span>
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/*,application/pdf"
+                      onChange={handleFileUpload}
+                      disabled={uploadingFile || attachments.length >= 5}
+                      className="block w-full text-xs text-espresso file:me-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-gold/30 file:bg-cream file:text-xs file:font-bold file:text-espresso hover:file:bg-gold/20"
+                    />
+                    {uploadingFile && (
+                      <p className="text-[11px] text-taupe">
+                        {language === "ar" ? "جاري رفع الملف..." : "Uploading file..."}
+                      </p>
+                    )}
+                    {attachments.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {attachments.map((url, idx) => (
+                          <span
+                            key={`c-att-${idx}`}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cream border border-gold/30 text-[11px] text-espresso"
+                          >
+                            <span>{language === "ar" ? `مرفق ${idx + 1}` : `File ${idx + 1}`}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setAttachments((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              aria-label="Remove attachment"
+                              className="text-red-600 hover:text-red-800"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Anti-spam honeypot */}
+                  <div className="hidden" aria-hidden="true">
+                    <input
+                      type="text"
+                      name="website_trap"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={formData.website_trap}
+                      onChange={(e) => setFormData({ ...formData, website_trap: e.target.value })}
                     />
                   </div>
 

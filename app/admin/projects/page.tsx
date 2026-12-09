@@ -3,26 +3,38 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Plus, Edit2, Trash2, Briefcase, Sparkles, X, MapPin, Clock } from "lucide-react";
-import { getProjects, getCategories, saveProject, deleteProject } from "@/lib/firebase/firestore-service";
+import { Plus, Edit2, Trash2, Briefcase, Sparkles, X, MapPin, Clock, RotateCcw } from "lucide-react";
+import { getProjects, getCategories, saveProject, deleteProject, restoreProject } from "@/lib/firebase/firestore-service";
 import { Project, Category } from "@/lib/types";
 import { BilingualInput } from "@/components/admin/BilingualInput";
 import { ImagePicker } from "@/components/admin/ImagePicker";
+import { useUnsavedChangesWarning } from "@/components/admin/AdminContext";
 
 export default function AdminProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [undoProject, setUndoProject] = useState<Project | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useUnsavedChangesWarning(isModalOpen);
 
   useEffect(() => {
     loadData();
   }, []);
 
   const loadData = async () => {
-    const [pr, c] = await Promise.all([getProjects(), getCategories()]);
-    setProjects(pr);
-    setCategories(c);
+    try {
+      const [pr, c] = await Promise.all([
+        getProjects({ includeDrafts: true }),
+        getCategories(),
+      ]);
+      setProjects(pr);
+      setCategories(c);
+    } catch (err: any) {
+      setError(err?.message || "تعذر تحميل المشاريع.");
+    }
   };
 
   const handleCreateNew = () => {
@@ -45,16 +57,43 @@ export default function AdminProjectsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProject) return;
-    await saveProject(editingProject);
-    setIsModalOpen(false);
-    setEditingProject(null);
-    loadData();
+    setError(null);
+    try {
+      await saveProject(editingProject);
+      setIsModalOpen(false);
+      setEditingProject(null);
+      loadData();
+    } catch (err: any) {
+      setError(err?.message || "تعذر حفظ المشروع.");
+    }
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm("هل أنت متأكد من حذف هذا المشروع من سابقة الأعمال؟")) {
-      await deleteProject(id);
+    const target = projects.find((p) => p.id === id) || null;
+    if (confirm("هل أنت متأكد من حذف هذا المشروع؟ يمكنك التراجع خلال ثوانٍ.")) {
+      setError(null);
+      try {
+        await deleteProject(id);
+        if (target) {
+          setUndoProject(target);
+          setTimeout(() => setUndoProject((c) => (c?.id === target.id ? null : c)), 10000);
+        }
+        loadData();
+      } catch (err: any) {
+        setError(err?.message || "تعذر حذف المشروع.");
+      }
+    }
+  };
+
+  const handleUndoDelete = async () => {
+    if (!undoProject) return;
+    setError(null);
+    try {
+      await restoreProject(undoProject.id);
+      setUndoProject(null);
       loadData();
+    } catch (err: any) {
+      setError(err?.message || "تعذر استعادة المشروع.");
     }
   };
 
@@ -78,6 +117,25 @@ export default function AdminProjectsPage() {
           <span>إضافة مشروع جديد</span>
         </button>
       </div>
+
+      {error && (
+        <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-red-200 text-xs">
+          {error}
+        </div>
+      )}
+
+      {undoProject && (
+        <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between">
+          <span>تم حذف مشروع &quot;{undoProject.title.ar}&quot;.</span>
+          <button
+            onClick={handleUndoDelete}
+            className="px-3 py-1 rounded-lg bg-gold text-espresso font-bold flex items-center gap-1 hover:bg-gold-light"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>تراجع</span>
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {projects.map((proj) => (
@@ -196,6 +254,34 @@ export default function AdminProjectsPage() {
                     className="w-full px-3 py-2 rounded-xl bg-espresso-400 border border-gold/30 text-xs text-cream outline-none focus:border-gold"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-cream/90 block">حالة النشر</label>
+                  <select
+                    value={editingProject.status}
+                    onChange={(e) =>
+                      setEditingProject({ ...editingProject, status: e.target.value as any })
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-espresso-400 border border-gold/30 text-xs text-cream outline-none focus:border-gold"
+                  >
+                    <option value="published">منشور للعامة (Published)</option>
+                    <option value="draft">مسودة داخلية (Draft)</option>
+                  </select>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs text-cream cursor-pointer pt-5">
+                  <input
+                    type="checkbox"
+                    checked={editingProject.featured !== false}
+                    onChange={(e) =>
+                      setEditingProject({ ...editingProject, featured: e.target.checked })
+                    }
+                    className="w-4 h-4 accent-gold"
+                  />
+                  <span>عرض في الصفحة الرئيسية (Featured)</span>
+                </label>
               </div>
 
               <BilingualInput

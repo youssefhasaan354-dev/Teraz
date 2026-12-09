@@ -1,11 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getLeads } from "@/lib/firebase/firestore-service";
+import { requireAdminPermission } from "@/lib/auth/session";
+import { adminDb, isAdminConfigured } from "@/lib/firebase/admin";
+import { localStore } from "@/lib/firebase/firestore-service";
+import { Lead } from "@/lib/types";
 
 export async function GET(req: NextRequest) {
-  try {
-    const leads = await getLeads();
+  const auth = await requireAdminPermission(req, "leads:export");
+  if ("errorResponse" in auth) {
+    return auth.errorResponse;
+  }
 
-    // Generate CSV
+  try {
+    let leads: Lead[] = [];
+    if (isAdminConfigured && adminDb) {
+      const snap = await adminDb
+        .collection("leads")
+        .orderBy("createdAt", "desc")
+        .get();
+      leads = snap.docs.map((d) => ({ ...(d.data() as Lead), id: d.id }));
+    } else {
+      leads = localStore.getLeads();
+    }
+
     const headers = [
       "ID",
       "Date",
@@ -24,7 +40,12 @@ export async function GET(req: NextRequest) {
 
     const escapeCsv = (str?: string) => {
       if (!str) return '""';
-      return `"${str.replace(/"/g, '""')}"`;
+      let safe = String(str);
+      // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
+      if (/^[\s]*[=+\-@\t\r]/.test(safe)) {
+        safe = `'${safe}`;
+      }
+      return `"${safe.replace(/"/g, '""')}"`;
     };
 
     const rows = leads.map((l) => [
@@ -44,7 +65,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     const csvContent =
-      "\uFEFF" + // UTF-8 BOM for Arabic excel compatibility
+      "\uFEFF" +
       [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
 
     return new NextResponse(csvContent, {
@@ -52,9 +73,10 @@ export async function GET(req: NextRequest) {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="teraz-leads-${new Date().toISOString().slice(0, 10)}.csv"`,
+        "Cache-Control": "no-store",
       },
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ error: "Failed to export leads" }, { status: 500 });
   }
 }

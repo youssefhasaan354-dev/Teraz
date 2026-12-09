@@ -3,12 +3,13 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Plus, Edit2, Trash2, Package, Eye, Lock, Sparkles, X, Check } from "lucide-react";
-import { getProducts, getCategories, saveProduct, deleteProduct } from "@/lib/firebase/firestore-service";
+import { Plus, Edit2, Trash2, Package, Eye, Lock, Sparkles, X, Check, RotateCcw } from "lucide-react";
+import { getProducts, getCategories, saveProduct, deleteProduct, restoreProduct } from "@/lib/firebase/firestore-service";
 import { Product, Category } from "@/lib/types";
 import { BilingualInput } from "@/components/admin/BilingualInput";
 import { ImagePicker } from "@/components/admin/ImagePicker";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { useUnsavedChangesWarning } from "@/components/admin/AdminContext";
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -16,15 +17,26 @@ export default function AdminProductsPage() {
   const [selectedCat, setSelectedCat] = useState<string>("all");
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [undoProduct, setUndoProduct] = useState<Product | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useUnsavedChangesWarning(isModalOpen);
 
   useEffect(() => {
     loadData();
   }, []);
 
   const loadData = async () => {
-    const [p, c] = await Promise.all([getProducts(), getCategories()]);
-    setProducts(p);
-    setCategories(c);
+    try {
+      const [p, c] = await Promise.all([
+        getProducts(undefined, { includePrivate: true, includeDrafts: true }),
+        getCategories(),
+      ]);
+      setProducts(p);
+      setCategories(c);
+    } catch (err: any) {
+      setError(err?.message || "تعذر تحميل المنتجات.");
+    }
   };
 
   const filtered =
@@ -57,16 +69,43 @@ export default function AdminProductsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProduct) return;
-    await saveProduct(editingProduct);
-    setIsModalOpen(false);
-    setEditingProduct(null);
-    loadData();
+    setError(null);
+    try {
+      await saveProduct(editingProduct);
+      setIsModalOpen(false);
+      setEditingProduct(null);
+      loadData();
+    } catch (err: any) {
+      setError(err?.message || "تعذر حفظ المنتج.");
+    }
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm("هل أنت متأكد من حذف هذا المنتج؟")) {
-      await deleteProduct(id);
+    const target = products.find((p) => p.id === id) || null;
+    if (confirm("هل أنت متأكد من حذف هذا المنتج؟ يمكنك التراجع خلال ثوانٍ.")) {
+      setError(null);
+      try {
+        await deleteProduct(id);
+        if (target) {
+          setUndoProduct(target);
+          setTimeout(() => setUndoProduct((c) => (c?.id === target.id ? null : c)), 10000);
+        }
+        loadData();
+      } catch (err: any) {
+        setError(err?.message || "تعذر حذف المنتج.");
+      }
+    }
+  };
+
+  const handleUndoDelete = async () => {
+    if (!undoProduct) return;
+    setError(null);
+    try {
+      await restoreProduct(undoProduct.id);
+      setUndoProduct(null);
       loadData();
+    } catch (err: any) {
+      setError(err?.message || "تعذر استعادة المنتج.");
     }
   };
 
@@ -119,6 +158,23 @@ export default function AdminProductsPage() {
       </div>
 
       {/* Products Table */}
+      {error && (
+        <div className="p-3 rounded-xl bg-red-950/50 border border-red-500/40 text-red-200 text-xs">
+          {error}
+        </div>
+      )}
+      {undoProduct && (
+        <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between">
+          <span>تم حذف منتج &quot;{undoProduct.title.ar}&quot;.</span>
+          <button
+            onClick={handleUndoDelete}
+            className="px-3 py-1 rounded-lg bg-gold text-espresso font-bold flex items-center gap-1 hover:bg-gold-light"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>تراجع</span>
+          </button>
+        </div>
+      )}
       <div className="rounded-3xl bg-espresso border border-gold/25 overflow-hidden shadow-xl">
         <div className="overflow-x-auto no-scrollbar">
           <table className="w-full text-start text-xs border-collapse">
@@ -266,6 +322,53 @@ export default function AdminProductsPage() {
                   </select>
                 </div>
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                {(() => {
+                  const selectedCatObj = categories.find((c) => c.id === editingProduct.categoryId);
+                  if (!selectedCatObj?.subcategories?.length) return <div />;
+                  return (
+                    <div className="space-y-1">
+                      <label className="text-xs font-bold text-cream/90 block">التصنيف الفرعي</label>
+                      <select
+                        value={editingProduct.subcategoryId || ""}
+                        onChange={(e) =>
+                          setEditingProduct({
+                            ...editingProduct,
+                            subcategoryId: e.target.value || undefined,
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-espresso-400 border border-gold/30 text-xs text-cream outline-none focus:border-gold"
+                      >
+                        <option value="">بدون تصنيف فرعي محدد</option>
+                        {selectedCatObj.subcategories.map((sub) => (
+                          <option key={sub.id} value={sub.id}>
+                            {sub.name.ar}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })()}
+
+                <label className="flex items-center gap-2 text-xs text-cream cursor-pointer pt-2">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingProduct.featured)}
+                    onChange={(e) =>
+                      setEditingProduct({ ...editingProduct, featured: e.target.checked })
+                    }
+                    className="w-4 h-4 accent-gold"
+                  />
+                  <span>تمييز المنتج (Featured)</span>
+                </label>
+              </div>
+
+              <BilingualInput
+                label="الأبعاد المتاحة (اختياري)"
+                value={editingProduct.dimensions || { ar: "", en: "" }}
+                onChange={(dimensions) => setEditingProduct({ ...editingProduct, dimensions })}
+              />
 
               <BilingualInput
                 label="الوصف القصير للمعاينة"

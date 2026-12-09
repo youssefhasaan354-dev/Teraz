@@ -5,13 +5,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { Category } from "@/lib/types";
+import { Category, PageSection } from "@/lib/types";
 
 interface PinnedStoryProps {
   categories: Category[];
+  sectionData?: PageSection["data"];
 }
 
-export function PinnedStory({ categories }: PinnedStoryProps) {
+export function PinnedStory({ categories, sectionData }: PinnedStoryProps) {
   const { language, localize } = useLanguage();
   const [activeIndex, setActiveIndex] = useState(0);
   const [isMobile, setIsMobile] = useState(() =>
@@ -148,9 +149,10 @@ export function PinnedStory({ categories }: PinnedStoryProps) {
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gold/20 text-gold-light text-xs font-bold border border-gold/40">
               <Sparkles className="w-3.5 h-3.5 text-gold" />
               <span>
-                {language === "ar"
-                  ? "تخصصات طِراز الاستثنائية"
-                  : "TERAZ Signature Craft"}
+                {(sectionData?.heading && localize(sectionData.heading)) ||
+                  (language === "ar"
+                    ? "تخصصات طِراز الاستثنائية"
+                    : "TERAZ Signature Craft")}
               </span>
             </div>
 

@@ -3,12 +3,17 @@
 import React from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+import { useSiteSettings } from "@/components/public/SiteSettingsProvider";
 import { Reveal, RevealStagger } from "@/components/motion/Reveal";
 import { SplitText } from "@/components/motion/SplitText";
 import { LineDraw } from "@/components/motion/LineDraw";
 
 export default function PrivacyPage() {
   const { language } = useLanguage();
+  const { settings } = useSiteSettings();
+  const contactEmail = settings.contact.email || "terazfurneture@gmail.com";
+  const contactPhone = settings.contact.phone || "01005423809";
+  const contactIntl = settings.contact.phoneInternational || "+201005423809";
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-8">
@@ -60,8 +65,8 @@ export default function PrivacyPage() {
             </h2>
             <p>
               {language === "ar"
-                ? "لأي استفسار بخصوص سياسة الخصوصية أو لتحديث بياناتك، يمكنك مراسلتنا مباشرة على البريد: terazfurneture@gmail.com أو عبر واتساب: 01005423809."
-                : "For questions regarding your data privacy, reach out to terazfurneture@gmail.com or via WhatsApp at +201005423809."}
+                ? `لأي استفسار بخصوص سياسة الخصوصية أو لتحديث بياناتك، يمكنك مراسلتنا مباشرة على البريد: ${contactEmail} أو عبر واتساب: ${contactPhone}.`
+                : `For questions regarding your data privacy, reach out to ${contactEmail} or via WhatsApp at ${contactIntl}.`}
             </p>
           </section>
         </Reveal>

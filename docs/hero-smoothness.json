@@ -1,27 +1,27 @@
 {
-  "timestamp": "2026-12-03T21:24:15.275Z",
+  "timestamp": "2026-12-05T07:10:12.605Z",
   "passes": [
     {
       "label": "slow",
-      "count": 214,
-      "avgMs": 18.07,
-      "p95Ms": 33.3,
-      "maxMs": 50,
-      "over33Count": 12,
-      "over33Pct": 5.61
+      "count": 217,
+      "avgMs": 16.97,
+      "p95Ms": 16.8,
+      "maxMs": 33.3,
+      "over33Count": 3,
+      "over33Pct": 1.38
     },
     {
       "label": "medium",
-      "count": 170,
-      "avgMs": 17.16,
+      "count": 166,
+      "avgMs": 16.97,
       "p95Ms": 16.8,
-      "maxMs": 33.4,
-      "over33Count": 3,
-      "over33Pct": 1.76
+      "maxMs": 33.3,
+      "over33Count": 2,
+      "over33Pct": 1.2
     },
     {
       "label": "fast",
-      "count": 97,
+      "count": 93,
       "avgMs": 16.67,
       "p95Ms": 16.7,
       "maxMs": 16.8,
@@ -29,9 +29,9 @@
       "over33Pct": 0
     }
   ],
-  "totalFrames": 481,
-  "weightedAvgMs": 17.47,
-  "totalOver33": 15,
-  "totalOver33Pct": 3.12,
+  "totalFrames": 476,
+  "weightedAvgMs": 16.91,
+  "totalOver33": 5,
+  "totalOver33Pct": 1.05,
   "passed": true
 }

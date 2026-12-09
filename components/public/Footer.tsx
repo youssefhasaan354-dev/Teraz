@@ -5,22 +5,24 @@ import Link from "next/link";
 import Image from "next/image";
 import { Phone, Mail, Clock, ShieldCheck, ArrowUp, Facebook, Instagram } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { getSiteSettings, getCategories } from "@/lib/firebase/firestore-service";
-import { SiteSettings, Category } from "@/lib/types";
+import { getCategories } from "@/lib/firebase/firestore-service";
+import { Category } from "@/lib/types";
 import { initialCategories } from "@/lib/initial-data";
 import { Reveal, RevealStagger } from "../motion/Reveal";
+import { useSiteSettings } from "./SiteSettingsProvider";
 
 export function Footer() {
   const { language, localize } = useLanguage();
-  const [settings, setSettings] = useState<SiteSettings | null>(null);
-  const [categories, setCategories] = useState<Category[]>(initialCategories);
+  const { settings, categories: serverCategories } = useSiteSettings();
+  const [categories, setCategories] = useState<Category[]>(serverCategories);
   const [scrollProgress, setScrollProgress] = useState(0);
 
   useEffect(() => {
-    getSiteSettings().then(setSettings);
-    getCategories().then((res) => {
-      if (res && res.length > 0) setCategories(res);
-    });
+    setCategories(serverCategories);
+  }, [serverCategories]);
+
+  useEffect(() => {
+    getCategories().then(setCategories);
 
     const handleScroll = () => {
       const totalScroll = document.documentElement.scrollHeight - window.innerHeight;
@@ -51,8 +53,8 @@ export function Footer() {
             <Link href="/" className="inline-block group">
               <div className="relative w-52 h-14 transition-transform duration-300 group-hover:scale-105">
                 <Image
-                  src="/brand/logo-light.svg"
-                  alt="TERAZ Furniture & Kitchens"
+                  src={settings.logo.light || "/brand/logo-light.svg"}
+                  alt={`${localize(settings.brandName)} - TERAZ`}
                   fill
                   className="object-contain"
                 />
@@ -60,7 +62,9 @@ export function Footer() {
             </Link>
 
             <p className="text-sm text-cream/75 leading-relaxed max-w-md">
-              {language === "ar"
+              {settings.footer?.aboutSummary
+                ? localize(settings.footer.aboutSummary)
+                : language === "ar"
                 ? "طراز (TERAZ) — علامة مصرية رائدة في تفصيل وتنفيذ المطابخ المودرن والكلاسيك، تجاليد الكلادينج المعمارية، والموبيليا الفاخرة والأثاث المكتبي بأعلى معايير الإتقان والجودة."
                 : "TERAZ — A distinguished Egyptian manufacturer specializing in contemporary custom kitchens, wall claddings, and tailored furniture for residences and corporate offices."}
             </p>
@@ -69,7 +73,7 @@ export function Footer() {
             <div className="flex flex-wrap gap-2 pt-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold/15 text-gold-light text-xs font-semibold border border-gold/30">
                 <Clock className="w-3.5 h-3.5" />
-                <span>{language === "ar" ? "متاحون دائمًا (24/7)" : "Always Available 24/7"}</span>
+                <span>{localize(settings.contact.hoursNotice)}</span>
               </div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cream/10 text-cream/90 text-xs font-medium border border-cream/20">
                 <ShieldCheck className="w-3.5 h-3.5 text-gold" />
@@ -79,9 +83,9 @@ export function Footer() {
 
             {/* Online only notice */}
             <p className="text-xs text-cream/80 pt-1">
-              {language === "ar"
-                ? "نخدمكم بنظام الأونلاين والتوريد المباشر — نوصّل ونركّب في جميع محافظات مصر."
-                : "Serving you online with direct nationwide delivery & assembly across Egypt."}
+              {settings.footer?.onlineNotice
+                ? localize(settings.footer.onlineNotice)
+                : localize(settings.contact.serviceArea)}
             </p>
           </Reveal>
 
@@ -154,16 +158,16 @@ export function Footer() {
             <ul className="space-y-3 text-sm text-cream/70">
               <li>
                 <a
-                  href="tel:+201005423809"
+                  href={`tel:${settings.contact.phoneInternational || settings.contact.phone}`}
                   className="flex items-center gap-2 hover:text-gold-light transition-colors"
                 >
                   <Phone className="w-4 h-4 text-gold shrink-0" />
-                  <span dir="ltr">01005423809</span>
+                  <span dir="ltr">{settings.contact.phone}</span>
                 </a>
               </li>
               <li>
                 <a
-                  href="https://wa.me/201005423809"
+                  href={`https://wa.me/${settings.contact.whatsapp}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 hover:text-gold-light transition-colors"
@@ -171,40 +175,48 @@ export function Footer() {
                   <span className="w-4 h-4 rounded-full bg-[#25D366] text-white flex items-center justify-center text-[10px] font-bold shrink-0">
                     W
                   </span>
-                  <span>{language === "ar" ? "واتساب: 01005423809" : "WhatsApp: +201005423809"}</span>
+                  <span>
+                    {language === "ar"
+                      ? `واتساب: ${settings.contact.phone}`
+                      : `WhatsApp: +${settings.contact.whatsapp}`}
+                  </span>
                 </a>
               </li>
               <li>
                 <a
-                  href="mailto:terazfurneture@gmail.com"
+                  href={`mailto:${settings.contact.email}`}
                   className="flex items-center gap-2 hover:text-gold-light transition-colors break-all"
                 >
                   <Mail className="w-4 h-4 text-gold shrink-0" />
-                  <span>terazfurneture@gmail.com</span>
+                  <span>{settings.contact.email}</span>
                 </a>
               </li>
             </ul>
 
             {/* Social Icons */}
             <div className="flex items-center gap-3 pt-4">
-              <a
-                href="https://www.facebook.com/profile.php?id=61596909988938"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Facebook"
-                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full bg-cream/10 border border-gold/30 flex items-center justify-center text-cream hover:bg-gold hover:text-espresso transition-all"
-              >
-                <Facebook className="w-5 h-5" />
-              </a>
-              <a
-                href="https://www.instagram.com/furnitureteraz/"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Instagram"
-                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full bg-cream/10 border border-gold/30 flex items-center justify-center text-cream hover:bg-gold hover:text-espresso transition-all"
-              >
-                <Instagram className="w-5 h-5" />
-              </a>
+              {settings.contact.facebook && (
+                <a
+                  href={settings.contact.facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Facebook"
+                  className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full bg-cream/10 border border-gold/30 flex items-center justify-center text-cream hover:bg-gold hover:text-espresso transition-all"
+                >
+                  <Facebook className="w-5 h-5" />
+                </a>
+              )}
+              {settings.contact.instagram && (
+                <a
+                  href={settings.contact.instagram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Instagram"
+                  className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-full bg-cream/10 border border-gold/30 flex items-center justify-center text-cream hover:bg-gold hover:text-espresso transition-all"
+                >
+                  <Instagram className="w-5 h-5" />
+                </a>
+              )}
             </div>
           </Reveal>
         </RevealStagger>
@@ -212,7 +224,9 @@ export function Footer() {
         {/* Bottom Bar: Copyright & Back to Top with Circular Progress */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-cream/80">
           <p>
-            {language === "ar"
+            {settings.footer?.copyrightText
+              ? localize(settings.footer.copyrightText)
+              : language === "ar"
               ? "جميع الحقوق محفوظة © طراز للأثاث والمطابخ (TERAZ) 2026. عِش الأناقة."
               : "All Rights Reserved © TERAZ Furniture & Kitchens 2026. Live in Elegance."}
           </p>

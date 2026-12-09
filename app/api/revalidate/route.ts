@@ -1,29 +1,90 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { getRevalidateSecret } from "@/lib/env";
+import { getVerifiedAdminSession, hasPermission } from "@/lib/auth/session";
+import { ALL_CMS_CACHE_TAGS } from "@/lib/firebase/cms-tags";
+
+const PUBLIC_ROUTES_TO_REVALIDATE = [
+  "/",
+  "/categories",
+  "/products",
+  "/projects",
+  "/configurator",
+  "/materials",
+  "/about",
+  "/services",
+  "/faq",
+  "/contact",
+  "/quote",
+  "/privacy",
+  "/terms",
+  "/sitemap.xml",
+];
+
+const CMS_CACHE_TAGS = ALL_CMS_CACHE_TAGS;
 
 export async function POST(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const secret = searchParams.get("secret");
-    const path = searchParams.get("path") || "/";
+    const secret =
+      searchParams.get("secret") || req.headers.get("x-revalidate-secret") || "";
+    const targetPath = searchParams.get("path");
+    const targetTag = searchParams.get("tag");
+    const revalidateAll = searchParams.get("all") === "1";
 
-    const expectedSecret = process.env.REVALIDATION_SECRET || "teraz_dev_secret_2026";
+    const expectedSecret = getRevalidateSecret();
+    const hasValidSecret = Boolean(expectedSecret && secret && secret === expectedSecret);
 
-    if (secret !== expectedSecret) {
-      return NextResponse.json({ message: "Invalid revalidation token" }, { status: 401 });
+    const sessionUser = await getVerifiedAdminSession(req);
+    const hasAdminAuth = Boolean(
+      sessionUser && hasPermission(sessionUser.role, "publish:revalidate")
+    );
+
+    if (!hasAdminAuth && !hasValidSecret) {
+      return NextResponse.json(
+        {
+          revalidated: false,
+          message: "Unauthorized cache revalidation request",
+        },
+        { status: 401, headers: { "Cache-Control": "no-store" } }
+      );
     }
 
-    revalidatePath(path);
+    if (targetTag) {
+      revalidateTag(targetTag);
+    }
+    if (revalidateAll || !targetPath) {
+      for (const tag of CMS_CACHE_TAGS) {
+        revalidateTag(tag);
+      }
+      revalidatePath("/", "layout");
+      for (const route of PUBLIC_ROUTES_TO_REVALIDATE) {
+        revalidatePath(route);
+      }
+      revalidatePath("/categories/[slug]", "page");
+      revalidatePath("/products/[slug]", "page");
+      revalidatePath("/projects/[slug]", "page");
+    } else {
+      revalidateTag("teraz-cms");
+      revalidatePath(targetPath);
+    }
 
-    return NextResponse.json({
-      revalidated: true,
-      path,
-      timestamp: new Date().toISOString(),
-    });
-  } catch (error) {
     return NextResponse.json(
-      { message: "Error revalidating path", error },
-      { status: 500 }
+      {
+        revalidated: true,
+        tags: targetTag ? ["teraz-cms", targetTag] : CMS_CACHE_TAGS,
+        paths: revalidateAll || !targetPath ? PUBLIC_ROUTES_TO_REVALIDATE : [targetPath],
+        timestamp: new Date().toISOString(),
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err: any) {
+    return NextResponse.json(
+      {
+        revalidated: false,
+        message: err?.message || "Error revalidating path",
+      },
+      { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }
 }
