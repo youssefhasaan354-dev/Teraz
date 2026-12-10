@@ -10,13 +10,14 @@
   "format": "webp",
   "pattern": "/sequences/living-furniture/frame-%03d.webp",
   "mobile": {
-    "frameCount": 60,
+    "frameCount": 120,
     "width": 720,
     "height": 960,
-    "pattern": "/sequences/living-furniture/frame-mob-%03d.webp"
+    "pattern": "/sequences/living-furniture/frame-mob-%03d.avif",
+    "format": "avif"
   },
   "poster": "/sequences/living-furniture/poster.webp",
   "isDemo": false,
-  "updatedAt": "2026-11-30T21:24:48.854Z",
+  "updatedAt": "2026-12-10T14:46:01.922Z",
   "scrollLengthVh": 480
 }

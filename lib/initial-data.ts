@@ -920,9 +920,10 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     format: "webp",
     pattern: "/sequences/kitchen-hero/frame-%03d.webp",
     mobile: {
-      frameCount: 80,
+      frameCount: 120,
       width: 720,
-      pattern: "/sequences/kitchen-hero/frame-mob-%03d.webp",
+      height: 960,
+      pattern: "/sequences/kitchen-hero/frame-mob-%03d.avif",
     },
     poster: "/sequences/kitchen-hero/poster.webp",
     scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.hero.desktopVh,
@@ -973,9 +974,10 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     format: "webp",
     pattern: "/sequences/bedrooms-luxury/frame-%03d.webp",
     mobile: {
-      frameCount: 60,
+      frameCount: 120,
       width: 720,
-      pattern: "/sequences/bedrooms-luxury/frame-mob-%03d.webp",
+      height: 960,
+      pattern: "/sequences/bedrooms-luxury/frame-mob-%03d.avif",
     },
     poster: "/sequences/bedrooms-luxury/poster.webp",
     scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
@@ -1026,9 +1028,10 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     format: "webp",
     pattern: "/sequences/living-furniture/frame-%03d.webp",
     mobile: {
-      frameCount: 60,
+      frameCount: 120,
       width: 720,
-      pattern: "/sequences/living-furniture/frame-mob-%03d.webp",
+      height: 960,
+      pattern: "/sequences/living-furniture/frame-mob-%03d.avif",
     },
     poster: "/sequences/living-furniture/poster.webp",
     scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
@@ -1079,9 +1082,10 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     format: "webp",
     pattern: "/sequences/aluminum-kitchens/frame-%03d.webp",
     mobile: {
-      frameCount: 60,
+      frameCount: 120,
       width: 720,
-      pattern: "/sequences/aluminum-kitchens/frame-mob-%03d.webp",
+      height: 960,
+      pattern: "/sequences/aluminum-kitchens/frame-mob-%03d.avif",
     },
     poster: "/sequences/aluminum-kitchens/poster.webp",
     scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
@@ -1132,9 +1136,10 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     format: "webp",
     pattern: "/sequences/cladding-woodwork/frame-%03d.webp",
     mobile: {
-      frameCount: 60,
+      frameCount: 120,
       width: 720,
-      pattern: "/sequences/cladding-woodwork/frame-mob-%03d.webp",
+      height: 960,
+      pattern: "/sequences/cladding-woodwork/frame-mob-%03d.avif",
     },
     poster: "/sequences/cladding-woodwork/poster.webp",
     scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
@@ -1185,9 +1190,10 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     format: "webp",
     pattern: "/sequences/office-executive/frame-%03d.webp",
     mobile: {
-      frameCount: 60,
+      frameCount: 120,
       width: 720,
-      pattern: "/sequences/office-executive/frame-mob-%03d.webp",
+      height: 960,
+      pattern: "/sequences/office-executive/frame-mob-%03d.avif",
     },
     poster: "/sequences/office-executive/poster.webp",
     scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
@@ -1415,4 +1421,31 @@ export const initialPageSections: PageSection[] = [
     },
   },
 ];
+
+const LOCAL_SEQUENCE_DEFAULTS = new Map<string, ScrollSequenceManifest>(
+  initialScrollSequences.map((s) => [s.id, s])
+);
+
+/**
+ * Synchronizes local static `/sequences/<id>/...` mobile frame counts/formats with the repo assets
+ * while preserving any Firestore admin-edited copy, overlays, order, or custom Cloudinary uploads.
+ */
+export function syncLocalSequenceManifest(seq: ScrollSequenceManifest): ScrollSequenceManifest {
+  const builtin = LOCAL_SEQUENCE_DEFAULTS.get(seq.id);
+  if (!builtin) return seq;
+  const mobilePattern = seq.mobile?.pattern || "";
+  if (mobilePattern.startsWith("/sequences/")) {
+    return {
+      ...seq,
+      mobile: {
+        ...seq.mobile,
+        frameCount: builtin.mobile.frameCount,
+        width: builtin.mobile.width,
+        height: builtin.mobile.height,
+        pattern: builtin.mobile.pattern,
+      },
+    };
+  }
+  return seq;
+}
 

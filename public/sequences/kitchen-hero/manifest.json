@@ -10,13 +10,14 @@
   "format": "webp",
   "pattern": "/sequences/kitchen-hero/frame-%03d.webp",
   "mobile": {
-    "frameCount": 80,
+    "frameCount": 120,
     "width": 720,
     "height": 960,
-    "pattern": "/sequences/kitchen-hero/frame-mob-%03d.webp"
+    "pattern": "/sequences/kitchen-hero/frame-mob-%03d.avif",
+    "format": "avif"
   },
   "poster": "/sequences/kitchen-hero/poster.webp",
   "isDemo": false,
-  "updatedAt": "2026-12-03T21:06:22.336Z",
+  "updatedAt": "2026-12-10T14:43:58.758Z",
   "scrollLengthVh": 420
 }

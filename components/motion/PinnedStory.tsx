@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { Category, PageSection } from "@/lib/types";
+import { scheduleScrollTriggerRefresh } from "@/lib/motion-ticker";
 
 interface PinnedStoryProps {
   categories: Category[];
@@ -22,6 +23,7 @@ export function PinnedStory({ categories, sectionData }: PinnedStoryProps) {
     typeof window !== "undefined" ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : false
   );
   const containerRef = useRef<HTMLDivElement>(null);
+  const activeIdxRef = useRef(0);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -38,12 +40,10 @@ export function PinnedStory({ categories, sectionData }: PinnedStoryProps) {
     motionQuery.addEventListener("change", checkMedia);
     mobileQuery.addEventListener("change", checkMedia);
 
-    // Ensure GSAP ScrollTrigger positions below PinnedStory recalculate after mount
-    import("gsap/ScrollTrigger").then(({ ScrollTrigger }) => {
-      setTimeout(() => ScrollTrigger.refresh(), 80);
-    }).catch(() => {});
+    // Debounced ScrollTrigger recalculation after mount
+    scheduleScrollTriggerRefresh(150);
 
-    // On mobile or reduced motion, disable heavy scroll listening
+    // On mobile or reduced motion, disable scroll listener
     if (mobileQuery.matches || motionQuery.matches) {
       return () => {
         motionQuery.removeEventListener("change", checkMedia);
@@ -51,23 +51,45 @@ export function PinnedStory({ categories, sectionData }: PinnedStoryProps) {
       };
     }
 
-    const handleScroll = () => {
+    let cachedTopOffset = 0;
+    let cachedTotalHeight = 0;
+    let rafPending = false;
+
+    const measureContainer = () => {
       if (!containerRef.current) return;
       const rect = containerRef.current.getBoundingClientRect();
-      const totalHeight = containerRef.current.offsetHeight - window.innerHeight;
-      const currentScroll = -rect.top;
+      cachedTopOffset = rect.top + window.scrollY;
+      cachedTotalHeight = Math.max(1, containerRef.current.offsetHeight - window.innerHeight);
+    };
 
-      if (currentScroll >= 0 && totalHeight > 0) {
-        const progress = Math.min(Math.max(currentScroll / totalHeight, 0), 0.999);
+    const syncActiveIndex = () => {
+      rafPending = false;
+      if (!containerRef.current || cachedTotalHeight <= 0) return;
+      const currentScroll = window.scrollY - cachedTopOffset;
+      if (currentScroll >= 0) {
+        const progress = Math.min(Math.max(currentScroll / cachedTotalHeight, 0), 0.999);
         const index = Math.floor(progress * categories.length);
-        setActiveIndex(index);
+        if (index !== activeIdxRef.current) {
+          activeIdxRef.current = index;
+          setActiveIndex(index);
+        }
       }
     };
 
-    handleScroll();
+    const handleScroll = () => {
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(syncActiveIndex);
+      }
+    };
+
+    measureContainer();
+    syncActiveIndex();
     window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("resize", measureContainer, { passive: true });
     return () => {
       window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", measureContainer);
       motionQuery.removeEventListener("change", checkMedia);
       mobileQuery.removeEventListener("change", checkMedia);
     };

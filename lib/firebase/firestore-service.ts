@@ -43,6 +43,7 @@ import {
   initialStats,
   initialServices,
   initialScrollSequences,
+  syncLocalSequenceManifest,
   initialMaterials,
   initialPageSections,
 } from "../initial-data";
@@ -1087,7 +1088,9 @@ export async function getScrollSequences(includeDisabled = false): Promise<Scrol
           orderBy("order", "asc")
         );
     const snap = await getDocs(q);
-    const list = snap.docs.map((d) => ({ ...d.data(), id: d.id } as ScrollSequenceManifest));
+    const list = snap.docs.map((d) =>
+      syncLocalSequenceManifest({ ...d.data(), id: d.id } as ScrollSequenceManifest)
+    );
     return includeDisabled ? list : list.filter((s) => s.enabled !== false);
   }
   const local = localStore.getSequences();
@@ -1099,7 +1102,7 @@ export async function getScrollSequenceById(id: string): Promise<ScrollSequenceM
   if (isFirebaseConfigured && db) {
     const snap = await getDoc(doc(db, "scrollSequences", id));
     if (snap.exists()) {
-      return { ...snap.data(), id: snap.id } as ScrollSequenceManifest;
+      return syncLocalSequenceManifest({ ...snap.data(), id: snap.id } as ScrollSequenceManifest);
     }
     return undefined;
   }

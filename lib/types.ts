@@ -293,9 +293,11 @@ export interface ScrollSequenceManifest {
   format: "webp" | "avif" | "jpeg";
   pattern: string; // e.g. "/sequences/kitchen-hero/frame-%03d.webp"
   mobile: {
-    frameCount: number; // e.g. 60
+    frameCount: number; // e.g. 120
     width: number; // e.g. 720
-    pattern: string; // e.g. "/sequences/kitchen-hero/frame-mob-%03d.webp"
+    height?: number; // e.g. 960
+    format?: "webp" | "avif" | "jpeg";
+    pattern: string; // e.g. "/sequences/kitchen-hero/frame-mob-%03d.avif"
   };
   poster: string; // e.g. "/sequences/kitchen-hero/poster.webp"
   scrollLengthVh: number; // e.g. 300 (or shorter on mobile)

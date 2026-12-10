@@ -26,6 +26,13 @@ export const MOTION_CONFIG = {
   scrollVideo: {
     /** Per-frame interpolation factor toward ScrollTrigger target progress (0.05 = ultra silky, 0.12 = crisp) */
     frameDamping: 0.1,
+    /** Critically-damped spring angular velocity (rad/s) for frame smoothing */
+    desktopSpringOmega: 15,
+    /** Slightly softer spring on mobile touch flicks so fast swipes glide smoothly without frame skips */
+    mobileSpringOmega: 11.5,
+    /** Sliding window radius of decoded ImageBitmaps kept in memory around the active frame */
+    windowRadiusDesktop: 14,
+    windowRadiusMobile: 10,
     /** Threshold below which lerped progress snaps cleanly to target progress */
     frameEpsilon: 0.0004,
     /** GSAP ScrollTrigger scrub lag in seconds (lower = tighter tracking) */

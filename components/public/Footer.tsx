@@ -1,33 +1,55 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Phone, Mail, Clock, ShieldCheck, ArrowUp, Facebook, Instagram } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { getCategories } from "@/lib/firebase/firestore-service";
 import { Category } from "@/lib/types";
 import { initialCategories } from "@/lib/initial-data";
 import { Reveal, RevealStagger } from "../motion/Reveal";
 import { useSiteSettings } from "./SiteSettingsProvider";
 
+const hasRemoteFirebase = Boolean(
+  process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
+);
+
 export function Footer() {
   const { language, localize } = useLanguage();
   const { settings, categories: serverCategories } = useSiteSettings();
   const [categories, setCategories] = useState<Category[]>(serverCategories);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const progressCircleRef = useRef<SVGCircleElement>(null);
 
   useEffect(() => {
     setCategories(serverCategories);
   }, [serverCategories]);
 
   useEffect(() => {
-    getCategories().then(setCategories);
+    if (!hasRemoteFirebase) {
+      import("@/lib/firebase/firestore-service")
+        .then(({ getCategories }) => getCategories())
+        .then((cats) =>
+          setCategories((prev) => (JSON.stringify(prev) === JSON.stringify(cats) ? prev : cats))
+        )
+        .catch(() => {});
+    }
 
-    const handleScroll = () => {
+    let rafPending = false;
+    const syncRing = () => {
+      rafPending = false;
+      const circle = progressCircleRef.current;
+      if (!circle) return;
       const totalScroll = document.documentElement.scrollHeight - window.innerHeight;
       if (totalScroll > 0) {
-        setScrollProgress((window.scrollY / totalScroll) * 100);
+        const pct = Math.min(100, Math.max(0, (window.scrollY / totalScroll) * 100));
+        circle.style.strokeDashoffset = String(100 - pct);
+      }
+    };
+
+    const handleScroll = () => {
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(syncRing);
       }
     };
 
@@ -40,7 +62,7 @@ export function Footer() {
   };
 
   return (
-    <footer className="bg-espresso text-cream pt-16 pb-8 border-t border-gold/30 relative overflow-hidden">
+    <footer className="offscreen-section bg-espresso text-cream pt-16 pb-8 border-t border-gold/30 relative overflow-hidden">
       <h2 className="sr-only">{language === "ar" ? "تذييل الصفحة ومعلومات التواصل" : "Footer & Navigation"}</h2>
       {/* Decorative Background Glows */}
       <div className="absolute top-0 right-1/4 w-96 h-96 bg-gold/5 rounded-full blur-3xl pointer-events-none" />
@@ -255,6 +277,7 @@ export function Footer() {
                   strokeWidth="2.5"
                 />
                 <circle
+                  ref={progressCircleRef}
                   cx="18"
                   cy="18"
                   r="16"
@@ -262,7 +285,7 @@ export function Footer() {
                   className="stroke-gold transition-all duration-150"
                   strokeWidth="2.5"
                   strokeDasharray="100"
-                  strokeDashoffset={100 - scrollProgress}
+                  strokeDashoffset={100}
                   strokeLinecap="round"
                 />
               </svg>

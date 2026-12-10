@@ -66,39 +66,26 @@ export function Reveal({
   const ref = useRef<HTMLDivElement>(null);
   const [isMobile, setIsMobile] = useState(false);
   const [isRevealed, setIsRevealed] = useState(priority);
+  const [hasSettled, setHasSettled] = useState(priority);
 
+  // Batch IntersectionObserver cleanly without synchronous getBoundingClientRect() during mount
   useEffect(() => {
     if (typeof window === "undefined") return;
-    setIsMobile(window.innerWidth < 768);
-  }, []);
+    const mobileMatch = window.innerWidth < 768;
+    if (mobileMatch) setIsMobile(true);
 
-  // Bulletproof visibility guarantee:
-  // Triggers slightly before entering viewport AND immediately reveals if scrolled to or past,
-  // ensuring no section ever remains stuck at opacity: 0 or hidden clip-path.
-  useEffect(() => {
     if (priority || shouldReduceMotion || isRevealed) {
       if (!isRevealed) setIsRevealed(true);
       return;
     }
 
     const el = ref.current;
-    if (!el || typeof window === "undefined") {
+    if (!el || typeof IntersectionObserver === "undefined") {
       setIsRevealed(true);
       return;
     }
 
-    const checkPosition = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.top <= window.innerHeight + Math.max(40, threshold)) {
-        setIsRevealed(true);
-        return true;
-      }
-      return false;
-    };
-
-    if (checkPosition()) return;
-
-    const marginPx = Math.max(80, Math.abs(threshold));
+    const marginPx = Math.max(160, Math.abs(threshold));
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -114,17 +101,8 @@ export function Reveal({
 
     observer.observe(el);
 
-    const onScroll = () => {
-      if (checkPosition()) {
-        observer.disconnect();
-        window.removeEventListener("scroll", onScroll);
-      }
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-
     return () => {
       observer.disconnect();
-      window.removeEventListener("scroll", onScroll);
     };
   }, [priority, shouldReduceMotion, isRevealed, threshold]);
 
@@ -170,10 +148,11 @@ export function Reveal({
       case "right":
         return { opacity: 1, x: language === "ar" ? -xOffset : xOffset };
       case "clip":
+        // GPU-composited entrance (avoids non-composited clip-path repainting during scroll)
         return {
           opacity: 1,
-          clipPath: "inset(0 0 12% 0)",
-          scale: 1.01,
+          y: yOffset * 0.75,
+          scale: 0.985,
         };
       case "scale":
         return { opacity: 1, scale: 0.98 };
@@ -188,7 +167,7 @@ export function Reveal({
       case "clip":
         return {
           opacity: 1,
-          clipPath: "inset(0 0 0% 0)",
+          y: 0,
           scale: 1,
         };
       case "scale":
@@ -226,9 +205,12 @@ export function Reveal({
         delay: isRevealed ? Math.min(effectiveDelay, 0.35) : 0,
         ease: luxuryEase,
       }}
+      onAnimationComplete={() => {
+        if (isRevealed && !hasSettled) setHasSettled(true);
+      }}
       className={className}
       style={{
-        willChange: activeVariant === "clip" ? "transform, opacity, clip-path" : "transform, opacity",
+        willChange: isRevealed && !hasSettled ? "transform, opacity" : "auto",
       }}
     >
       {children}

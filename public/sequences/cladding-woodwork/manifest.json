@@ -10,13 +10,14 @@
   "format": "webp",
   "pattern": "/sequences/cladding-woodwork/frame-%03d.webp",
   "mobile": {
-    "frameCount": 60,
+    "frameCount": 120,
     "width": 720,
     "height": 960,
-    "pattern": "/sequences/cladding-woodwork/frame-mob-%03d.webp"
+    "pattern": "/sequences/cladding-woodwork/frame-mob-%03d.avif",
+    "format": "avif"
   },
   "poster": "/sequences/cladding-woodwork/poster.webp",
   "isDemo": false,
-  "updatedAt": "2026-11-30T21:26:42.745Z",
+  "updatedAt": "2026-12-10T14:46:46.952Z",
   "scrollLengthVh": 480
 }

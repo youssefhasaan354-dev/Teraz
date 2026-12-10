@@ -6,8 +6,11 @@ import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { motion } from "framer-motion";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { getCategories, getProducts, getScrollSequences } from "@/lib/firebase/firestore-service";
 import { Category, Product, ScrollSequenceManifest } from "@/lib/types";
+
+const hasRemoteFirebase = Boolean(
+  process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
+);
 import { Reveal, RevealStagger } from "@/components/motion/Reveal";
 import { SplitText } from "@/components/motion/SplitText";
 import { Parallax } from "@/components/motion/Parallax";
@@ -39,14 +42,19 @@ export function CategoryDetailClient({
   }, [initialCategory, serverProducts, serverSequences]);
 
   useEffect(() => {
-    Promise.all([getCategories(), getProducts(), getScrollSequences()])
+    if (hasRemoteFirebase) return;
+    import("@/lib/firebase/firestore-service")
+      .then(({ getCategories, getProducts, getScrollSequences }) =>
+        Promise.all([getCategories(), getProducts(), getScrollSequences()])
+      )
       .then(([cats, prods, seqs]) => {
         const current = cats.find((c) => c.slug === slug);
         if (current) {
-          setCategory(current);
-          setProducts(prods.filter((p) => p.categoryId === current.id));
+          setCategory((prev) => (JSON.stringify(prev) === JSON.stringify(current) ? prev : current));
+          const filtered = prods.filter((p) => p.categoryId === current.id);
+          setProducts((prev) => (JSON.stringify(prev) === JSON.stringify(filtered) ? prev : filtered));
         }
-        setSequences(seqs);
+        setSequences((prev) => (JSON.stringify(prev) === JSON.stringify(seqs) ? prev : seqs));
       })
       .catch(() => {});
   }, [slug]);
@@ -156,7 +164,7 @@ export function CategoryDetailClient({
         </section>
       )}
 
-      <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="offscreen-section max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
         {category.subcategories && category.subcategories.length > 0 && (
           <div className="flex flex-wrap items-center justify-center gap-2 pb-4">
             <button
@@ -199,7 +207,7 @@ export function CategoryDetailClient({
         )}
       </section>
 
-      <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+      <section className="offscreen-section max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
         {displayedProducts.length === 0 ? (
           <div className="text-center py-12 text-taupe text-sm">
             {language === "ar" ? "لا توجد تصاميم مسجلة في هذا التصنيف حالياً." : "No designs registered under this subcategory currently."}

@@ -71,10 +71,10 @@ export function Preloader() {
 
             {/* Gold Hairline Progress */}
             <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: "160px" }}
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
               transition={{ duration: 0.9, ease: "easeInOut" }}
-              className="h-[2px] bg-gradient-to-r from-transparent via-gold to-transparent my-3"
+              className="w-40 h-[2px] origin-center bg-gradient-to-r from-transparent via-gold to-transparent my-3"
             />
 
             <motion.p

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MessageCircle, Phone, Sparkles } from "lucide-react";
@@ -14,27 +14,41 @@ export function FloatingActions() {
   const [isVisible, setIsVisible] = useState(true);
   const [isWideDesktop, setIsWideDesktop] = useState(true);
   const [isHeroZone, setIsHeroZone] = useState(true);
+  const stateRef = useRef({ vis: true, wide: true, hero: true });
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
+    let rafPending = false;
     const updateLayout = () => {
+      rafPending = false;
       const wide = window.innerWidth >= 1280;
-      setIsWideDesktop(wide);
-      const y = window.scrollY;
-      // On narrow/tablet screens (< 1280px), keep floating corner only in full-screen hero safe zone
-      // so it never overlaps scrolling product/category/form cards.
       const hasVideoHero = pathname === "/" || pathname.startsWith("/categories/");
-      setIsHeroZone(hasVideoHero && y < 480);
-      setIsVisible(wide || (hasVideoHero && y < 480));
+      const hero = !wide && hasVideoHero && window.scrollY < 480;
+      const vis = wide || hero;
+
+      const prev = stateRef.current;
+      if (prev.wide !== wide || prev.hero !== hero || prev.vis !== vis) {
+        stateRef.current = { vis, wide, hero: hasVideoHero && window.scrollY < 480 };
+        setIsWideDesktop(wide);
+        setIsHeroZone(hasVideoHero && window.scrollY < 480);
+        setIsVisible(vis);
+      }
+    };
+
+    const scheduleUpdate = () => {
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(updateLayout);
+      }
     };
 
     updateLayout();
-    window.addEventListener("scroll", updateLayout, { passive: true });
-    window.addEventListener("resize", updateLayout, { passive: true });
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
     return () => {
-      window.removeEventListener("scroll", updateLayout);
-      window.removeEventListener("resize", updateLayout);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
     };
   }, [pathname]);
 

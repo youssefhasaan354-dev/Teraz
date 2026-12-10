@@ -4,6 +4,11 @@ import React, { createContext, useContext, useEffect, useState, useRef } from "r
 import { usePathname } from "next/navigation";
 import type Lenis from "lenis";
 import { MOTION_CONFIG } from "@/lib/motion-config";
+import {
+  setExternalTickerActive,
+  tickMotionSubscribers,
+  scheduleScrollTriggerRefresh,
+} from "@/lib/motion-ticker";
 
 interface SmoothScrollContextType {
   lenis: Lenis | null;
@@ -48,8 +53,8 @@ export function SmoothScrollProvider({
     motionQuery.addEventListener("change", updateMedia);
     mobileQuery.addEventListener("change", updateMedia);
 
-    // If reduced motion is requested or running on mobile, use native scroll to preserve 60fps & 0ms TBT
-    if (motionQuery.matches || mobileQuery.matches) {
+    // If reduced motion is requested, skip Lenis & GSAP tickers to respect user accessibility
+    if (motionQuery.matches) {
       return () => {
         motionQuery.removeEventListener("change", updateMedia);
         mobileQuery.removeEventListener("change", updateMedia);
@@ -60,64 +65,76 @@ export function SmoothScrollProvider({
     let tickerCallback: any = null;
     let gsapRef: any = null;
     let resizeObserver: ResizeObserver | null = null;
-    let refreshTimeout: ReturnType<typeof setTimeout> | null = null;
     let loadHandler: (() => void) | null = null;
+    let disposed = false;
 
-    // Dynamically load Lenis and GSAP ScrollTrigger on desktop only to avoid main-thread TBT on mobile
-    Promise.all([
-      import("lenis"),
+    const isTouchMobile = mobileQuery.matches;
+
+    // Desktop loads Lenis + GSAP ScrollTrigger; mobile keeps native momentum scrolling
+    // while still sharing ONE unified GSAP ticker for sequence canvas critically-damped lerping.
+    const loaders: Promise<any>[] = [
       import("gsap"),
       import("gsap/ScrollTrigger"),
-    ]).then(([{ default: LenisClass }, { gsap }, { ScrollTrigger }]) => {
+      isTouchMobile ? Promise.resolve(null) : import("lenis"),
+    ];
+
+    Promise.all(loaders).then(([{ gsap }, { ScrollTrigger }, lenisMod]) => {
+      if (disposed) return;
       gsap.registerPlugin(ScrollTrigger);
       gsapRef = gsap;
 
-      instance = new LenisClass({
-        duration: MOTION_CONFIG.lenis.duration,
-        easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // calm luxury deceleration
-        orientation: "vertical",
-        gestureOrientation: "vertical",
-        smoothWheel: MOTION_CONFIG.lenis.smoothWheel,
-        wheelMultiplier: MOTION_CONFIG.lenis.wheelMultiplier,
-        touchMultiplier: MOTION_CONFIG.lenis.touchMultiplier,
-        infinite: false,
-      });
+      if (!isTouchMobile && lenisMod?.default) {
+        const LenisClass = lenisMod.default;
+        instance = new LenisClass({
+          duration: MOTION_CONFIG.lenis.duration,
+          easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // calm luxury deceleration
+          orientation: "vertical",
+          gestureOrientation: "vertical",
+          smoothWheel: MOTION_CONFIG.lenis.smoothWheel,
+          wheelMultiplier: MOTION_CONFIG.lenis.wheelMultiplier,
+          touchMultiplier: MOTION_CONFIG.lenis.touchMultiplier,
+          infinite: false,
+        });
 
-      lenisRef.current = instance;
-      setLenis(instance);
+        lenisRef.current = instance;
+        setLenis(instance);
+        instance.on("scroll", ScrollTrigger.update);
+      }
 
-      instance.on("scroll", ScrollTrigger.update);
-
+      let lastTickTime = performance.now();
       tickerCallback = (time: number) => {
-        instance.raf(time * 1000);
+        const now = performance.now();
+        const dtMs = lastTickTime > 0 ? Math.min(Math.max(now - lastTickTime, 4), 50) : 16.67;
+        lastTickTime = now;
+        if (instance) {
+          instance.raf(time * 1000);
+        }
+        tickMotionSubscribers(dtMs, now);
       };
 
+      setExternalTickerActive(true);
       gsap.ticker.add(tickerCallback);
       gsap.ticker.lagSmoothing(0);
 
       // Keep ScrollTrigger boundaries synchronized when lazy/dynamic sections or images alter height
-      const scheduleRefresh = () => {
-        if (refreshTimeout) clearTimeout(refreshTimeout);
-        refreshTimeout = setTimeout(() => {
-          ScrollTrigger.refresh();
-        }, 150);
-      };
+      const handleBodyLayout = () => scheduleScrollTriggerRefresh(180);
 
       if (typeof ResizeObserver !== "undefined") {
-        resizeObserver = new ResizeObserver(scheduleRefresh);
+        resizeObserver = new ResizeObserver(handleBodyLayout);
         resizeObserver.observe(document.body);
       }
 
-      loadHandler = scheduleRefresh;
+      loadHandler = handleBodyLayout;
       window.addEventListener("load", loadHandler);
     });
 
     return () => {
+      disposed = true;
       motionQuery.removeEventListener("change", updateMedia);
       mobileQuery.removeEventListener("change", updateMedia);
-      if (refreshTimeout) clearTimeout(refreshTimeout);
       if (resizeObserver) resizeObserver.disconnect();
       if (loadHandler) window.removeEventListener("load", loadHandler);
+      setExternalTickerActive(false);
       if (gsapRef && tickerCallback) {
         gsapRef.ticker.remove(tickerCallback);
       }
@@ -133,13 +150,10 @@ export function SmoothScrollProvider({
   useEffect(() => {
     if (lenisRef.current) {
       lenisRef.current.scrollTo(0, { immediate: true });
-      import("gsap/ScrollTrigger").then(({ ScrollTrigger }) => {
-        setTimeout(() => {
-          ScrollTrigger.refresh();
-        }, 100);
-      });
+      scheduleScrollTriggerRefresh(120);
     } else if (typeof window !== "undefined") {
       window.scrollTo(0, 0);
+      scheduleScrollTriggerRefresh(120);
     }
   }, [pathname]);
 

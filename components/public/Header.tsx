@@ -1,16 +1,19 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Search, Globe, Menu, X, ChevronDown, Sparkles, Phone, MessageCircle } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { getCategories } from "@/lib/firebase/firestore-service";
 import { Category } from "@/lib/types";
 import { initialCategories } from "@/lib/initial-data";
 import { GlobalSearch } from "./GlobalSearch";
+
+const hasRemoteFirebase = Boolean(
+  process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
+);
 import { ScrollProgress } from "../motion/ScrollProgress";
 import { useSiteSettings } from "./SiteSettingsProvider";
 
@@ -21,7 +24,9 @@ export function Header() {
   const shouldReduceMotion = useReducedMotion();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isVisible, setIsVisible] = useState(true);
-  const [lastScrollY, setLastScrollY] = useState(0);
+  const lastScrollYRef = useRef(0);
+  const isScrolledRef = useRef(false);
+  const isVisibleRef = useRef(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [megaMenuOpen, setMegaMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -32,26 +37,46 @@ export function Header() {
   }, [serverCategories]);
 
   useEffect(() => {
-    getCategories().then(setCategories).catch(() => {});
+    if (hasRemoteFirebase) return;
+    import("@/lib/firebase/firestore-service")
+      .then(({ getCategories }) => getCategories())
+      .then((cats) =>
+        setCategories((prev) => (JSON.stringify(prev) === JSON.stringify(cats) ? prev : cats))
+      )
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
-    const handleScroll = () => {
+    let rafPending = false;
+    const syncHeader = () => {
+      rafPending = false;
       const currentScrollY = window.scrollY;
-      setIsScrolled(currentScrollY > 20);
-
-      // Hide on scroll down past hero, show on scroll up
-      if (currentScrollY > 120 && currentScrollY > lastScrollY) {
-        setIsVisible(false);
-      } else {
-        setIsVisible(true);
+      const nextScrolled = currentScrollY > 20;
+      if (nextScrolled !== isScrolledRef.current) {
+        isScrolledRef.current = nextScrolled;
+        setIsScrolled(nextScrolled);
       }
-      setLastScrollY(currentScrollY);
+
+      // Hide on scroll down past hero, show on scroll up (update React state only on boolean flip)
+      const nextVisible = !(currentScrollY > 120 && currentScrollY > lastScrollYRef.current);
+      if (nextVisible !== isVisibleRef.current) {
+        isVisibleRef.current = nextVisible;
+        setIsVisible(nextVisible);
+      }
+      lastScrollYRef.current = currentScrollY;
     };
 
+    const handleScroll = () => {
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(syncHeader);
+      }
+    };
+
+    syncHeader();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [lastScrollY]);
+  }, []);
 
   // Close menus on route change
   useEffect(() => {
@@ -75,8 +100,8 @@ export function Header() {
           isVisible ? "translate-y-0" : "-translate-y-full"
         } ${
           isScrolled
-            ? "bg-cream/95 backdrop-blur-md shadow-md py-2.5 border-b border-gold/25"
-            : "bg-cream/90 backdrop-blur-md py-3.5 border-b border-gold/15 shadow-sm"
+            ? "bg-cream/95 md:backdrop-blur-md shadow-md py-2.5 border-b border-gold/25"
+            : "bg-cream/95 md:bg-cream/90 md:backdrop-blur-md py-3.5 border-b border-gold/15 shadow-sm"
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

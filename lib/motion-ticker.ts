@@ -1,0 +1,112 @@
+"use client";
+
+/**
+ * Centralized Single-Loop Motion & ScrollTrigger Ticker
+ * ------------------------------------------------------
+ * Ensures all canvas sequences, progress indicators, and scroll listeners
+ * share ONE requestAnimationFrame / GSAP ticker loop, batching all DOM/scroll
+ * reads before DOM/canvas writes to eliminate layout thrashing.
+ */
+
+export interface MotionFrameTask {
+  /** Called first every active frame to read scroll state / targets */
+  read?: (dtMs: number, now: number) => void;
+  /** Called second every active frame to perform canvas / GPU transform writes */
+  write?: (dtMs: number, now: number) => void;
+}
+
+const tasks = new Set<MotionFrameTask>();
+let externalDriverActive = false;
+let fallbackRafId: number | null = null;
+let lastFallbackNow = 0;
+
+let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+let lastRefreshAt = 0;
+
+function stopFallbackLoop() {
+  if (fallbackRafId !== null && typeof cancelAnimationFrame !== "undefined") {
+    cancelAnimationFrame(fallbackRafId);
+    fallbackRafId = null;
+  }
+}
+
+function runFallbackFrame(now: number) {
+  fallbackRafId = null;
+  if (externalDriverActive || tasks.size === 0) return;
+  const dtMs = lastFallbackNow > 0 ? Math.min(Math.max(now - lastFallbackNow, 4), 50) : 16.67;
+  lastFallbackNow = now;
+  tickMotionSubscribers(dtMs, now);
+  if (!externalDriverActive && tasks.size > 0) {
+    fallbackRafId = requestAnimationFrame(runFallbackFrame);
+  }
+}
+
+function ensureFallbackLoop() {
+  if (externalDriverActive || fallbackRafId !== null || tasks.size === 0) return;
+  if (typeof requestAnimationFrame === "undefined") return;
+  lastFallbackNow = performance.now();
+  fallbackRafId = requestAnimationFrame(runFallbackFrame);
+}
+
+/**
+ * Called by SmoothScrollProvider's GSAP ticker (one loop driving Lenis + ScrollVideo).
+ */
+export function setExternalTickerActive(active: boolean) {
+  externalDriverActive = active;
+  if (active) {
+    stopFallbackLoop();
+  } else if (tasks.size > 0) {
+    ensureFallbackLoop();
+  }
+}
+
+/**
+ * Executes all registered frame tasks in strict Read -> Write phase order.
+ */
+export function tickMotionSubscribers(dtMs: number, now: number) {
+  if (tasks.size === 0) return;
+  const snapshot = Array.from(tasks);
+  for (let i = 0; i < snapshot.length; i++) {
+    snapshot[i].read?.(dtMs, now);
+  }
+  for (let i = 0; i < snapshot.length; i++) {
+    snapshot[i].write?.(dtMs, now);
+  }
+}
+
+/**
+ * Subscribe a frame task to the unified single ticker loop.
+ */
+export function subscribeMotionFrame(task: MotionFrameTask): () => void {
+  tasks.add(task);
+  if (!externalDriverActive) {
+    ensureFallbackLoop();
+  }
+  return () => {
+    tasks.delete(task);
+    if (tasks.size === 0) {
+      stopFallbackLoop();
+    }
+  };
+}
+
+/**
+ * Global debounced ScrollTrigger.refresh() to prevent refresh storms when multiple
+ * dynamic or pinned sections mount/resize concurrently.
+ */
+export function scheduleScrollTriggerRefresh(delayMs = 180) {
+  if (typeof window === "undefined") return;
+  if (refreshTimer) clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    refreshTimer = null;
+    const now = performance.now();
+    // Skip redundant refresh if another triggered cleanly < 80ms ago
+    if (now - lastRefreshAt < 80) return;
+    lastRefreshAt = now;
+    import("gsap/ScrollTrigger")
+      .then(({ ScrollTrigger }) => {
+        ScrollTrigger.refresh();
+      })
+      .catch(() => {});
+  }, delayMs);
+}
