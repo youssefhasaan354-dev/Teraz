@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   Sparkles,
   ShieldCheck,
@@ -33,7 +34,6 @@ import { ScrollVideoSection } from "@/components/motion/ScrollVideoSection";
 import { PinnedStory } from "@/components/motion/PinnedStory";
 import { HorizontalScroll } from "@/components/motion/HorizontalScroll";
 import { BeforeAfter } from "@/components/motion/BeforeAfter";
-import { KitchenConfigurator } from "@/components/public/KitchenConfigurator";
 import { Reveal, RevealStagger } from "@/components/motion/Reveal";
 import { SplitText } from "@/components/motion/SplitText";
 import { Magnetic } from "@/components/motion/Magnetic";
@@ -43,6 +43,12 @@ import { Parallax } from "@/components/motion/Parallax";
 import { LineDraw } from "@/components/motion/LineDraw";
 import { ScrubTextHighlight } from "@/components/motion/ScrubTextHighlight";
 import { TiltCard } from "@/components/motion/TiltCard";
+
+// Code-split heavy interactive configurator with reserved height to prevent hydration CLS
+const KitchenConfigurator = dynamic(
+  () => import("@/components/public/KitchenConfigurator").then((mod) => mod.KitchenConfigurator),
+  { loading: () => <div className="min-h-[620px]" /> }
+);
 
 const hasRemoteFirebase = Boolean(
   process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID

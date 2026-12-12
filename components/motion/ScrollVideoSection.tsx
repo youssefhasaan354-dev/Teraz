@@ -7,7 +7,52 @@ import { ChevronDown, ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { ScrollSequenceManifest, SequenceOverlay } from "@/lib/types";
 import { MOTION_CONFIG, getChapterScrollLengthVh } from "@/lib/motion-config";
-import { subscribeMotionFrame, scheduleScrollTriggerRefresh } from "@/lib/motion-ticker";
+import { subscribeMotionFrame, scheduleAfterFirstFrameIdle } from "@/lib/motion-ticker";
+
+const TINY_AVIF_DATA_URI =
+  "data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAWAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAAACAAAAAgAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAebWRhdAoFGAA2wCAyDRgAAABQAAAAALATSyg=";
+
+let cachedAvifSupported: boolean | null = null;
+let avifSupportPromise: Promise<boolean> | null = null;
+
+/**
+ * Decodes a tiny AVIF data URI once per session and caches the result.
+ */
+export function detectAvifSupport(): Promise<boolean> {
+  if (cachedAvifSupported !== null) return Promise.resolve(cachedAvifSupported);
+  if (avifSupportPromise) return avifSupportPromise;
+  if (typeof window === "undefined") return Promise.resolve(false);
+
+  avifSupportPromise = (async () => {
+    try {
+      const imgDecoded = await new Promise<boolean>((resolve) => {
+        const img = new window.Image();
+        img.onload = () => resolve(img.width > 0 && img.height > 0);
+        img.onerror = () => resolve(false);
+        img.src = TINY_AVIF_DATA_URI;
+      });
+      if (!imgDecoded) return false;
+
+      if ("createImageBitmap" in window && typeof createImageBitmap === "function") {
+        const res = await fetch(TINY_AVIF_DATA_URI);
+        if (!res.ok) return false;
+        const blob = await res.blob();
+        const bmp = await createImageBitmap(blob);
+        const ok = bmp.width > 0 && bmp.height > 0;
+        bmp.close?.();
+        return ok;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  })().then((supported) => {
+    cachedAvifSupported = supported;
+    return supported;
+  });
+
+  return avifSupportPromise;
+}
 
 // Global Sequence Cache with Sliding Window & LRU Disposal (Max 2 active sequences in memory)
 type FrameCache = {
@@ -209,17 +254,34 @@ export function ScrollVideoSection({
   const [isMobile, setIsMobile] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [lightweightNetwork, setLightweightNetwork] = useState(false);
-  const [inProximity, setInProximity] = useState(priority);
+  const [idleReady, setIdleReady] = useState(false);
+  const [inProximity, setInProximity] = useState(false);
   const [posterHidden, setPosterHidden] = useState(false);
+  const [avifSupported, setAvifSupported] = useState<boolean>(() => cachedAvifSupported ?? true);
+  const avifFailureCountRef = useRef(0);
 
-  // Derive active settings based on viewport
+  const primaryMobileUsesAvif = isMobile && (manifest.mobile.pattern || "").includes(".avif");
+  const shouldFallbackFromAvif = primaryMobileUsesAvif && !avifSupported;
+  const hasWebpFallback = Boolean(manifest.mobile.fallbackPattern);
+  const forcePosterFallback = shouldFallbackFromAvif && !hasWebpFallback;
+  const shouldUseStillMode = reducedMotion || (isMobile && manifest.mobileMode === "still") || forcePosterFallback;
+
+  // Derive active settings based on viewport & runtime AVIF capability
   const totalFrames = useMemo(() => {
-    return isMobile ? manifest.mobile.frameCount : manifest.frameCount;
-  }, [isMobile, manifest]);
+    if (!isMobile) return manifest.frameCount;
+    if (shouldFallbackFromAvif && manifest.mobile.fallbackFrameCount) {
+      return manifest.mobile.fallbackFrameCount;
+    }
+    return manifest.mobile.frameCount;
+  }, [isMobile, manifest, shouldFallbackFromAvif]);
 
   const framePattern = useMemo(() => {
-    return isMobile ? manifest.mobile.pattern : manifest.pattern;
-  }, [isMobile, manifest]);
+    if (!isMobile) return manifest.pattern;
+    if (shouldFallbackFromAvif && manifest.mobile.fallbackPattern) {
+      return manifest.mobile.fallbackPattern;
+    }
+    return manifest.mobile.pattern;
+  }, [isMobile, manifest, shouldFallbackFromAvif]);
 
   const estimatedBytesPerFrame = useMemo(() => {
     const w = isMobile ? manifest.mobile.width || 720 : manifest.width || 1280;
@@ -265,21 +327,43 @@ export function ScrollVideoSection({
     };
   }, []);
 
-  // Large-margin Proximity Observer (preloads first N frames cleanly before section enters viewport)
+  // Defer GSAP init & sequence decoding until after first paint + requestIdleCallback (or immediate user intent)
   useEffect(() => {
-    if (priority || inProximity) return;
+    if (typeof window === "undefined") return;
+    return scheduleAfterFirstFrameIdle(() => {
+      setIdleReady(true);
+    }, isMobile ? 1600 : 300);
+  }, [isMobile]);
+
+  // Probe AVIF decoding once per session when on mobile AVIF sequence
+  useEffect(() => {
+    if (!idleReady || !primaryMobileUsesAvif || typeof window === "undefined") return;
+    let active = true;
+    detectAvifSupport().then((ok) => {
+      if (active) setAvifSupported(ok);
+    });
+    return () => {
+      active = false;
+    };
+  }, [idleReady, primaryMobileUsesAvif]);
+
+  // Proximity Observer: never decode any sequence until its section is near the viewport
+  useEffect(() => {
+    if (inProximity) return;
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || typeof IntersectionObserver === "undefined") {
+      setInProximity(true);
+      return;
+    }
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const [entry] = entries;
-        if (entry.isIntersecting) {
+        if (entries.some((e) => e.isIntersecting)) {
           setInProximity(true);
           observer.disconnect();
         }
       },
-      { rootMargin: "150% 0px 150% 0px", threshold: 0 }
+      { rootMargin: priority ? "100% 0px 100% 0px" : "120% 0px 120% 0px", threshold: 0 }
     );
 
     observer.observe(container);
@@ -309,12 +393,28 @@ export function ScrollVideoSection({
       }
 
       const url = getFrameUrl(index);
+      const isAvifUrl = url.includes(".avif");
+      const recordAvifFailure = () => {
+        if (!isAvifUrl) return;
+        avifFailureCountRef.current += 1;
+        if (avifFailureCountRef.current >= 2 && cachedAvifSupported !== false) {
+          cachedAvifSupported = false;
+          const staleEntry = globalSequenceCache.get(manifest.id);
+          if (staleEntry) {
+            staleEntry.frames.forEach(disposeFrameAsset);
+            staleEntry.frames.clear();
+          }
+          setAvifSupported(false);
+        }
+      };
+
       try {
         if ("createImageBitmap" in window && typeof createImageBitmap === "function") {
           const res = await fetch(url);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const blob = await res.blob();
           const bitmap = await createImageBitmap(blob);
+          avifFailureCountRef.current = 0;
           cache.frames.set(index, bitmap);
           updateGlobalCacheByteReport();
           return bitmap;
@@ -329,15 +429,20 @@ export function ScrollVideoSection({
               } catch {
                 // ignore decode rejection on already loaded image
               }
+              avifFailureCountRef.current = 0;
               cache.frames.set(index, img);
               updateGlobalCacheByteReport();
               resolve(img);
             };
-            img.onerror = () => resolve(null);
+            img.onerror = () => {
+              recordAvifFailure();
+              resolve(null);
+            };
             img.src = url;
           });
         }
       } catch {
+        recordAvifFailure();
         return null;
       }
     },
@@ -349,7 +454,7 @@ export function ScrollVideoSection({
   // 2. Priority hero favors scroll start (frames 1..21 desktop / lighter on mobile),
   //    then anchors across clip, then fills near the active sliding window in scroll direction.
   useEffect(() => {
-    if (!inProximity || reducedMotion) return;
+    if (!inProximity || !idleReady || shouldUseStillMode) return;
 
     let isCancelled = false;
     const rawOrder = buildProgressiveFrameOrder(totalFrames, priority, isMobile);
@@ -454,34 +559,16 @@ export function ScrollVideoSection({
       });
     };
 
-    // Hero priority waits briefly for LCP poster paint or first scroll, then begins preloading immediately
-    if (priority) {
-      let idleTimer: any = null;
-      const scrollHandler = () => {
-        window.removeEventListener("scroll", scrollHandler);
-        if (idleTimer) clearTimeout(idleTimer);
-        startStreaming();
-      };
-      window.addEventListener("scroll", scrollHandler, { passive: true, once: true });
-      idleTimer = setTimeout(() => {
-        window.removeEventListener("scroll", scrollHandler);
-        startStreaming();
-      }, isMobile ? 900 : 350);
-
-      return () => {
-        isCancelled = true;
-        window.removeEventListener("scroll", scrollHandler);
-        if (idleTimer) clearTimeout(idleTimer);
-      };
-    } else {
-      startStreaming();
-      return () => {
-        isCancelled = true;
-      };
-    }
+    // Since idleReady already waits past first frame + requestIdleCallback (or immediate user scroll),
+    // start streaming immediately once in proximity & idle!
+    startStreaming();
+    return () => {
+      isCancelled = true;
+    };
   }, [
     inProximity,
-    reducedMotion,
+    idleReady,
+    shouldUseStillMode,
     lightweightNetwork,
     totalFrames,
     loadSingleFrame,
@@ -492,10 +579,10 @@ export function ScrollVideoSection({
     maxActiveSequences,
   ]);
 
-  // Effect 1: Lightweight ScrollTrigger progress/snap observer paired with native CSS sticky wrapper
-  // (Zero pin-spacer DOM mutations, zero position:fixed CLS jumps, zero layout storms)
+  // Effect 1: Deferred ScrollTrigger progress/snap observer paired with native CSS sticky wrapper
+  // (Zero startup long task during hydration, zero pin-spacer DOM mutations)
   useEffect(() => {
-    if (reducedMotion || typeof window === "undefined") return;
+    if (shouldUseStillMode || !idleReady || typeof window === "undefined") return;
     let isMounted = true;
     let stInstance: any = null;
     let prevTargetProgress = 0;
@@ -545,11 +632,11 @@ export function ScrollVideoSection({
       isMounted = false;
       if (stInstance) stInstance.kill(true);
     };
-  }, [reducedMotion, manifest, isMobile, onProgress]);
+  }, [shouldUseStillMode, idleReady, manifest, isMobile, onProgress]);
 
-  // Effect 2: Unified Ticker Canvas Drawing & Progressive Frame Render (starts lazily via inProximity)
+  // Effect 2: Unified Ticker Canvas Drawing & Progressive Frame Render (starts lazily via inProximity + idleReady)
   useEffect(() => {
-    if (reducedMotion || !inProximity || typeof window === "undefined") return;
+    if (shouldUseStillMode || !inProximity || !idleReady || typeof window === "undefined") return;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -842,9 +929,11 @@ export function ScrollVideoSection({
       unsubscribeTicker();
     };
   }, [
-    reducedMotion,
+    shouldUseStillMode,
+    idleReady,
     inProximity,
     manifest,
+    framePattern,
     totalFrames,
     isMobile,
     priority,
@@ -853,8 +942,8 @@ export function ScrollVideoSection({
     maxActiveSequences,
   ]);
 
-  // Reduced motion / Fallback still layout
-  if (reducedMotion || (isMobile && manifest.mobileMode === "still")) {
+  // Reduced motion / Save-Data / Poster-only fallback layout
+  if (shouldUseStillMode) {
     return (
       <section
         ref={containerRef}
@@ -932,9 +1021,9 @@ export function ScrollVideoSection({
         className="absolute inset-0 w-full h-full object-cover z-0 block pointer-events-none"
       />
 
-      {/* 2. Priority Poster Image (Prevents any flash of unpainted canvas and serves LCP) */}
+      {/* 2. Priority Poster Image (Prevents any flash of unpainted canvas and serves LCP cleanly inside <100% viewport bounds) */}
       <div
-        className={`absolute inset-0 z-10 transition-opacity duration-700 pointer-events-none ${
+        className={`absolute inset-x-0 ${priority ? "inset-y-[1px]" : "inset-y-0"} z-10 transition-opacity duration-700 pointer-events-none ${
           posterHidden ? "opacity-0 invisible" : "opacity-100 visible"
         }`}
       >
@@ -943,6 +1032,7 @@ export function ScrollVideoSection({
           alt={localize(manifest.title)}
           fill
           priority={priority}
+          fetchPriority={priority ? "high" : undefined}
           unoptimized={true}
           className="object-cover"
           sizes="100vw"

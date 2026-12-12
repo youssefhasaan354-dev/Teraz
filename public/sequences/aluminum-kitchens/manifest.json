@@ -14,10 +14,12 @@
     "width": 720,
     "height": 960,
     "pattern": "/sequences/aluminum-kitchens/frame-mob-%03d.avif",
-    "format": "avif"
+    "format": "avif",
+    "fallbackPattern": "/sequences/aluminum-kitchens/frame-mobw-%03d.webp",
+    "fallbackFrameCount": 90
   },
   "poster": "/sequences/aluminum-kitchens/poster.webp",
   "isDemo": false,
-  "updatedAt": "2026-12-10T14:46:31.968Z",
+  "updatedAt": "2026-12-10T20:14:50.787Z",
   "scrollLengthVh": 480
 }

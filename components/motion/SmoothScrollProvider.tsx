@@ -8,6 +8,7 @@ import {
   setExternalTickerActive,
   tickMotionSubscribers,
   scheduleScrollTriggerRefresh,
+  scheduleAfterFirstFrameIdle,
 } from "@/lib/motion-ticker";
 
 interface SmoothScrollContextType {
@@ -69,67 +70,72 @@ export function SmoothScrollProvider({
     let disposed = false;
 
     const isTouchMobile = mobileQuery.matches;
+    let cancelIdleSchedule: (() => void) | null = null;
 
-    // Desktop loads Lenis + GSAP ScrollTrigger; mobile keeps native momentum scrolling
-    // while still sharing ONE unified GSAP ticker for sequence canvas critically-damped lerping.
-    const loaders: Promise<any>[] = [
-      import("gsap"),
-      import("gsap/ScrollTrigger"),
-      isTouchMobile ? Promise.resolve(null) : import("lenis"),
-    ];
-
-    Promise.all(loaders).then(([{ gsap }, { ScrollTrigger }, lenisMod]) => {
+    // Defer GSAP ScrollTrigger & Lenis bootstrap until after first painted frame + idle
+    // so React hydration and LCP stay uncontested on throttled mobile devices.
+    cancelIdleSchedule = scheduleAfterFirstFrameIdle(() => {
       if (disposed) return;
-      gsap.registerPlugin(ScrollTrigger);
-      gsapRef = gsap;
 
-      if (!isTouchMobile && lenisMod?.default) {
-        const LenisClass = lenisMod.default;
-        instance = new LenisClass({
-          duration: MOTION_CONFIG.lenis.duration,
-          easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // calm luxury deceleration
-          orientation: "vertical",
-          gestureOrientation: "vertical",
-          smoothWheel: MOTION_CONFIG.lenis.smoothWheel,
-          wheelMultiplier: MOTION_CONFIG.lenis.wheelMultiplier,
-          touchMultiplier: MOTION_CONFIG.lenis.touchMultiplier,
-          infinite: false,
-        });
+      const loaders: Promise<any>[] = [
+        import("gsap"),
+        import("gsap/ScrollTrigger"),
+        isTouchMobile ? Promise.resolve(null) : import("lenis"),
+      ];
 
-        lenisRef.current = instance;
-        setLenis(instance);
-        instance.on("scroll", ScrollTrigger.update);
-      }
+      Promise.all(loaders).then(([{ gsap }, { ScrollTrigger }, lenisMod]) => {
+        if (disposed) return;
+        gsap.registerPlugin(ScrollTrigger);
+        gsapRef = gsap;
 
-      let lastTickTime = performance.now();
-      tickerCallback = (time: number) => {
-        const now = performance.now();
-        const dtMs = lastTickTime > 0 ? Math.min(Math.max(now - lastTickTime, 4), 50) : 16.67;
-        lastTickTime = now;
-        if (instance) {
-          instance.raf(time * 1000);
+        if (!isTouchMobile && lenisMod?.default) {
+          const LenisClass = lenisMod.default;
+          instance = new LenisClass({
+            duration: MOTION_CONFIG.lenis.duration,
+            easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // calm luxury deceleration
+            orientation: "vertical",
+            gestureOrientation: "vertical",
+            smoothWheel: MOTION_CONFIG.lenis.smoothWheel,
+            wheelMultiplier: MOTION_CONFIG.lenis.wheelMultiplier,
+            touchMultiplier: MOTION_CONFIG.lenis.touchMultiplier,
+            infinite: false,
+          });
+
+          lenisRef.current = instance;
+          setLenis(instance);
+          instance.on("scroll", ScrollTrigger.update);
         }
-        tickMotionSubscribers(dtMs, now);
-      };
 
-      setExternalTickerActive(true);
-      gsap.ticker.add(tickerCallback);
-      gsap.ticker.lagSmoothing(0);
+        let lastTickTime = performance.now();
+        tickerCallback = (time: number) => {
+          const now = performance.now();
+          const dtMs = lastTickTime > 0 ? Math.min(Math.max(now - lastTickTime, 4), 50) : 16.67;
+          lastTickTime = now;
+          if (instance) {
+            instance.raf(time * 1000);
+          }
+          tickMotionSubscribers(dtMs, now);
+        };
 
-      // Keep ScrollTrigger boundaries synchronized when lazy/dynamic sections or images alter height
-      const handleBodyLayout = () => scheduleScrollTriggerRefresh(180);
+        setExternalTickerActive(true);
+        gsap.ticker.add(tickerCallback);
+        gsap.ticker.lagSmoothing(0);
 
-      if (typeof ResizeObserver !== "undefined") {
-        resizeObserver = new ResizeObserver(handleBodyLayout);
-        resizeObserver.observe(document.body);
-      }
+        const handleBodyLayout = () => scheduleScrollTriggerRefresh(180);
 
-      loadHandler = handleBodyLayout;
-      window.addEventListener("load", loadHandler);
-    });
+        if (typeof ResizeObserver !== "undefined") {
+          resizeObserver = new ResizeObserver(handleBodyLayout);
+          resizeObserver.observe(document.body);
+        }
+
+        loadHandler = handleBodyLayout;
+        window.addEventListener("load", loadHandler);
+      });
+    }, isTouchMobile ? 1600 : 300);
 
     return () => {
       disposed = true;
+      cancelIdleSchedule?.();
       motionQuery.removeEventListener("change", updateMedia);
       mobileQuery.removeEventListener("change", updateMedia);
       if (resizeObserver) resizeObserver.disconnect();

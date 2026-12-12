@@ -110,3 +110,69 @@ export function scheduleScrollTriggerRefresh(delayMs = 180) {
       .catch(() => {});
   }, delayMs);
 }
+
+/**
+ * Defers non-critical startup work until after the first painted frame + idle slot
+ * (or immediately upon first user scroll/pointer/touch intent).
+ */
+export function scheduleAfterFirstFrameIdle(
+  callback: () => void,
+  timeoutMs = 1500
+): () => void {
+  if (typeof window === "undefined") return () => {};
+  let cancelled = false;
+  let fired = false;
+  let rafId = 0;
+  let idleId = 0;
+  let timerId: ReturnType<typeof setTimeout> | null = null;
+
+  const cleanupListeners = () => {
+    window.removeEventListener("scroll", wakeNow);
+    window.removeEventListener("pointerdown", wakeNow);
+    window.removeEventListener("touchstart", wakeNow);
+    window.removeEventListener("wheel", wakeNow);
+  };
+
+  const runOnce = () => {
+    if (cancelled || fired) return;
+    fired = true;
+    cleanupListeners();
+    callback();
+  };
+
+  const wakeNow = () => {
+    if (idleId && "cancelIdleCallback" in window) {
+      (window as any).cancelIdleCallback(idleId);
+      idleId = 0;
+    }
+    if (timerId) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+    runOnce();
+  };
+
+  window.addEventListener("scroll", wakeNow, { passive: true, once: true });
+  window.addEventListener("pointerdown", wakeNow, { passive: true, once: true });
+  window.addEventListener("touchstart", wakeNow, { passive: true, once: true });
+  window.addEventListener("wheel", wakeNow, { passive: true, once: true });
+
+  rafId = requestAnimationFrame(() => {
+    if (cancelled || fired) return;
+    if ("requestIdleCallback" in window) {
+      idleId = (window as any).requestIdleCallback(runOnce, { timeout: timeoutMs });
+    } else {
+      timerId = setTimeout(runOnce, Math.min(timeoutMs, 350));
+    }
+  });
+
+  return () => {
+    cancelled = true;
+    cleanupListeners();
+    if (rafId) cancelAnimationFrame(rafId);
+    if (idleId && "cancelIdleCallback" in window) {
+      (window as any).cancelIdleCallback(idleId);
+    }
+    if (timerId) clearTimeout(timerId);
+  };
+}

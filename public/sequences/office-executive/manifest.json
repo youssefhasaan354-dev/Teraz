@@ -14,10 +14,12 @@
     "width": 720,
     "height": 960,
     "pattern": "/sequences/office-executive/frame-mob-%03d.avif",
-    "format": "avif"
+    "format": "avif",
+    "fallbackPattern": "/sequences/office-executive/frame-mobw-%03d.webp",
+    "fallbackFrameCount": 90
   },
   "poster": "/sequences/office-executive/poster.webp",
   "isDemo": false,
-  "updatedAt": "2026-12-10T14:47:04.163Z",
+  "updatedAt": "2026-12-10T20:15:02.328Z",
   "scrollLengthVh": 480
 }

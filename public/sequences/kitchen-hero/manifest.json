@@ -14,10 +14,12 @@
     "width": 720,
     "height": 960,
     "pattern": "/sequences/kitchen-hero/frame-mob-%03d.avif",
-    "format": "avif"
+    "format": "avif",
+    "fallbackPattern": "/sequences/kitchen-hero/frame-mobw-%03d.webp",
+    "fallbackFrameCount": 90
   },
   "poster": "/sequences/kitchen-hero/poster.webp",
   "isDemo": false,
-  "updatedAt": "2026-12-10T14:43:58.758Z",
+  "updatedAt": "2026-12-10T20:14:32.492Z",
   "scrollLengthVh": 420
 }

@@ -14,10 +14,12 @@
     "width": 720,
     "height": 960,
     "pattern": "/sequences/cladding-woodwork/frame-mob-%03d.avif",
-    "format": "avif"
+    "format": "avif",
+    "fallbackPattern": "/sequences/cladding-woodwork/frame-mobw-%03d.webp",
+    "fallbackFrameCount": 90
   },
   "poster": "/sequences/cladding-woodwork/poster.webp",
   "isDemo": false,
-  "updatedAt": "2026-12-10T14:46:46.952Z",
+  "updatedAt": "2026-12-10T20:14:57.260Z",
   "scrollLengthVh": 480
 }

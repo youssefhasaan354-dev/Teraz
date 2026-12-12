@@ -18,6 +18,9 @@ let mobileBudgetMb = 2.0;
 let mobQualityInitial = 80;
 let mobileFormat = "avif";
 let mobileOnly = false;
+let fallbackOnly = false;
+let fallbackFrames = 90;
+let fallbackQuality = 75;
 
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--input" && args[i + 1]) {
@@ -49,6 +52,14 @@ for (let i = 0; i < args.length; i++) {
     i++;
   } else if (args[i] === "--mobile-only") {
     mobileOnly = true;
+  } else if (args[i] === "--fallback-only") {
+    fallbackOnly = true;
+  } else if (args[i] === "--fallback-frames" && args[i + 1]) {
+    fallbackFrames = Math.max(10, parseInt(args[i + 1], 10) || 90);
+    i++;
+  } else if (args[i] === "--fallback-quality" && args[i + 1]) {
+    fallbackQuality = Math.min(95, Math.max(30, parseInt(args[i + 1], 10) || 75));
+    i++;
   }
 }
 
@@ -105,7 +116,11 @@ function cleanOldFrames() {
   console.log("-> Cleaning previous frames in output directory...");
   const existingFiles = fs.readdirSync(outDir);
   for (const f of existingFiles) {
-    if (mobileOnly) {
+    if (fallbackOnly) {
+      if (f.startsWith("frame-mobw-") && f.endsWith(".webp")) {
+        fs.unlinkSync(path.join(outDir, f));
+      }
+    } else if (mobileOnly) {
       if (f.startsWith("frame-mob-") && (f.endsWith(".webp") || f.endsWith(".avif"))) {
         fs.unlinkSync(path.join(outDir, f));
       }
@@ -117,7 +132,7 @@ function cleanOldFrames() {
 
 function normalizeFrameCount(prefix, targetCount) {
   const files = fs.readdirSync(outDir)
-    .filter(f => f.startsWith(prefix) && f.endsWith(".webp") && !f.includes("poster"))
+    .filter(f => f.startsWith(prefix) && (prefix !== "frame-" || !f.startsWith("frame-mob")) && f.endsWith(".webp") && !f.includes("poster"))
     .sort();
 
   if (files.length > targetCount) {
@@ -130,7 +145,12 @@ function normalizeFrameCount(prefix, targetCount) {
     const lastFile = files[files.length - 1];
     for (let i = files.length + 1; i <= targetCount; i++) {
       const pad = String(i).padStart(3, "0");
-      const newName = prefix === "frame-" ? `frame-${pad}.webp` : `frame-mob-${pad}.webp`;
+      const newName =
+        prefix === "frame-"
+          ? `frame-${pad}.webp`
+          : prefix === "frame-mobw-"
+          ? `frame-mobw-${pad}.webp`
+          : `frame-mob-${pad}.webp`;
       fs.copyFileSync(path.join(outDir, lastFile), path.join(outDir, newName));
     }
   }
@@ -155,8 +175,8 @@ async function extractWithFfmpeg() {
   let deskQuality = 72;
   let mobQuality = mobQualityInitial;
 
-  // 1. Desktop extraction (1280x720 WebP) unless --mobile-only
-  if (!mobileOnly) {
+  // 1. Desktop extraction (1280x720 WebP) unless --mobile-only or --fallback-only
+  if (!mobileOnly && !fallbackOnly) {
     const fpsDesk = desktopFrames / duration;
     const deskPattern = path.join(outDir, "frame-%03d.webp");
     console.log(`Extracting ${desktopFrames} desktop frames (fps: ${fpsDesk.toFixed(3)}, quality: ${deskQuality})...`);
@@ -195,7 +215,8 @@ async function extractWithFfmpeg() {
 
   const effectiveMobExt = mobileFormat === "avif" && supportsAvif ? "avif" : "webp";
 
-  if (effectiveMobExt === "avif") {
+  if (!fallbackOnly) {
+    if (effectiveMobExt === "avif") {
     let crf = 28;
     const extractAvifPass = async (targetCrf) => {
       const concurrency = Math.max(2, Math.min(8, os.cpus().length));
@@ -260,6 +281,21 @@ async function extractWithFfmpeg() {
       mobSize = getDirectorySizeMB((f) => f.startsWith("frame-mob-") && f.endsWith(".webp"));
       console.log(`Optimized mobile size: ${mobSize.toFixed(2)} MB`);
     }
+    }
+  }
+
+  // 2b. Mobile WebP fallback set (720x960 q=75) for browsers without AVIF decode support
+  if (fallbackOnly || effectiveMobExt === "avif") {
+    const fpsFallback = fallbackFrames / duration;
+    const fallbackOutPattern = path.join(outDir, "frame-mobw-%03d.webp");
+    console.log(`Extracting ${fallbackFrames} WebP fallback frames (720x960, quality: ${fallbackQuality})...`);
+    execSync(
+      `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsFallback},scale=720:960:force_original_aspect_ratio=increase,crop=720:960" -c:v libwebp -quality ${fallbackQuality} -compression_level 6 -y "${fallbackOutPattern}"`,
+      { stdio: "ignore" }
+    );
+    normalizeFrameCount("frame-mobw-", fallbackFrames);
+    const fallbackSize = getDirectorySizeMB((f) => f.startsWith("frame-mobw-") && f.endsWith(".webp"));
+    console.log(`Mobile WebP fallback size: ${fallbackSize.toFixed(2)} MB (${fallbackFrames} frames)`);
   }
 
   // Return chosen mobile ext cleanly on global for manifest write
@@ -388,22 +424,35 @@ async function run() {
     }
   }
 
+  const resolvedMobExt = fallbackOnly && existingManifest.mobile?.format
+    ? existingManifest.mobile.format
+    : globalThis.__terazMobExt || "webp";
+  const hasWebpFallback = fs.existsSync(path.join(outDir, "frame-mobw-001.webp"));
+
   const manifest = {
     ...existingManifest,
     id: sequenceId,
     title: existingManifest.title || { ar: title, en: title },
-    frameCount: mobileOnly && existingManifest.frameCount ? existingManifest.frameCount : desktopFrames,
+    frameCount: (mobileOnly || fallbackOnly) && existingManifest.frameCount ? existingManifest.frameCount : desktopFrames,
     width: 1280,
     height: 720,
     format: "webp",
     pattern: `/sequences/${sequenceId}/frame-%03d.webp`,
     mobile: {
       ...(existingManifest.mobile || {}),
-      frameCount: mobileFrames,
+      frameCount: fallbackOnly && existingManifest.mobile?.frameCount ? existingManifest.mobile.frameCount : mobileFrames,
       width: 720,
       height: 960,
-      format: globalThis.__terazMobExt || "webp",
-      pattern: `/sequences/${sequenceId}/frame-mob-%03d.${globalThis.__terazMobExt || "webp"}`,
+      format: resolvedMobExt,
+      pattern: fallbackOnly && existingManifest.mobile?.pattern
+        ? existingManifest.mobile.pattern
+        : `/sequences/${sequenceId}/frame-mob-%03d.${resolvedMobExt}`,
+      ...(hasWebpFallback
+        ? {
+            fallbackPattern: `/sequences/${sequenceId}/frame-mobw-%03d.webp`,
+            fallbackFrameCount: fallbackFrames,
+          }
+        : {}),
     },
     poster: `/sequences/${sequenceId}/poster.webp`,
     scrollLengthVh: existingManifest.scrollLengthVh || 420,
