@@ -91,8 +91,7 @@ export function SmoothScrollProvider({
         if (!isTouchMobile && lenisMod?.default) {
           const LenisClass = lenisMod.default;
           instance = new LenisClass({
-            duration: MOTION_CONFIG.lenis.duration,
-            easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // calm luxury deceleration
+            lerp: MOTION_CONFIG.lenis.lerp,
             orientation: "vertical",
             gestureOrientation: "vertical",
             smoothWheel: MOTION_CONFIG.lenis.smoothWheel,

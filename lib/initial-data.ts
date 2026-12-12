@@ -914,11 +914,13 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     title: { ar: "مطابخ الخشب الطبيعي الفاخرة", en: "Bespoke Natural Wood Kitchens" },
     subtitle: { ar: "تحفة معمارية تنبض بدفء الأخشاب وتناغم الرخام الخالد", en: "An architectural statement echoing organic warmth and marble prestige" },
     chapterNumber: "01",
-    frameCount: 140,
-    width: 1280,
-    height: 720,
-    format: "webp",
-    pattern: "/sequences/kitchen-hero/frame-%03d.webp",
+    frameCount: 240,
+    width: 1920,
+    height: 1080,
+    format: "avif",
+    pattern: "/sequences/kitchen-hero/frame-%03d.avif",
+    fallbackPattern: "/sequences/kitchen-hero/frame-w-%03d.webp",
+    fallbackFrameCount: 120,
     mobile: {
       frameCount: 120,
       width: 720,
@@ -970,11 +972,13 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     title: { ar: "غرف النوم الرئيسية وغرف الملابس", en: "Master Bedrooms & Walk-In Closets" },
     subtitle: { ar: "ملاذ من السكينة والفخامة الهادئة والراحة المطلقة", en: "A sanctuary of tranquility, quiet luxury and sheer comfort" },
     chapterNumber: "02",
-    frameCount: 90,
-    width: 1280,
-    height: 720,
-    format: "webp",
-    pattern: "/sequences/bedrooms-luxury/frame-%03d.webp",
+    frameCount: 240,
+    width: 1600,
+    height: 900,
+    format: "avif",
+    pattern: "/sequences/bedrooms-luxury/frame-%03d.avif",
+    fallbackPattern: "/sequences/bedrooms-luxury/frame-w-%03d.webp",
+    fallbackFrameCount: 120,
     mobile: {
       frameCount: 120,
       width: 720,
@@ -1026,11 +1030,13 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     title: { ar: "صالونات وأثاث غرف المعيشة الراقية", en: "Luxury Living Rooms & Salon Furniture" },
     subtitle: { ar: "قطع نحتية تحتفي بفن الضيافة والجمال العصري", en: "Sculptural pieces celebrating hospitality and contemporary beauty" },
     chapterNumber: "03",
-    frameCount: 90,
-    width: 1280,
-    height: 720,
-    format: "webp",
-    pattern: "/sequences/living-furniture/frame-%03d.webp",
+    frameCount: 240,
+    width: 1600,
+    height: 900,
+    format: "avif",
+    pattern: "/sequences/living-furniture/frame-%03d.avif",
+    fallbackPattern: "/sequences/living-furniture/frame-w-%03d.webp",
+    fallbackFrameCount: 120,
     mobile: {
       frameCount: 120,
       width: 720,
@@ -1082,11 +1088,13 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     title: { ar: "مطابخ الألمنيوم والمودرن المعاصرة", en: "Modern Aluminum & Glass Kitchens" },
     subtitle: { ar: "متانة مطلقة مقاومة للزمن بتصميم عصري جريء", en: "Absolute longevity meets futuristic minimalist aesthetics" },
     chapterNumber: "04",
-    frameCount: 90,
-    width: 1280,
-    height: 720,
-    format: "webp",
-    pattern: "/sequences/aluminum-kitchens/frame-%03d.webp",
+    frameCount: 240,
+    width: 1920,
+    height: 1080,
+    format: "avif",
+    pattern: "/sequences/aluminum-kitchens/frame-%03d.avif",
+    fallbackPattern: "/sequences/aluminum-kitchens/frame-w-%03d.webp",
+    fallbackFrameCount: 120,
     mobile: {
       frameCount: 120,
       width: 720,
@@ -1138,11 +1146,13 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     title: { ar: "التجاليد المعمارية والأبواب المخفية", en: "Architectural Wall Cladding & Concealed Doors" },
     subtitle: { ar: "امتداد بصري ساحر وعزل صوتي فندقي راقٍ", en: "Captivating visual continuity with bespoke hotel-grade acoustics" },
     chapterNumber: "05",
-    frameCount: 90,
-    width: 1280,
-    height: 720,
-    format: "webp",
-    pattern: "/sequences/cladding-woodwork/frame-%03d.webp",
+    frameCount: 240,
+    width: 1920,
+    height: 1080,
+    format: "avif",
+    pattern: "/sequences/cladding-woodwork/frame-%03d.avif",
+    fallbackPattern: "/sequences/cladding-woodwork/frame-w-%03d.webp",
+    fallbackFrameCount: 120,
     mobile: {
       frameCount: 120,
       width: 720,
@@ -1194,11 +1204,13 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     title: { ar: "أثاث المكاتب ومساحات العمل التنفيذية", en: "Executive Office Suites & Workspaces" },
     subtitle: { ar: "بيئة قيادية تعكس هيبة النجاح وأعلى معايير الإنجاز", en: "A distinguished executive setting commanding success and leadership" },
     chapterNumber: "06",
-    frameCount: 90,
-    width: 1280,
-    height: 720,
-    format: "webp",
-    pattern: "/sequences/office-executive/frame-%03d.webp",
+    frameCount: 240,
+    width: 1920,
+    height: 1080,
+    format: "avif",
+    pattern: "/sequences/office-executive/frame-%03d.avif",
+    fallbackPattern: "/sequences/office-executive/frame-w-%03d.webp",
+    fallbackFrameCount: 120,
     mobile: {
       frameCount: 120,
       width: 720,
@@ -1445,21 +1457,34 @@ const LOCAL_SEQUENCE_DEFAULTS = new Map<string, ScrollSequenceManifest>(
 export function syncLocalSequenceManifest(seq: ScrollSequenceManifest): ScrollSequenceManifest {
   const builtin = LOCAL_SEQUENCE_DEFAULTS.get(seq.id);
   if (!builtin) return seq;
+  const desktopPattern = seq.pattern || "";
   const mobilePattern = seq.mobile?.pattern || "";
-  if (mobilePattern.startsWith("/sequences/")) {
-    return {
-      ...seq,
-      mobile: {
-        ...seq.mobile,
-        frameCount: builtin.mobile.frameCount,
-        width: builtin.mobile.width,
-        height: builtin.mobile.height,
-        pattern: builtin.mobile.pattern,
-        fallbackPattern: builtin.mobile.fallbackPattern,
-        fallbackFrameCount: builtin.mobile.fallbackFrameCount,
-      },
-    };
-  }
-  return seq;
+  return {
+    ...seq,
+    ...(desktopPattern.startsWith("/sequences/")
+      ? {
+          frameCount: builtin.frameCount,
+          width: builtin.width,
+          height: builtin.height,
+          format: builtin.format,
+          pattern: builtin.pattern,
+          fallbackPattern: builtin.fallbackPattern,
+          fallbackFrameCount: builtin.fallbackFrameCount,
+        }
+      : {}),
+    ...(mobilePattern.startsWith("/sequences/")
+      ? {
+          mobile: {
+            ...seq.mobile,
+            frameCount: builtin.mobile.frameCount,
+            width: builtin.mobile.width,
+            height: builtin.mobile.height,
+            pattern: builtin.mobile.pattern,
+            fallbackPattern: builtin.mobile.fallbackPattern,
+            fallbackFrameCount: builtin.mobile.fallbackFrameCount,
+          },
+        }
+      : {}),
+  };
 }
 

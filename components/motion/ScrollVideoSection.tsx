@@ -123,11 +123,14 @@ function touchSequenceCache(
  */
 function pruneSlidingWindow(id: string, centerIdx: number, radius: number, totalFrames: number) {
   const entry = globalSequenceCache.get(id);
-  if (!entry || entry.frames.size <= radius * 2 + 8) return;
-  const anchorStep = Math.max(8, Math.floor(totalFrames / 8));
+  if (!entry || entry.frames.size <= radius * 2 + 4) return;
+  const highResClip = totalFrames >= 180;
+  const anchorStep = highResClip ? totalFrames : Math.max(8, Math.floor(totalFrames / 8));
   let removedAny = false;
   entry.frames.forEach((asset, idx) => {
-    const isPinnedAnchor = idx <= 2 || idx === totalFrames || idx % anchorStep === 1;
+    const isPinnedAnchor = highResClip
+      ? idx === 1 || idx === totalFrames
+      : idx <= 2 || idx === totalFrames || idx % anchorStep === 1;
     if (!isPinnedAnchor && Math.abs(idx - centerIdx) > radius) {
       disposeFrameAsset(asset);
       entry.frames.delete(idx);
@@ -260,28 +263,32 @@ export function ScrollVideoSection({
   const [avifSupported, setAvifSupported] = useState<boolean>(() => cachedAvifSupported ?? true);
   const avifFailureCountRef = useRef(0);
 
-  const primaryMobileUsesAvif = isMobile && (manifest.mobile.pattern || "").includes(".avif");
-  const shouldFallbackFromAvif = primaryMobileUsesAvif && !avifSupported;
-  const hasWebpFallback = Boolean(manifest.mobile.fallbackPattern);
+  const primaryUsesAvif = isMobile
+    ? (manifest.mobile.pattern || "").includes(".avif")
+    : (manifest.pattern || "").includes(".avif");
+  const activeFallbackPattern = isMobile ? manifest.mobile.fallbackPattern : manifest.fallbackPattern;
+  const activeFallbackFrameCount = isMobile
+    ? manifest.mobile.fallbackFrameCount
+    : manifest.fallbackFrameCount;
+  const shouldFallbackFromAvif = primaryUsesAvif && !avifSupported;
+  const hasWebpFallback = Boolean(activeFallbackPattern);
   const forcePosterFallback = shouldFallbackFromAvif && !hasWebpFallback;
   const shouldUseStillMode = reducedMotion || (isMobile && manifest.mobileMode === "still") || forcePosterFallback;
 
   // Derive active settings based on viewport & runtime AVIF capability
   const totalFrames = useMemo(() => {
-    if (!isMobile) return manifest.frameCount;
-    if (shouldFallbackFromAvif && manifest.mobile.fallbackFrameCount) {
-      return manifest.mobile.fallbackFrameCount;
+    if (shouldFallbackFromAvif && activeFallbackFrameCount) {
+      return activeFallbackFrameCount;
     }
-    return manifest.mobile.frameCount;
-  }, [isMobile, manifest, shouldFallbackFromAvif]);
+    return isMobile ? manifest.mobile.frameCount : manifest.frameCount;
+  }, [isMobile, manifest, shouldFallbackFromAvif, activeFallbackFrameCount]);
 
   const framePattern = useMemo(() => {
-    if (!isMobile) return manifest.pattern;
-    if (shouldFallbackFromAvif && manifest.mobile.fallbackPattern) {
-      return manifest.mobile.fallbackPattern;
+    if (shouldFallbackFromAvif && activeFallbackPattern) {
+      return activeFallbackPattern;
     }
-    return manifest.mobile.pattern;
-  }, [isMobile, manifest, shouldFallbackFromAvif]);
+    return isMobile ? manifest.mobile.pattern : manifest.pattern;
+  }, [isMobile, manifest, shouldFallbackFromAvif, activeFallbackPattern]);
 
   const estimatedBytesPerFrame = useMemo(() => {
     const w = isMobile ? manifest.mobile.width || 720 : manifest.width || 1280;
@@ -335,9 +342,9 @@ export function ScrollVideoSection({
     }, isMobile ? 1600 : 300);
   }, [isMobile]);
 
-  // Probe AVIF decoding once per session when on mobile AVIF sequence
+  // Probe AVIF decoding once per session whenever desktop or mobile sequence uses AVIF
   useEffect(() => {
-    if (!idleReady || !primaryMobileUsesAvif || typeof window === "undefined") return;
+    if (!idleReady || !primaryUsesAvif || typeof window === "undefined") return;
     let active = true;
     detectAvifSupport().then((ok) => {
       if (active) setAvifSupported(ok);
@@ -345,7 +352,7 @@ export function ScrollVideoSection({
     return () => {
       active = false;
     };
-  }, [idleReady, primaryMobileUsesAvif]);
+  }, [idleReady, primaryUsesAvif]);
 
   // Proximity Observer: never decode any sequence until its section is near the viewport
   useEffect(() => {
@@ -370,7 +377,10 @@ export function ScrollVideoSection({
     return () => observer.disconnect();
   }, [priority, inProximity]);
 
-  const maxActiveSequences = isMobile ? 1 : MAX_ACTIVE_SEQUENCES;
+  const maxActiveSequences =
+    isMobile || (manifest.width || 0) >= 1600
+      ? MOTION_CONFIG.scrollVideo.maxActiveSequencesHighRes
+      : MAX_ACTIVE_SEQUENCES;
   const desktopVh = getChapterScrollLengthVh(
     manifest.id,
     false,
@@ -787,23 +797,15 @@ export function ScrollVideoSection({
       });
     };
 
-    // Backing store sizing: displaySize * min(dpr, 2 desktop / 1.5 mobile), never upscaling low-res source frames
+    // Backing store sizing: exact displaySize * min(dpr, 2 desktop / 1.5 mobile)
+    // (Read ONLY on resize/mount, never inside the rAF/ticker draw loop)
     const resizeCanvas = () => {
       const rect = canvas.getBoundingClientRect();
       const dispW = rect.width || window.innerWidth;
       const dispH = rect.height || window.innerHeight;
       const cappedDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
-      const desiredW = Math.max(1, Math.round(dispW * cappedDpr));
-      const desiredH = Math.max(1, Math.round(dispH * cappedDpr));
-
-      const srcW = isMobile ? manifest.mobile.width || 720 : manifest.width || 1280;
-      const srcH = isMobile
-        ? (manifest.mobile as { height?: number }).height || 960
-        : manifest.height || 720;
-      const downscale = Math.min(1, srcW / desiredW, srcH / desiredH);
-
-      const targetW = Math.max(1, Math.round(desiredW * downscale));
-      const targetH = Math.max(1, Math.round(desiredH * downscale));
+      const targetW = Math.max(1, Math.round(dispW * cappedDpr));
+      const targetH = Math.max(1, Math.round(dispH * cappedDpr));
 
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
@@ -818,40 +820,62 @@ export function ScrollVideoSection({
     resizeCanvas();
     window.addEventListener("resize", resizeCanvas, { passive: true });
 
-    const { frameEpsilon, desktopSpringOmega, mobileSpringOmega } = MOTION_CONFIG.scrollVideo;
+    const {
+      frameEpsilon,
+      desktopSpringOmega,
+      mobileSpringOmega,
+      enableDesktopFrameSpring,
+      singleFrameThreshold,
+    } = MOTION_CONFIG.scrollVideo;
+    const useSingleFrameSnap = !isMobile && totalFrames >= singleFrameThreshold;
+    const useSpring = isMobile || enableDesktopFrameSpring;
     const springOmega = isMobile ? mobileSpringOmega : desktopSpringOmega;
+    let lastLoggedScrollY = 0;
 
-    // Register into single app-wide Read -> Write ticker loop (zero duplicate rAFs)
+    // Register into single app-wide Read -> Write ticker loop (runs immediately after Lenis raf on the same tick)
     const unsubscribeTicker = subscribeMotionFrame({
       read: (dtMs: number) => {
         if (!isMounted) return;
         const targetProgress = targetProgressRef.current;
-        const diff = lerpedProgress - targetProgress;
         let moved = false;
 
-        if (Math.abs(diff) > frameEpsilon || Math.abs(progressVelocity) > 0.0008) {
-          // Critically-damped spring smooths both desktop wheel & rapid mobile touch flicks
-          const dt = Math.min(Math.max(dtMs / 1000, 0.004), 0.05);
-          const exp = Math.exp(-springOmega * dt);
-          const nextDiff = (diff + (progressVelocity + springOmega * diff) * dt) * exp;
-          progressVelocity =
-            (progressVelocity - springOmega * (progressVelocity + springOmega * diff) * dt) * exp;
-          lerpedProgress = Math.max(0, Math.min(1, targetProgress + nextDiff));
-          moved = true;
-        } else if (lerpedProgress !== targetProgress) {
-          lerpedProgress = targetProgress;
-          progressVelocity = 0;
-          moved = true;
+        if (!useSpring) {
+          // Single-smoother mode: follow Lenis-smoothed scroll position directly with zero stacked spring lag
+          if (lerpedProgress !== targetProgress) {
+            lerpedProgress = targetProgress;
+            progressVelocity = 0;
+            moved = true;
+          }
+        } else {
+          const diff = lerpedProgress - targetProgress;
+          if (Math.abs(diff) > frameEpsilon || Math.abs(progressVelocity) > 0.0008) {
+            // Critically-damped spring smooths mobile touch flicks
+            const dt = Math.min(Math.max(dtMs / 1000, 0.004), 0.05);
+            const exp = Math.exp(-springOmega * dt);
+            const nextDiff = (diff + (progressVelocity + springOmega * diff) * dt) * exp;
+            progressVelocity =
+              (progressVelocity - springOmega * (progressVelocity + springOmega * diff) * dt) * exp;
+            lerpedProgress = Math.max(0, Math.min(1, targetProgress + nextDiff));
+            moved = true;
+          } else if (lerpedProgress !== targetProgress) {
+            lerpedProgress = targetProgress;
+            progressVelocity = 0;
+            moved = true;
+          }
         }
 
         const maxIdxZero = Math.max(0, totalFrames - 1);
         const floatPos = Math.max(0, Math.min(maxIdxZero, lerpedProgress * maxIdxZero));
-        const baseZeroIdx = Math.floor(floatPos);
+        const baseZeroIdx = useSingleFrameSnap ? Math.round(floatPos) : Math.floor(floatPos);
         const frameAIdx = Math.max(1, Math.min(totalFrames, baseZeroIdx + 1));
-        const frameBIdx = Math.min(totalFrames, frameAIdx + 1);
-        const alpha = frameBIdx > frameAIdx ? Math.max(0, Math.min(1, floatPos - baseZeroIdx)) : 0;
+        const frameBIdx = useSingleFrameSnap ? frameAIdx : Math.min(totalFrames, frameAIdx + 1);
+        const alpha =
+          !useSingleFrameSnap && frameBIdx > frameAIdx
+            ? Math.max(0, Math.min(1, floatPos - baseZeroIdx))
+            : 0;
 
         activeCenterRef.current = frameAIdx;
+        lastLoggedScrollY = window.scrollY;
 
         const isActive = !hasDrawnOnce || forceRedraw || moved;
         if (!isActive) {
@@ -884,12 +908,14 @@ export function ScrollVideoSection({
           : findNearLoadedFrame(cache, frameAIdx, hasDrawnOnce ? 2 : totalFrames);
 
         const frameB =
-          alpha > 0.02 && frameBIdx !== frameAIdx && cache.frames.has(frameBIdx)
+          !useSingleFrameSnap && alpha > 0.02 && frameBIdx !== frameAIdx && cache.frames.has(frameBIdx)
             ? cache.frames.get(frameBIdx)!
             : null;
 
         if (!hasExactA) scheduleFrameFetch(frameAIdx);
-        if (alpha > 0.02 && frameBIdx !== frameAIdx && !frameB) scheduleFrameFetch(frameBIdx);
+        if (!useSingleFrameSnap && alpha > 0.02 && frameBIdx !== frameAIdx && !frameB) {
+          scheduleFrameFetch(frameBIdx);
+        }
 
         // Direction-aware lookahead prefetch + bounded sliding-window memory eviction
         const dir = scrollDirRef.current >= 0 ? 1 : -1;
@@ -899,7 +925,7 @@ export function ScrollVideoSection({
             scheduleFrameFetch(targetPrefetch);
           }
         }
-        if (Math.abs(frameAIdx - lastPrunedCenter) >= 4) {
+        if (Math.abs(frameAIdx - lastPrunedCenter) >= 3) {
           lastPrunedCenter = frameAIdx;
           pruneSlidingWindow(manifest.id, frameAIdx, windowRadius, totalFrames);
         }
@@ -912,6 +938,9 @@ export function ScrollVideoSection({
             lastDrawnFrameKey = nextKey;
             hasDrawnOnce = true;
             forceRedraw = false;
+            const log = ((window as any).__terazDebugFrameLog ||= []);
+            if (log.length > 600) log.shift();
+            log.push({ scrollY: lastLoggedScrollY, frameIdx: frameAIdx });
           }
           // Preserve priority hero poster as stable LCP candidate until the user scrolls past 0.2%
           const readyToHidePoster = !priority || syncedProgress > 0.002;

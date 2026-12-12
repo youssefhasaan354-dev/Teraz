@@ -4,11 +4,11 @@
     "ar": "مطابخ الألمنيوم والمودرن المعاصرة",
     "en": "Modern Aluminum & Glass Kitchens"
   },
-  "frameCount": 90,
-  "width": 1280,
-  "height": 720,
-  "format": "webp",
-  "pattern": "/sequences/aluminum-kitchens/frame-%03d.webp",
+  "frameCount": 240,
+  "width": 1920,
+  "height": 1080,
+  "format": "avif",
+  "pattern": "/sequences/aluminum-kitchens/frame-%03d.avif",
   "mobile": {
     "frameCount": 120,
     "width": 720,
@@ -20,6 +20,8 @@
   },
   "poster": "/sequences/aluminum-kitchens/poster.webp",
   "isDemo": false,
-  "updatedAt": "2026-12-10T20:14:50.787Z",
-  "scrollLengthVh": 480
+  "updatedAt": "2026-12-12T19:43:36.174Z",
+  "scrollLengthVh": 480,
+  "fallbackPattern": "/sequences/aluminum-kitchens/frame-w-%03d.webp",
+  "fallbackFrameCount": 120
 }

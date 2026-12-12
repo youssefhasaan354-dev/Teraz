@@ -4,11 +4,11 @@
     "ar": "التجاليد المعمارية والأبواب المخفية",
     "en": "Architectural Wall Cladding & Concealed Doors"
   },
-  "frameCount": 90,
-  "width": 1280,
-  "height": 720,
-  "format": "webp",
-  "pattern": "/sequences/cladding-woodwork/frame-%03d.webp",
+  "frameCount": 240,
+  "width": 1920,
+  "height": 1080,
+  "format": "avif",
+  "pattern": "/sequences/cladding-woodwork/frame-%03d.avif",
   "mobile": {
     "frameCount": 120,
     "width": 720,
@@ -20,6 +20,8 @@
   },
   "poster": "/sequences/cladding-woodwork/poster.webp",
   "isDemo": false,
-  "updatedAt": "2026-12-10T20:14:57.260Z",
-  "scrollLengthVh": 480
+  "updatedAt": "2026-12-12T19:45:39.009Z",
+  "scrollLengthVh": 480,
+  "fallbackPattern": "/sequences/cladding-woodwork/frame-w-%03d.webp",
+  "fallbackFrameCount": 120
 }

@@ -291,7 +291,9 @@ export interface ScrollSequenceManifest {
   width: number; // e.g. 1280
   height: number; // e.g. 720
   format: "webp" | "avif" | "jpeg";
-  pattern: string; // e.g. "/sequences/kitchen-hero/frame-%03d.webp"
+  pattern: string; // e.g. "/sequences/kitchen-hero/frame-%03d.avif"
+  fallbackPattern?: string; // e.g. "/sequences/kitchen-hero/frame-w-%03d.webp"
+  fallbackFrameCount?: number; // e.g. 120
   mobile: {
     frameCount: number; // e.g. 120
     width: number; // e.g. 720
