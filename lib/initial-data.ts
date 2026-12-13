@@ -1450,18 +1450,34 @@ const LOCAL_SEQUENCE_DEFAULTS = new Map<string, ScrollSequenceManifest>(
   initialScrollSequences.map((s) => [s.id, s])
 );
 
+/** "/sequences/<folder>/frame-%03d.x" or "sequences/<folder>/..." -> "<folder>" (local repo frames only). */
+function localSequenceFolder(pattern?: string): string | undefined {
+  const m = /^\/?sequences\/([^/]+)\//.exec(pattern || "");
+  return m?.[1];
+}
+
+const LOCAL_SEQUENCE_BY_FOLDER = new Map<string, ScrollSequenceManifest>(
+  initialScrollSequences
+    .map((s) => [localSequenceFolder(s.pattern), s] as const)
+    .filter((e): e is readonly [string, ScrollSequenceManifest] => Boolean(e[0]))
+);
+
 /**
  * Synchronizes local static `/sequences/<id>/...` mobile frame counts/formats with the repo assets
  * while preserving any Firestore admin-edited copy, overlays, order, or custom Cloudinary uploads.
  */
 export function syncLocalSequenceManifest(seq: ScrollSequenceManifest): ScrollSequenceManifest {
-  const builtin = LOCAL_SEQUENCE_DEFAULTS.get(seq.id);
-  if (!builtin) return seq;
   const desktopPattern = seq.pattern || "";
   const mobilePattern = seq.mobile?.pattern || "";
+  // Match by document id first, then by the local frames folder in the stored pattern, so a Firestore doc whose
+  // id differs from the folder name (or that still points to the old frame files) is never left on deleted frames.
+  const folder = localSequenceFolder(desktopPattern) || localSequenceFolder(mobilePattern);
+  const builtin =
+    LOCAL_SEQUENCE_DEFAULTS.get(seq.id) || (folder ? LOCAL_SEQUENCE_BY_FOLDER.get(folder) : undefined);
+  if (!builtin) return seq;
   return {
     ...seq,
-    ...(desktopPattern.startsWith("/sequences/")
+    ...(localSequenceFolder(desktopPattern)
       ? {
           frameCount: builtin.frameCount,
           width: builtin.width,
@@ -1472,7 +1488,7 @@ export function syncLocalSequenceManifest(seq: ScrollSequenceManifest): ScrollSe
           fallbackFrameCount: builtin.fallbackFrameCount,
         }
       : {}),
-    ...(mobilePattern.startsWith("/sequences/")
+    ...(localSequenceFolder(mobilePattern)
       ? {
           mobile: {
             ...seq.mobile,
