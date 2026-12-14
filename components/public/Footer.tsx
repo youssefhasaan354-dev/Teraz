@@ -9,6 +9,7 @@ import { Category } from "@/lib/types";
 import { initialCategories } from "@/lib/initial-data";
 import { Reveal, RevealStagger } from "../motion/Reveal";
 import { useSiteSettings } from "./SiteSettingsProvider";
+import { getTickScrollState, subscribeMotionFrame } from "@/lib/motion-ticker";
 
 const hasRemoteFirebase = Boolean(
   process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
@@ -31,30 +32,31 @@ export function Footer() {
         .then((cats) =>
           setCategories((prev) => (JSON.stringify(prev) === JSON.stringify(cats) ? prev : cats))
         )
-        .catch(() => {});
+        .catch(() => { });
     }
 
-    let rafPending = false;
-    const syncRing = () => {
-      rafPending = false;
-      const circle = progressCircleRef.current;
-      if (!circle) return;
-      const totalScroll = document.documentElement.scrollHeight - window.innerHeight;
-      if (totalScroll > 0) {
-        const pct = Math.min(100, Math.max(0, (window.scrollY / totalScroll) * 100));
-        circle.style.strokeDashoffset = String(100 - pct);
-      }
-    };
+    let lastPct = -1;
+    let nextOffset = 100;
+    const unsubscribeTicker = subscribeMotionFrame({
+      read: () => {
+        const { scrollY, maxScroll } = getTickScrollState();
+        if (maxScroll > 0) {
+          const pct = Math.min(100, Math.max(0, (scrollY / maxScroll) * 100));
+          if (Math.abs(pct - lastPct) >= 0.25) {
+            lastPct = pct;
+            nextOffset = 100 - pct;
+          }
+        }
+      },
+      write: () => {
+        const circle = progressCircleRef.current;
+        if (circle && lastPct >= 0) {
+          circle.style.strokeDashoffset = String(nextOffset);
+        }
+      },
+    });
 
-    const handleScroll = () => {
-      if (!rafPending) {
-        rafPending = true;
-        requestAnimationFrame(syncRing);
-      }
-    };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => unsubscribeTicker();
   }, []);
 
   const scrollToTop = () => {
@@ -87,8 +89,8 @@ export function Footer() {
               {settings.footer?.aboutSummary
                 ? localize(settings.footer.aboutSummary)
                 : language === "ar"
-                ? "طراز (TERAZ) — علامة مصرية رائدة في تفصيل وتنفيذ المطابخ المودرن والكلاسيك، تجاليد الكلادينج المعمارية، والموبيليا الفاخرة والأثاث المكتبي بأعلى معايير الإتقان والجودة."
-                : "TERAZ — A distinguished Egyptian manufacturer specializing in contemporary custom kitchens, wall claddings, and tailored furniture for residences and corporate offices."}
+                  ? "طراز (TERAZ) — علامة مصرية رائدة في تفصيل وتنفيذ المطابخ المودرن والكلاسيك، تجاليد الكلادينج المعمارية، والموبيليا الفاخرة والأثاث المكتبي بأعلى معايير الإتقان والجودة."
+                  : "TERAZ — A distinguished Egyptian manufacturer specializing in contemporary custom kitchens, wall claddings, and tailored furniture for residences and corporate offices."}
             </p>
 
             {/* Service & Hours Badges */}
@@ -249,8 +251,8 @@ export function Footer() {
             {settings.footer?.copyrightText
               ? localize(settings.footer.copyrightText)
               : language === "ar"
-              ? "جميع الحقوق محفوظة © طراز للأثاث والمطابخ (TERAZ) 2026. عِش الأناقة."
-              : "All Rights Reserved © TERAZ Furniture & Kitchens 2026. Live in Elegance."}
+                ? "جميع الحقوق محفوظة © طراز للأثاث والمطابخ (TERAZ) 2026. عِش الأناقة."
+                : "All Rights Reserved © TERAZ Furniture & Kitchens 2026. Live in Elegance."}
           </p>
 
           <div className="flex items-center gap-6">

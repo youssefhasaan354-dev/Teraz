@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { useReducedMotion } from "framer-motion";
+import { getTickScrollState, subscribeMotionFrame } from "@/lib/motion-ticker";
 
 interface ScrollProgressProps {
   className?: string;
@@ -14,37 +15,22 @@ export function ScrollProgress({ className = "" }: ScrollProgressProps) {
   useEffect(() => {
     if (shouldReduceMotion || typeof window === "undefined") return;
 
-    let maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    let rafPending = false;
-
-    const recalcBounds = () => {
-      maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    };
-
-    const syncBar = () => {
-      rafPending = false;
-      if (!barRef.current) return;
-      const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
-      barRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`;
-    };
-
-    const onScroll = () => {
-      if (!rafPending) {
-        rafPending = true;
-        requestAnimationFrame(syncBar);
-      }
-    };
-
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(recalcBounds) : null;
-    ro?.observe(document.body);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", recalcBounds, { passive: true });
-    syncBar();
+    let lastRatio = -1;
+    let nextRatio = 0;
+    const unsubscribeTicker = subscribeMotionFrame({
+      read: () => {
+        const { scrollY, maxScroll } = getTickScrollState();
+        nextRatio = Math.min(1, Math.max(0, scrollY / Math.max(1, maxScroll)));
+      },
+      write: () => {
+        if (!barRef.current || Math.abs(nextRatio - lastRatio) < 0.0005) return;
+        lastRatio = nextRatio;
+        barRef.current.style.transform = `scaleX(${nextRatio.toFixed(4)})`;
+      },
+    });
 
     return () => {
-      ro?.disconnect();
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", recalcBounds);
+      unsubscribeTicker();
     };
   }, [shouldReduceMotion]);
 
@@ -53,6 +39,7 @@ export function ScrollProgress({ className = "" }: ScrollProgressProps) {
   return (
     <div
       ref={barRef}
+      data-motion-component="ScrollProgress"
       style={{ transform: "scaleX(0)", transformOrigin: "0%" }}
       className={`fixed top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-gold via-gold-light to-gold z-50 pointer-events-none ${className}`}
     />

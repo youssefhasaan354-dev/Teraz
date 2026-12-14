@@ -16,6 +16,7 @@ import { SplitText } from "@/components/motion/SplitText";
 import { Parallax } from "@/components/motion/Parallax";
 import { TiltCard } from "@/components/motion/TiltCard";
 import { Magnetic } from "@/components/motion/Magnetic";
+import { findSequenceBySlot } from "@/lib/initial-data";
 import { ScrollVideoSection } from "@/components/motion/ScrollVideoSection";
 
 export function CategoryDetailClient({
@@ -61,27 +62,27 @@ export function CategoryDetailClient({
 
   const matchedSequence = React.useMemo(() => {
     if (category.sequenceId) {
-      const found = sequences.find((s) => s.id === category.sequenceId);
+      const found = findSequenceBySlot(sequences, category.sequenceId);
       if (found) return found;
     }
     const catSlug = category.slug.toLowerCase();
     if (catSlug.includes("wood") || (catSlug.includes("kitchen") && !catSlug.includes("alum"))) {
-      return sequences.find((s) => s.id === "kitchen-hero") || null;
+      return findSequenceBySlot(sequences, "kitchen-hero", "01") || null;
     }
     if (catSlug.includes("bed") || catSlug.includes("dressing")) {
-      return sequences.find((s) => s.id === "bedrooms-luxury") || null;
+      return findSequenceBySlot(sequences, "bedrooms-luxury", "02") || null;
     }
     if (catSlug.includes("living") || catSlug.includes("furniture") || catSlug.includes("salon")) {
-      return sequences.find((s) => s.id === "living-furniture") || null;
+      return findSequenceBySlot(sequences, "living-furniture", "03") || null;
     }
     if (catSlug.includes("alum")) {
-      return sequences.find((s) => s.id === "aluminum-kitchens") || null;
+      return findSequenceBySlot(sequences, "aluminum-kitchens", "04") || null;
     }
     if (catSlug.includes("clad")) {
-      return sequences.find((s) => s.id === "cladding-woodwork") || null;
+      return findSequenceBySlot(sequences, "cladding-woodwork", "05") || null;
     }
     if (catSlug.includes("office") || catSlug.includes("desk")) {
-      return sequences.find((s) => s.id === "office-executive") || null;
+      return findSequenceBySlot(sequences, "office-executive", "06") || null;
     }
     return null;
   }, [category, sequences]);

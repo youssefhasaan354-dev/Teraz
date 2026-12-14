@@ -16,6 +16,7 @@ const hasRemoteFirebase = Boolean(
 );
 import { ScrollProgress } from "../motion/ScrollProgress";
 import { useSiteSettings } from "./SiteSettingsProvider";
+import { getTickScrollState, subscribeMotionFrame } from "@/lib/motion-ticker";
 
 export function Header() {
   const { language, toggleLanguage, localize } = useLanguage();
@@ -43,39 +44,40 @@ export function Header() {
       .then((cats) =>
         setCategories((prev) => (JSON.stringify(prev) === JSON.stringify(cats) ? prev : cats))
       )
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   useEffect(() => {
-    let rafPending = false;
-    const syncHeader = () => {
-      rafPending = false;
-      const currentScrollY = window.scrollY;
-      const nextScrolled = currentScrollY > 20;
-      if (nextScrolled !== isScrolledRef.current) {
-        isScrolledRef.current = nextScrolled;
-        setIsScrolled(nextScrolled);
-      }
+    let lastCheckedY = -1;
+    let nextScrolled = false;
+    let nextVisible = true;
+    let dirty = false;
 
-      // Hide on scroll down past hero, show on scroll up (update React state only on boolean flip)
-      const nextVisible = !(currentScrollY > 120 && currentScrollY > lastScrollYRef.current);
-      if (nextVisible !== isVisibleRef.current) {
-        isVisibleRef.current = nextVisible;
-        setIsVisible(nextVisible);
-      }
-      lastScrollYRef.current = currentScrollY;
-    };
+    const unsubscribeTicker = subscribeMotionFrame({
+      read: () => {
+        const currentScrollY = getTickScrollState().scrollY;
+        if (currentScrollY === lastCheckedY) return;
+        lastCheckedY = currentScrollY;
+        nextScrolled = currentScrollY > 20;
+        nextVisible = !(currentScrollY > 120 && currentScrollY > lastScrollYRef.current);
+        lastScrollYRef.current = currentScrollY;
+        dirty = true;
+      },
+      write: () => {
+        if (!dirty) return;
+        dirty = false;
+        if (nextScrolled !== isScrolledRef.current) {
+          isScrolledRef.current = nextScrolled;
+          setIsScrolled(nextScrolled);
+        }
+        if (nextVisible !== isVisibleRef.current) {
+          isVisibleRef.current = nextVisible;
+          setIsVisible(nextVisible);
+        }
+      },
+    });
 
-    const handleScroll = () => {
-      if (!rafPending) {
-        rafPending = true;
-        requestAnimationFrame(syncHeader);
-      }
-    };
-
-    syncHeader();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => unsubscribeTicker();
   }, []);
 
   // Close menus on route change
@@ -96,13 +98,11 @@ export function Header() {
     <>
       <ScrollProgress />
       <header
-        className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 transform ${
-          isVisible ? "translate-y-0" : "-translate-y-full"
-        } ${
-          isScrolled
+        className={`fixed top-0 left-0 right-0 z-40 transition-all duration-300 transform ${isVisible ? "translate-y-0" : "-translate-y-full"
+          } ${isScrolled
             ? "bg-cream/95 md:backdrop-blur-md shadow-md py-2.5 border-b border-gold/25"
             : "bg-cream/95 md:bg-cream/90 md:backdrop-blur-md py-3.5 border-b border-gold/15 shadow-sm"
-        }`}
+          }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between">
@@ -124,13 +124,11 @@ export function Header() {
               {/* Home */}
               <Link
                 href="/"
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                  language === "en" ? "tracking-wide" : ""
-                } ${
-                  pathname === "/"
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${language === "en" ? "tracking-wide" : ""
+                  } ${pathname === "/"
                     ? "text-espresso bg-gold/15 font-bold"
                     : "text-espresso/80 hover:text-espresso hover:bg-cream-dark/60"
-                }`}
+                  }`}
               >
                 {language === "ar" ? "الرئيسية" : "Home"}
               </Link>
@@ -146,15 +144,13 @@ export function Header() {
                   aria-expanded={megaMenuOpen}
                   aria-haspopup="true"
                   aria-label={language === "ar" ? "عرض أقسام طراز" : "View disciplines"}
-                  className={`flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-full text-xs font-semibold text-espresso/80 hover:text-espresso hover:bg-cream-dark/60 transition-colors ${
-                    language === "en" ? "tracking-wide" : ""
-                  }`}
+                  className={`flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-full text-xs font-semibold text-espresso/80 hover:text-espresso hover:bg-cream-dark/60 transition-colors ${language === "en" ? "tracking-wide" : ""
+                    }`}
                 >
                   <span>{language === "ar" ? "أقسامنا الفاخرة" : "Disciplines"}</span>
                   <ChevronDown
-                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                      megaMenuOpen ? "rotate-180" : ""
-                    }`}
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ${megaMenuOpen ? "rotate-180" : ""
+                      }`}
                   />
                 </button>
 
@@ -170,9 +166,8 @@ export function Header() {
                     >
                       <div className="flex items-center justify-between pb-3 border-b border-gold/20 mb-3 px-2">
                         <span
-                          className={`text-[11px] font-bold text-gold-light ${
-                            language === "en" ? "uppercase tracking-widest" : ""
-                          }`}
+                          className={`text-[11px] font-bold text-gold-light ${language === "en" ? "uppercase tracking-widest" : ""
+                            }`}
                         >
                           {language === "ar" ? "التخصصات الرئيسية" : "Signature Disciplines"}
                         </span>
@@ -226,15 +221,13 @@ export function Header() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`px-3 py-2 min-h-[44px] flex items-center rounded-full text-xs font-semibold transition-colors ${
-                    language === "en" ? "tracking-wide" : ""
-                  } ${
-                    pathname === link.href
+                  className={`px-3 py-2 min-h-[44px] flex items-center rounded-full text-xs font-semibold transition-colors ${language === "en" ? "tracking-wide" : ""
+                    } ${pathname === link.href
                       ? "text-espresso bg-gold/15 font-bold"
                       : link.highlight
-                      ? "text-gold font-bold bg-gold/10 hover:bg-espresso hover:text-cream"
-                      : "text-espresso/80 hover:text-espresso hover:bg-cream-dark/60"
-                  }`}
+                        ? "text-gold font-bold bg-gold/10 hover:bg-espresso hover:text-cream"
+                        : "text-espresso/80 hover:text-espresso hover:bg-cream-dark/60"
+                    }`}
                 >
                   {link.label}
                 </Link>
@@ -264,9 +257,8 @@ export function Header() {
               {/* Quote CTA Button */}
               <Link
                 href="/quote"
-                className={`group hidden sm:inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-full bg-espresso text-cream font-bold text-xs border border-gold/40 hover:bg-gold-light hover:text-espresso transition-all shadow-md active:scale-95 ${
-                  language === "en" ? "uppercase tracking-wider" : ""
-                }`}
+                className={`group hidden sm:inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-full bg-espresso text-cream font-bold text-xs border border-gold/40 hover:bg-gold-light hover:text-espresso transition-all shadow-md active:scale-95 ${language === "en" ? "uppercase tracking-wider" : ""
+                  }`}
               >
                 <Sparkles className="w-3.5 h-3.5 text-gold-light group-hover:text-espresso transition-colors" />
                 <span>{language === "ar" ? "عرض سعر" : "Quote"}</span>
@@ -343,13 +335,12 @@ export function Header() {
                   <Link
                     href={item.href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`block py-2 text-lg font-bold transition-colors ${
-                      pathname === item.href
+                    className={`block py-2 text-lg font-bold transition-colors ${pathname === item.href
                         ? "text-gold-light"
                         : item.highlight
-                        ? "text-gold-light font-extrabold"
-                        : "text-cream/90 hover:text-gold-light"
-                    }`}
+                          ? "text-gold-light font-extrabold"
+                          : "text-cream/90 hover:text-gold-light"
+                      }`}
                   >
                     {item.label}
                   </Link>
@@ -361,9 +352,8 @@ export function Header() {
               <Link
                 href="/quote"
                 onClick={() => setMobileMenuOpen(false)}
-                className={`w-full py-3.5 rounded-full bg-gold-light text-espresso hover:bg-cream font-bold text-xs flex items-center justify-center gap-2 shadow-xl transition-colors ${
-                  language === "en" ? "uppercase tracking-wider" : ""
-                }`}
+                className={`w-full py-3.5 rounded-full bg-gold-light text-espresso hover:bg-cream font-bold text-xs flex items-center justify-center gap-2 shadow-xl transition-colors ${language === "en" ? "uppercase tracking-wider" : ""
+                  }`}
               >
                 <Sparkles className="w-4 h-4" />
                 <span>{language === "ar" ? "طلب مقايسة وعرض سعر مجاني" : "Request Free Quote"}</span>

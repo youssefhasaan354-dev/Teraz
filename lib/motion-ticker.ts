@@ -19,9 +19,54 @@ const tasks = new Set<MotionFrameTask>();
 let externalDriverActive = false;
 let fallbackRafId: number | null = null;
 let lastFallbackNow = 0;
+let nativeScrollBound = false;
+
+let cachedScrollY = 0;
+let cachedMaxScroll = 1;
+let cachedInnerWidth = 1440;
+let cachedInnerHeight = 900;
+let layoutRo: ResizeObserver | null = null;
 
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 let lastRefreshAt = 0;
+
+function updateViewportBounds() {
+  if (typeof window === "undefined") return;
+  cachedInnerWidth = window.innerWidth || 1440;
+  cachedInnerHeight = window.innerHeight || 900;
+  cachedMaxScroll = Math.max(1, document.documentElement.scrollHeight - cachedInnerHeight);
+}
+
+/**
+ * Returns the cached scroll metrics read once per tick (no layout thrashing across subscribers).
+ */
+export function getTickScrollState() {
+  return {
+    scrollY: cachedScrollY,
+    maxScroll: cachedMaxScroll,
+    innerWidth: cachedInnerWidth,
+    innerHeight: cachedInnerHeight,
+  };
+}
+
+function onNativeScroll() {
+  if (!externalDriverActive && tasks.size > 0) {
+    ensureFallbackLoop();
+  }
+}
+
+function bindGlobalBoundsWatchers() {
+  if (typeof window === "undefined" || nativeScrollBound) return;
+  nativeScrollBound = true;
+  updateViewportBounds();
+  cachedScrollY = window.scrollY;
+  window.addEventListener("scroll", onNativeScroll, { passive: true });
+  window.addEventListener("resize", updateViewportBounds, { passive: true });
+  if (typeof ResizeObserver !== "undefined" && document.body) {
+    layoutRo = new ResizeObserver(updateViewportBounds);
+    layoutRo.observe(document.body);
+  }
+}
 
 function stopFallbackLoop() {
   if (fallbackRafId !== null && typeof cancelAnimationFrame !== "undefined") {
@@ -64,6 +109,9 @@ export function setExternalTickerActive(active: boolean) {
  * Executes all registered frame tasks in strict Read -> Write phase order.
  */
 export function tickMotionSubscribers(dtMs: number, now: number) {
+  if (typeof window !== "undefined") {
+    cachedScrollY = window.scrollY;
+  }
   if (tasks.size === 0) return;
   const snapshot = Array.from(tasks);
   for (let i = 0; i < snapshot.length; i++) {
@@ -78,6 +126,7 @@ export function tickMotionSubscribers(dtMs: number, now: number) {
  * Subscribe a frame task to the unified single ticker loop.
  */
 export function subscribeMotionFrame(task: MotionFrameTask): () => void {
+  bindGlobalBoundsWatchers();
   tasks.add(task);
   if (!externalDriverActive) {
     ensureFallbackLoop();

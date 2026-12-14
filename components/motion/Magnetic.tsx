@@ -47,7 +47,7 @@ export function Magnetic({ children, strength = 0.35, className = "" }: Magnetic
       animate={{ x: position.x, y: position.y }}
       transition={{ type: "spring", stiffness: 180, damping: 15, mass: 0.1 }}
       className={`inline-block ${className}`}
-      style={{ willChange: "transform" }}
+      style={{ willChange: position.x !== 0 || position.y !== 0 ? "transform" : "auto" }}
     >
       {children}
     </motion.div>

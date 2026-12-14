@@ -69,7 +69,6 @@ export function SplitText({
           variants={child}
           key={index}
           className={`inline-block ${wordSpacing}`}
-          style={{ willChange: "transform, opacity" }}
         >
           {word}
         </motion.span>

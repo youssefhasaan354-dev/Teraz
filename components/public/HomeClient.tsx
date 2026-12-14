@@ -19,17 +19,8 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useSiteSettings } from "@/components/public/SiteSettingsProvider";
-import {
-  Category,
-  Project,
-  Testimonial,
-  FAQItem,
-  StatItem,
-  ServiceItem,
-  ScrollSequenceManifest,
-  PageSection,
-  ConfiguratorOption,
-} from "@/lib/types";
+import { ScrollSequenceManifest, PageSection, ConfiguratorOption, Category, Project, Testimonial, FAQItem, StatItem, ServiceItem } from "@/lib/types";
+import { findSequenceBySlot } from "@/lib/initial-data";
 import { ScrollVideoSection } from "@/components/motion/ScrollVideoSection";
 import { PinnedStory } from "@/components/motion/PinnedStory";
 import { HorizontalScroll } from "@/components/motion/HorizontalScroll";
@@ -117,27 +108,30 @@ export function HomeClient({
   ]);
 
   const kitchenSeq = useMemo(
-    () => sequences.find((s) => s.id === "kitchen-hero") || sequences[0],
+    () =>
+      findSequenceBySlot(sequences, "kitchen-hero", "01") ||
+      sequences.find((s) => s.assignedTo === "home_hero") ||
+      sequences[0],
     [sequences]
   );
   const bedroomsSeq = useMemo(
-    () => sequences.find((s) => s.id === "bedrooms-luxury"),
+    () => findSequenceBySlot(sequences, "bedrooms-luxury", "02"),
     [sequences]
   );
   const livingSeq = useMemo(
-    () => sequences.find((s) => s.id === "living-furniture"),
+    () => findSequenceBySlot(sequences, "living-furniture", "03"),
     [sequences]
   );
   const aluminumSeq = useMemo(
-    () => sequences.find((s) => s.id === "aluminum-kitchens"),
+    () => findSequenceBySlot(sequences, "aluminum-kitchens", "04"),
     [sequences]
   );
   const claddingSeq = useMemo(
-    () => sequences.find((s) => s.id === "cladding-woodwork"),
+    () => findSequenceBySlot(sequences, "cladding-woodwork", "05"),
     [sequences]
   );
   const officeSeq = useMemo(
-    () => sequences.find((s) => s.id === "office-executive"),
+    () => findSequenceBySlot(sequences, "office-executive", "06"),
     [sequences]
   );
 

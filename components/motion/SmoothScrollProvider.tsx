@@ -10,6 +10,8 @@ import {
   scheduleScrollTriggerRefresh,
   scheduleAfterFirstFrameIdle,
 } from "@/lib/motion-ticker";
+import { updateMotionEngineDebug } from "@/lib/motion-debug";
+import { MotionDebugOverlay } from "./MotionDebugOverlay";
 
 interface SmoothScrollContextType {
   lenis: Lenis | null;
@@ -22,7 +24,7 @@ const SmoothScrollContext = createContext<SmoothScrollContextType>({
   lenis: null,
   isReducedMotion: false,
   isMobile: false,
-  scrollTo: () => {},
+  scrollTo: () => { },
 });
 
 export const useLenis = () => useContext(SmoothScrollContext);
@@ -48,6 +50,10 @@ export function SmoothScrollProvider({
     const updateMedia = () => {
       setIsReducedMotion(motionQuery.matches);
       setIsMobile(mobileQuery.matches);
+      updateMotionEngineDebug({
+        isReducedMotion: motionQuery.matches,
+        isMobile: mobileQuery.matches,
+      });
     };
 
     updateMedia();
@@ -72,9 +78,7 @@ export function SmoothScrollProvider({
     const isTouchMobile = mobileQuery.matches;
     let cancelIdleSchedule: (() => void) | null = null;
 
-    // Defer GSAP ScrollTrigger & Lenis bootstrap until after first painted frame + idle
-    // so React hydration and LCP stay uncontested on throttled mobile devices.
-    cancelIdleSchedule = scheduleAfterFirstFrameIdle(() => {
+    const bootstrapMotionEngine = () => {
       if (disposed) return;
 
       const loaders: Promise<any>[] = [
@@ -87,6 +91,7 @@ export function SmoothScrollProvider({
         if (disposed) return;
         gsap.registerPlugin(ScrollTrigger);
         gsapRef = gsap;
+        let hasLenis = false;
 
         if (!isTouchMobile && lenisMod?.default) {
           const LenisClass = lenisMod.default;
@@ -100,20 +105,46 @@ export function SmoothScrollProvider({
             infinite: false,
           });
 
+          // Sync any pre-init scroll offset cleanly with zero jump
+          if (window.scrollY > 0) {
+            instance.scrollTo(window.scrollY, { immediate: true });
+          }
+
           lenisRef.current = instance;
           setLenis(instance);
           instance.on("scroll", ScrollTrigger.update);
+          hasLenis = true;
         }
+
+        let longFramesCount = 0;
+        let lastDebugUpdateAt = 0;
+        updateMotionEngineDebug({
+          lenisInitialized: hasLenis,
+          scrollTriggerInitialized: true,
+          scrollTriggerCount: ScrollTrigger.getAll().length,
+          longFramesCount: 0,
+        });
 
         let lastTickTime = performance.now();
         tickerCallback = (time: number) => {
           const now = performance.now();
-          const dtMs = lastTickTime > 0 ? Math.min(Math.max(now - lastTickTime, 4), 50) : 16.67;
+          const rawDt = lastTickTime > 0 ? now - lastTickTime : 16.67;
+          if (rawDt > 25) {
+            longFramesCount += 1;
+          }
+          const dtMs = Math.min(Math.max(rawDt, 4), 50);
           lastTickTime = now;
           if (instance) {
             instance.raf(time * 1000);
           }
           tickMotionSubscribers(dtMs, now);
+          if (now - lastDebugUpdateAt >= 200) {
+            lastDebugUpdateAt = now;
+            updateMotionEngineDebug({
+              scrollTriggerCount: ScrollTrigger.getAll().length,
+              longFramesCount,
+            });
+          }
         };
 
         setExternalTickerActive(true);
@@ -130,7 +161,15 @@ export function SmoothScrollProvider({
         loadHandler = handleBodyLayout;
         window.addEventListener("load", loadHandler);
       });
-    }, isTouchMobile ? 1600 : 300);
+    };
+
+    // On desktop, start Lenis + GSAP immediately before first scroll interaction so there is zero
+    // native-to-Lenis switchover jump; on mobile keep idle deferral for fast hydration/LCP.
+    if (!isTouchMobile) {
+      bootstrapMotionEngine();
+    } else {
+      cancelIdleSchedule = scheduleAfterFirstFrameIdle(bootstrapMotionEngine, 1600);
+    }
 
     return () => {
       disposed = true;
@@ -140,6 +179,10 @@ export function SmoothScrollProvider({
       if (resizeObserver) resizeObserver.disconnect();
       if (loadHandler) window.removeEventListener("load", loadHandler);
       setExternalTickerActive(false);
+      updateMotionEngineDebug({
+        lenisInitialized: false,
+        scrollTriggerInitialized: false,
+      });
       if (gsapRef && tickerCallback) {
         gsapRef.ticker.remove(tickerCallback);
       }
@@ -187,6 +230,7 @@ export function SmoothScrollProvider({
       }}
     >
       {children}
+      <MotionDebugOverlay />
     </SmoothScrollContext.Provider>
   );
 }

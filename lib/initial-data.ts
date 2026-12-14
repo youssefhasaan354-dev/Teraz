@@ -1477,7 +1477,7 @@ export function syncLocalSequenceManifest(seq: ScrollSequenceManifest): ScrollSe
   if (!builtin) return seq;
   return {
     ...seq,
-    ...(localSequenceFolder(desktopPattern)
+    ...(localSequenceFolder(desktopPattern) || !desktopPattern
       ? {
           frameCount: builtin.frameCount,
           width: builtin.width,
@@ -1488,7 +1488,7 @@ export function syncLocalSequenceManifest(seq: ScrollSequenceManifest): ScrollSe
           fallbackFrameCount: builtin.fallbackFrameCount,
         }
       : {}),
-    ...(localSequenceFolder(mobilePattern)
+    ...(localSequenceFolder(mobilePattern) || !mobilePattern
       ? {
           mobile: {
             ...seq.mobile,
@@ -1502,5 +1502,25 @@ export function syncLocalSequenceManifest(seq: ScrollSequenceManifest): ScrollSe
         }
       : {}),
   };
+}
+
+/**
+ * Resolves a sequence slot even when a Firestore document's ID differs from the canonical slot ID
+ * (matching by canonical ID first, then local `/sequences/<folder>/` folder name, then chapterNumber).
+ */
+export function findSequenceBySlot(
+  sequences: ScrollSequenceManifest[],
+  canonicalId: string,
+  chapterNumber?: string
+): ScrollSequenceManifest | undefined {
+  return (
+    sequences.find((s) => s.id === canonicalId) ||
+    sequences.find(
+      (s) =>
+        localSequenceFolder(s.pattern) === canonicalId ||
+        localSequenceFolder(s.mobile?.pattern) === canonicalId
+    ) ||
+    (chapterNumber ? sequences.find((s) => s.chapterNumber === chapterNumber) : undefined)
+  );
 }
 

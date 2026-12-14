@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
+import { getTickScrollState, subscribeMotionFrame } from "@/lib/motion-ticker";
 
 interface LineDrawProps {
   variant?: "horizontal" | "arc" | "vertical";
@@ -56,17 +57,29 @@ export function LineDraw({
     );
     observer.observe(el);
 
-    const onScroll = () => {
-      if (checkPosition()) {
-        observer.disconnect();
-        window.removeEventListener("scroll", onScroll);
-      }
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
+    let lastScrollY = -1;
+    let shouldCheck = false;
+    const unsubscribeTicker = subscribeMotionFrame({
+      read: () => {
+        const sy = getTickScrollState().scrollY;
+        if (sy !== lastScrollY) {
+          lastScrollY = sy;
+          shouldCheck = true;
+        }
+      },
+      write: () => {
+        if (!shouldCheck) return;
+        shouldCheck = false;
+        if (checkPosition()) {
+          observer.disconnect();
+          unsubscribeTicker();
+        }
+      },
+    });
 
     return () => {
       observer.disconnect();
-      window.removeEventListener("scroll", onScroll);
+      unsubscribeTicker();
     };
   }, [shouldReduceMotion, isDrawn]);
 

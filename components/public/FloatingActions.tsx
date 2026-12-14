@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { MessageCircle, Phone, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useSiteSettings } from "./SiteSettingsProvider";
+import { getTickScrollState, subscribeMotionFrame } from "@/lib/motion-ticker";
 
 export function FloatingActions() {
   const { language, localize } = useLanguage();
@@ -19,36 +20,46 @@ export function FloatingActions() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    let rafPending = false;
-    const updateLayout = () => {
-      rafPending = false;
-      const wide = window.innerWidth >= 1280;
-      const hasVideoHero = pathname === "/" || pathname.startsWith("/categories/");
-      const hero = !wide && hasVideoHero && window.scrollY < 480;
-      const vis = wide || hero;
+    const hasVideoHero = pathname === "/" || pathname.startsWith("/categories/");
+    let nextWide = true;
+    let nextHero = true;
+    let nextVis = true;
+    let nextHeroZone = true;
+    let lastCheckedY = -1;
+    let lastCheckedW = -1;
 
+    const evaluateLayout = (w: number, sy: number) => {
+      nextWide = w >= 1280;
+      nextHero = !nextWide && hasVideoHero && sy < 480;
+      nextVis = nextWide || nextHero;
+      nextHeroZone = hasVideoHero && sy < 480;
+    };
+
+    evaluateLayout(window.innerWidth, window.scrollY);
+    const applyLayout = () => {
       const prev = stateRef.current;
-      if (prev.wide !== wide || prev.hero !== hero || prev.vis !== vis) {
-        stateRef.current = { vis, wide, hero: hasVideoHero && window.scrollY < 480 };
-        setIsWideDesktop(wide);
-        setIsHeroZone(hasVideoHero && window.scrollY < 480);
-        setIsVisible(vis);
+      if (prev.wide !== nextWide || prev.hero !== nextHeroZone || prev.vis !== nextVis) {
+        stateRef.current = { vis: nextVis, wide: nextWide, hero: nextHeroZone };
+        setIsWideDesktop(nextWide);
+        setIsHeroZone(nextHeroZone);
+        setIsVisible(nextVis);
       }
     };
+    applyLayout();
 
-    const scheduleUpdate = () => {
-      if (!rafPending) {
-        rafPending = true;
-        requestAnimationFrame(updateLayout);
-      }
-    };
+    const unsubscribeTicker = subscribeMotionFrame({
+      read: () => {
+        const { scrollY, innerWidth } = getTickScrollState();
+        if (scrollY === lastCheckedY && innerWidth === lastCheckedW) return;
+        lastCheckedY = scrollY;
+        lastCheckedW = innerWidth;
+        evaluateLayout(innerWidth, scrollY);
+      },
+      write: applyLayout,
+    });
 
-    updateLayout();
-    window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", scheduleUpdate, { passive: true });
     return () => {
-      window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", scheduleUpdate);
+      unsubscribeTicker();
     };
   }, [pathname]);
 
@@ -69,9 +80,8 @@ export function FloatingActions() {
       {showFloatingCorner && (
         <div
           data-floating-actions="true"
-          className={`fixed bottom-4 z-50 flex flex-col gap-2.5 transition-all duration-300 ${
-            language === "ar" ? "left-3 sm:left-4 items-start" : "right-3 sm:right-4 items-end"
-          } ${isVisible ? "translate-y-0 opacity-100" : "translate-y-16 opacity-0 pointer-events-none"}`}
+          className={`fixed bottom-4 z-50 flex flex-col gap-2.5 transition-all duration-300 ${language === "ar" ? "left-3 sm:left-4 items-start" : "right-3 sm:right-4 items-end"
+            } ${isVisible ? "translate-y-0 opacity-100" : "translate-y-16 opacity-0 pointer-events-none"}`}
         >
           {/* Quote Floating Button */}
           <Link

@@ -7,7 +7,13 @@ import { ChevronDown, ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { ScrollSequenceManifest, SequenceOverlay } from "@/lib/types";
 import { MOTION_CONFIG, getChapterScrollLengthVh } from "@/lib/motion-config";
+import { syncLocalSequenceManifest } from "@/lib/initial-data";
 import { subscribeMotionFrame, scheduleAfterFirstFrameIdle } from "@/lib/motion-ticker";
+import {
+  MotionMode,
+  removeMotionSectionDebug,
+  updateMotionSectionDebug,
+} from "@/lib/motion-debug";
 
 const TINY_AVIF_DATA_URI =
   "data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAWAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAAACAAAAAgAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAebWRhdAoFGAA2wCAyDRgAAABQAAAAALATSyg=";
@@ -121,7 +127,13 @@ function touchSequenceCache(
  * Evicts decoded frames far from the active index to keep RAM bounded while
  * always preserving keyframes (frame 1 and coarse anchors) for instant scroll jumps.
  */
-function pruneSlidingWindow(id: string, centerIdx: number, radius: number, totalFrames: number) {
+function pruneSlidingWindow(
+  id: string,
+  centerIdx: number,
+  radius: number,
+  totalFrames: number,
+  protectedIdx?: number
+) {
   const entry = globalSequenceCache.get(id);
   if (!entry || entry.frames.size <= radius * 2 + 4) return;
   const highResClip = totalFrames >= 180;
@@ -129,8 +141,11 @@ function pruneSlidingWindow(id: string, centerIdx: number, radius: number, total
   let removedAny = false;
   entry.frames.forEach((asset, idx) => {
     const isPinnedAnchor = highResClip
-      ? idx === 1 || idx === totalFrames
-      : idx <= 2 || idx === totalFrames || idx % anchorStep === 1;
+      ? idx === 1 || idx === totalFrames || (protectedIdx !== undefined && idx === protectedIdx)
+      : idx <= 2 ||
+      idx === totalFrames ||
+      idx % anchorStep === 1 ||
+      (protectedIdx !== undefined && idx === protectedIdx);
     if (!isPinnedAnchor && Math.abs(idx - centerIdx) > radius) {
       disposeFrameAsset(asset);
       entry.frames.delete(idx);
@@ -231,11 +246,12 @@ function computeOverlayVisualState(
 }
 
 export function ScrollVideoSection({
-  manifest,
+  manifest: rawManifest,
   priority = false,
   className = "",
   onProgress,
 }: ScrollVideoSectionProps) {
+  const manifest = useMemo(() => syncLocalSequenceManifest(rawManifest), [rawManifest]);
   const { language, localize } = useLanguage();
   const isRtl = language === "ar";
 
@@ -261,7 +277,23 @@ export function ScrollVideoSection({
   const [inProximity, setInProximity] = useState(false);
   const [posterHidden, setPosterHidden] = useState(false);
   const [avifSupported, setAvifSupported] = useState<boolean>(() => cachedAvifSupported ?? true);
+  const [sectionForceFallback, setSectionForceFallback] = useState(false);
   const avifFailureCountRef = useRef(0);
+  const failedRequestsCountRef = useRef(0);
+  const failedIndicesRef = useRef<Set<number>>(new Set());
+  const lastGoodFrameRef = useRef<{ index: number; asset: ImageBitmap | HTMLImageElement } | null>(null);
+  const lastReportedFrameRef = useRef<number>(1);
+  const conditionReasonsRef = useRef({
+    prefersReducedMotion: false,
+    saveData: false,
+    effectiveType: "unknown",
+    slowMobileConnection: false,
+  });
+
+  useEffect(() => {
+    setSectionForceFallback(false);
+    failedIndicesRef.current.clear();
+  }, [manifest.id, manifest.pattern, manifest.mobile?.pattern]);
 
   const primaryUsesAvif = isMobile
     ? (manifest.mobile.pattern || "").includes(".avif")
@@ -272,23 +304,104 @@ export function ScrollVideoSection({
     : manifest.fallbackFrameCount;
   const shouldFallbackFromAvif = primaryUsesAvif && !avifSupported;
   const hasWebpFallback = Boolean(activeFallbackPattern);
+  const usingFallbackPattern = (shouldFallbackFromAvif || sectionForceFallback) && hasWebpFallback;
   const forcePosterFallback = shouldFallbackFromAvif && !hasWebpFallback;
   const shouldUseStillMode = reducedMotion || (isMobile && manifest.mobileMode === "still") || forcePosterFallback;
 
-  // Derive active settings based on viewport & runtime AVIF capability
+  // Derive active settings based on viewport, runtime AVIF capability, & fallback status
   const totalFrames = useMemo(() => {
-    if (shouldFallbackFromAvif && activeFallbackFrameCount) {
+    if (usingFallbackPattern && activeFallbackFrameCount) {
       return activeFallbackFrameCount;
     }
     return isMobile ? manifest.mobile.frameCount : manifest.frameCount;
-  }, [isMobile, manifest, shouldFallbackFromAvif, activeFallbackFrameCount]);
+  }, [isMobile, manifest, usingFallbackPattern, activeFallbackFrameCount]);
 
   const framePattern = useMemo(() => {
-    if (shouldFallbackFromAvif && activeFallbackPattern) {
+    if (usingFallbackPattern && activeFallbackPattern) {
       return activeFallbackPattern;
     }
     return isMobile ? manifest.mobile.pattern : manifest.pattern;
-  }, [isMobile, manifest, shouldFallbackFromAvif, activeFallbackPattern]);
+  }, [isMobile, manifest, usingFallbackPattern, activeFallbackPattern]);
+
+  const publishSectionDebug = useCallback(
+    (progressOverride?: number, frameIndexOverride?: number) => {
+      const reasons = conditionReasonsRef.current;
+      const mode: MotionMode = shouldUseStillMode
+        ? "still"
+        : lightweightNetwork
+          ? "sparse"
+          : "animated";
+      const reasonParts: string[] = [];
+      if (reasons.prefersReducedMotion) reasonParts.push("reducedMotion");
+      if (reasons.saveData) reasonParts.push("saveData");
+      if (reasons.slowMobileConnection) reasonParts.push(`effectiveType=${reasons.effectiveType} (mobile)`);
+      else if (reasons.effectiveType && reasons.effectiveType !== "4g" && reasons.effectiveType !== "unknown") {
+        reasonParts.push(
+          isMobile
+            ? `effectiveType=${reasons.effectiveType}`
+            : `effectiveType=${reasons.effectiveType} (ignored on desktop)`
+        );
+      }
+      if (isMobile && manifest.mobileMode === "still") reasonParts.push("mobileMode=still");
+      if (forcePosterFallback) reasonParts.push("forcePosterFallback (AVIF unsupported & no fallback)");
+      else if (!avifSupported && primaryUsesAvif) reasonParts.push("AVIF unsupported -> WebP fallback");
+      else if (sectionForceFallback) reasonParts.push("frame-error -> fallback pattern");
+      if (reasonParts.length === 0) reasonParts.push("ok");
+
+      const cachedEntry = globalSequenceCache.get(manifest.id);
+      updateMotionSectionDebug(manifest.id, {
+        id: manifest.id,
+        chapterNumber: manifest.chapterNumber,
+        mode,
+        reason: reasonParts.join(", "),
+        reasons: {
+          reducedMotion,
+          prefersReducedMotion: reasons.prefersReducedMotion,
+          saveData: reasons.saveData,
+          effectiveType: reasons.effectiveType,
+          slowMobileConnection: reasons.slowMobileConnection,
+          forcePosterFallback,
+          avifSupported,
+          usingFallback: usingFallbackPattern,
+          lightweightNetwork,
+          mobileMode: manifest.mobileMode,
+        },
+        isMobile,
+        pattern: framePattern,
+        totalFrames,
+        framesDecoded: cachedEntry ? cachedEntry.frames.size : 0,
+        failedFramesCount: failedRequestsCountRef.current,
+        currentFrameIndex: frameIndexOverride ?? lastReportedFrameRef.current,
+        scrollProgress: progressOverride ?? targetProgressRef.current,
+      });
+    },
+    [
+      shouldUseStillMode,
+      lightweightNetwork,
+      isMobile,
+      manifest.id,
+      manifest.chapterNumber,
+      manifest.mobileMode,
+      forcePosterFallback,
+      avifSupported,
+      primaryUsesAvif,
+      sectionForceFallback,
+      reducedMotion,
+      usingFallbackPattern,
+      framePattern,
+      totalFrames,
+    ]
+  );
+
+  useEffect(() => {
+    publishSectionDebug();
+  }, [publishSectionDebug]);
+
+  useEffect(() => {
+    return () => {
+      removeMotionSectionDebug(manifest.id);
+    };
+  }, [manifest.id]);
 
   const estimatedBytesPerFrame = useMemo(() => {
     const w = isMobile ? manifest.mobile.width || 720 : manifest.width || 1280;
@@ -314,12 +427,24 @@ export function ScrollVideoSection({
     const conn = (navigator as any)?.connection;
 
     const evaluateConditions = () => {
-      setIsMobile(mediaMobile.matches);
+      const mobile = mediaMobile.matches;
+      const prefersReduced = mediaReduced.matches;
       const saveData = conn?.saveData === true;
-      const eff = conn?.effectiveType;
-      const verySlow = eff === "slow-2g" || eff === "2g";
-      setReducedMotion(mediaReduced.matches || saveData || verySlow);
-      setLightweightNetwork(eff === "3g");
+      const eff = typeof conn?.effectiveType === "string" ? conn.effectiveType : "unknown";
+      // On DESKTOP never downgrade based on navigator.connection.effectiveType;
+      // only explicit saveData === true and prefers-reduced-motion: reduce.
+      const slowMobile = mobile && (eff === "slow-2g" || eff === "2g");
+
+      conditionReasonsRef.current = {
+        prefersReducedMotion: prefersReduced,
+        saveData,
+        effectiveType: eff,
+        slowMobileConnection: slowMobile,
+      };
+
+      setIsMobile(mobile);
+      setReducedMotion(prefersReduced || saveData || slowMobile);
+      setLightweightNetwork(mobile && eff === "3g");
     };
 
     evaluateConditions();
@@ -394,9 +519,10 @@ export function ScrollVideoSection({
     manifest.assignedTo === "home_hero"
   );
 
-  // Frame Loading Pipeline with off-main-thread decode + sliding window cache accounting
+  // Frame Loading Pipeline with off-main-thread decode + fallback switch + sliding window cache
   const loadSingleFrame = useCallback(
     async (index: number): Promise<ImageBitmap | HTMLImageElement | null> => {
+      if (failedIndicesRef.current.has(index)) return null;
       const cache = touchSequenceCache(manifest.id, estimatedBytesPerFrame, maxActiveSequences);
       if (cache.frames.has(index)) {
         return cache.frames.get(index)!;
@@ -404,29 +530,53 @@ export function ScrollVideoSection({
 
       const url = getFrameUrl(index);
       const isAvifUrl = url.includes(".avif");
-      const recordAvifFailure = () => {
-        if (!isAvifUrl) return;
-        avifFailureCountRef.current += 1;
-        if (avifFailureCountRef.current >= 2 && cachedAvifSupported !== false) {
-          cachedAvifSupported = false;
+      const handleFrameError = (isDecodeError: boolean) => {
+        failedRequestsCountRef.current += 1;
+        failedIndicesRef.current.add(index);
+
+        if (isAvifUrl && isDecodeError) {
+          avifFailureCountRef.current += 1;
+          if (avifFailureCountRef.current >= 2 && cachedAvifSupported !== false) {
+            cachedAvifSupported = false;
+            lastGoodFrameRef.current = null;
+            const staleEntry = globalSequenceCache.get(manifest.id);
+            if (staleEntry) {
+              staleEntry.frames.forEach(disposeFrameAsset);
+              staleEntry.frames.clear();
+            }
+            setAvifSupported(false);
+            publishSectionDebug();
+            return;
+          }
+        }
+
+        // Automatically try fallbackPattern if available and not yet active; otherwise hold last good frame
+        if (activeFallbackPattern && !usingFallbackPattern) {
+          lastGoodFrameRef.current = null;
+          failedIndicesRef.current.clear();
           const staleEntry = globalSequenceCache.get(manifest.id);
           if (staleEntry) {
             staleEntry.frames.forEach(disposeFrameAsset);
             staleEntry.frames.clear();
           }
-          setAvifSupported(false);
+          setSectionForceFallback(true);
         }
+        publishSectionDebug();
       };
 
       try {
         if ("createImageBitmap" in window && typeof createImageBitmap === "function") {
           const res = await fetch(url);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          if (!res.ok) {
+            handleFrameError(false);
+            return null;
+          }
           const blob = await res.blob();
           const bitmap = await createImageBitmap(blob);
           avifFailureCountRef.current = 0;
           cache.frames.set(index, bitmap);
           updateGlobalCacheByteReport();
+          publishSectionDebug();
           return bitmap;
         } else {
           return await new Promise((resolve) => {
@@ -442,24 +592,36 @@ export function ScrollVideoSection({
               avifFailureCountRef.current = 0;
               cache.frames.set(index, img);
               updateGlobalCacheByteReport();
+              publishSectionDebug();
               resolve(img);
             };
             img.onerror = () => {
-              recordAvifFailure();
+              handleFrameError(true);
               resolve(null);
             };
             img.src = url;
           });
         }
       } catch {
-        recordAvifFailure();
+        handleFrameError(true);
         return null;
       }
     },
-    [getFrameUrl, manifest.id, estimatedBytesPerFrame, maxActiveSequences]
+    [
+      getFrameUrl,
+      manifest.id,
+      estimatedBytesPerFrame,
+      maxActiveSequences,
+      activeFallbackPattern,
+      usingFallbackPattern,
+      publishSectionDebug,
+    ]
   );
 
-  // Progressive frame streaming:
+  // Clear failed indices reset hook cleanly on framePattern changes before streaming starts
+  useEffect(() => {
+    failedIndicesRef.current.clear();
+  }, [framePattern]);
   // 1. Poster loads immediately as priority LCP element
   // 2. Priority hero favors scroll start (frames 1..21 desktop / lighter on mobile),
   //    then anchors across clip, then fills near the active sliding window in scroll direction.
@@ -482,21 +644,31 @@ export function ScrollVideoSection({
       // 1. Prioritize frames ahead in scroll direction inside active sliding window
       for (let step = 0; step <= windowRadius; step++) {
         const ahead = center + dir * step;
-        if (ahead >= 1 && ahead <= totalFrames && !activeCache.frames.has(ahead)) {
+        if (
+          ahead >= 1 &&
+          ahead <= totalFrames &&
+          !activeCache.frames.has(ahead) &&
+          !failedIndicesRef.current.has(ahead)
+        ) {
           return ahead;
         }
       }
       // 2. Backfill behind inside sliding window
       for (let step = 1; step <= windowRadius; step++) {
         const behind = center - dir * step;
-        if (behind >= 1 && behind <= totalFrames && !activeCache.frames.has(behind)) {
+        if (
+          behind >= 1 &&
+          behind <= totalFrames &&
+          !activeCache.frames.has(behind) &&
+          !failedIndicesRef.current.has(behind)
+        ) {
           return behind;
         }
       }
       // 3. Keyframe anchors across sequence for fast scrub responsiveness
       const anchorStep = Math.max(8, Math.floor(totalFrames / 8));
       for (let idx = 1; idx <= totalFrames; idx += anchorStep) {
-        if (!activeCache.frames.has(idx)) return idx;
+        if (!activeCache.frames.has(idx) && !failedIndicesRef.current.has(idx)) return idx;
       }
       return null;
     };
@@ -693,7 +865,15 @@ export function ScrollVideoSection({
     };
 
     const scheduleFrameFetch = (idx: number) => {
-      if (idx < 1 || idx > totalFrames || inFlightFetches.has(idx) || inFlightFetches.size >= 4) return;
+      if (
+        idx < 1 ||
+        idx > totalFrames ||
+        inFlightFetches.has(idx) ||
+        inFlightFetches.size >= 4 ||
+        failedIndicesRef.current.has(idx)
+      ) {
+        return;
+      }
       inFlightFetches.add(idx);
       loadSingleFrame(idx).then((loaded) => {
         inFlightFetches.delete(idx);
@@ -927,20 +1107,40 @@ export function ScrollVideoSection({
         }
         if (Math.abs(frameAIdx - lastPrunedCenter) >= 3) {
           lastPrunedCenter = frameAIdx;
-          pruneSlidingWindow(manifest.id, frameAIdx, windowRadius, totalFrames);
+          pruneSlidingWindow(
+            manifest.id,
+            frameAIdx,
+            windowRadius,
+            totalFrames,
+            lastGoodFrameRef.current?.index
+          );
         }
 
-        if (frameA) {
+        const resolvedFrameA =
+          frameA || (hasDrawnOnce ? lastGoodFrameRef.current?.asset ?? null : null);
+        const resolvedIdx = frameA
+          ? frameAIdx
+          : lastGoodFrameRef.current?.index ?? frameAIdx;
+
+        if (resolvedFrameA) {
+          if (frameA) {
+            lastGoodFrameRef.current = { index: frameAIdx, asset: frameA };
+          }
           const quantizedAlpha = frameB ? Math.round(alpha * 24) : 0;
-          const nextKey = `${frameAIdx}:${frameB ? frameBIdx : 0}:${quantizedAlpha}:${canvas.width}x${canvas.height}`;
+          const nextKey = `${resolvedIdx}:${frameB ? frameBIdx : 0}:${quantizedAlpha}:${canvas.width}x${canvas.height}`;
           if (!hasDrawnOnce || forceRedraw || nextKey !== lastDrawnFrameKey) {
-            drawBlendedFrames(frameA, frameB, alpha);
+            drawBlendedFrames(resolvedFrameA, frameB, alpha);
             lastDrawnFrameKey = nextKey;
             hasDrawnOnce = true;
             forceRedraw = false;
+            lastReportedFrameRef.current = frameAIdx;
             const log = ((window as any).__terazDebugFrameLog ||= []);
             if (log.length > 600) log.shift();
             log.push({ scrollY: lastLoggedScrollY, frameIdx: frameAIdx });
+            publishSectionDebug(syncedProgress, frameAIdx);
+          } else if (needsDomSync) {
+            lastReportedFrameRef.current = frameAIdx;
+            publishSectionDebug(syncedProgress, frameAIdx);
           }
           // Preserve priority hero poster as stable LCP candidate until the user scrolls past 0.2%
           const readyToHidePoster = !priority || syncedProgress > 0.002;
@@ -948,6 +1148,9 @@ export function ScrollVideoSection({
             posterDismissed = true;
             setPosterHidden(true);
           }
+        } else if (needsDomSync) {
+          lastReportedFrameRef.current = frameAIdx;
+          publishSectionDebug(syncedProgress, frameAIdx);
         }
       },
     });
@@ -969,6 +1172,7 @@ export function ScrollVideoSection({
     loadSingleFrame,
     estimatedBytesPerFrame,
     maxActiveSequences,
+    publishSectionDebug,
   ]);
 
   // Reduced motion / Save-Data / Poster-only fallback layout
@@ -1043,187 +1247,177 @@ export function ScrollVideoSection({
       aria-label={localize(manifest.title)}
     >
       <div className="sticky top-0 w-full h-screen overflow-hidden bg-espresso">
-      {/* 1. Hardware Accelerated Pinned Canvas */}
-      <canvas
-        ref={canvasRef}
-        aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover z-0 block pointer-events-none"
-      />
-
-      {/* 2. Priority Poster Image (Prevents any flash of unpainted canvas and serves LCP cleanly inside <100% viewport bounds) */}
-      <div
-        className={`absolute inset-x-0 ${priority ? "inset-y-[1px]" : "inset-y-0"} z-10 transition-opacity duration-700 pointer-events-none ${
-          posterHidden ? "opacity-0 invisible" : "opacity-100 visible"
-        }`}
-      >
-        <Image
-          src={manifest.poster}
-          alt={localize(manifest.title)}
-          fill
-          priority={priority}
-          fetchPriority={priority ? "high" : undefined}
-          unoptimized={true}
-          className="object-cover"
-          sizes="100vw"
+        {/* 1. Hardware Accelerated Pinned Canvas */}
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover z-0 block pointer-events-none"
         />
-      </div>
 
-      {/* 3. Luxury Espresso Vignette & Gradient Scrim */}
-      <div className="absolute inset-0 z-20 pointer-events-none bg-gradient-to-t from-espresso/90 via-espresso/30 to-espresso/65" />
-      <div className="absolute inset-0 z-20 pointer-events-none bg-radial-vignette opacity-60" />
-
-      {/* 4. Architectural Chapter HUD & Progress Bar */}
-      <div className="absolute top-20 sm:top-24 md:top-28 inset-x-0 z-30 px-3 sm:px-6 md:px-12 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        {manifest.chapterNumber && (
-          <div
-            className={`inline-flex items-center gap-2 max-w-[62vw] sm:max-w-none px-3 sm:px-3.5 py-1.5 rounded-full bg-espresso/90 md:backdrop-blur-[4px] border border-gold-light/35 text-gold-light text-xs font-bold shadow-lg ${
-              !isRtl ? "tracking-wider uppercase" : ""
+        {/* 2. Priority Poster Image (Prevents any flash of unpainted canvas and serves LCP cleanly inside <100% viewport bounds) */}
+        <div
+          className={`absolute inset-x-0 ${priority ? "inset-y-[1px]" : "inset-y-0"} z-10 transition-opacity duration-700 pointer-events-none ${posterHidden ? "opacity-0 invisible" : "opacity-100 visible"
             }`}
-          >
-            <Sparkles className="w-3 h-3 text-gold-light shrink-0" />
-            <span className="shrink-0">{isRtl ? `فصل ${manifest.chapterNumber}` : `CH ${manifest.chapterNumber}`}</span>
-            <span className="text-gold-light/40 shrink-0">•</span>
-            <span className="text-cream/95 font-medium truncate">{localize(manifest.title)}</span>
-          </div>
-        )}
-
-        {/* Minimalist Gold Scrollytelling Progress Hairline */}
-        <div className="flex items-center gap-2.5 sm:gap-3 px-2.5 sm:px-3 py-1.5 rounded-full bg-espresso/90 md:backdrop-blur-[4px] border border-gold-light/25 shadow-md shrink-0">
-          <div className="w-14 sm:w-20 md:w-32 h-[2px] bg-cream/20 rounded-full overflow-hidden">
-            <div
-              ref={progressBarRef}
-              className={`w-full h-full bg-gradient-to-r from-gold-accent to-gold-light rounded-full ${
-                isRtl ? "origin-right" : "origin-left"
-              }`}
-              style={{ transform: "scaleX(0)" }}
-            />
-          </div>
-          <span ref={progressTextRef} className="text-[11px] font-mono text-gold-light font-bold">
-            00%
-          </span>
+        >
+          <Image
+            src={manifest.poster}
+            alt={localize(manifest.title)}
+            fill
+            priority={priority}
+            fetchPriority={priority ? "high" : undefined}
+            unoptimized={true}
+            className="object-cover"
+            sizes="100vw"
+          />
         </div>
-      </div>
 
-      {/* 5. Progress-Synced Text Overlays (Hold-Static, Zero Overlap) */}
-      <div className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-center pt-28 pb-28 sm:pt-28 sm:pb-24 px-4 sm:px-6 md:px-16 lg:px-24">
-        {manifest.overlays.map((overlay, idx) => {
-          const { opacity, translateYOffset, active } = computeOverlayVisualState(
-            0,
-            overlay.progressStart,
-            overlay.progressEnd,
-            idx === 0 && overlay.progressStart <= 0.02
-          );
+        {/* 3. Luxury Espresso Vignette & Gradient Scrim */}
+        <div className="absolute inset-0 z-20 pointer-events-none bg-gradient-to-t from-espresso/90 via-espresso/30 to-espresso/65" />
+        <div className="absolute inset-0 z-20 pointer-events-none bg-radial-vignette opacity-60" />
 
-          // Position styles
-          const positionClass =
-            overlay.position === "center"
-              ? "items-center text-center max-w-3xl mx-auto"
-              : overlay.position === "center-right"
-              ? isRtl
-                ? "items-start text-start max-w-xl ms-0 me-auto"
-                : "items-start text-start max-w-xl me-0 ms-auto"
-              : overlay.position === "center-left"
-              ? isRtl
-                ? "items-start text-start max-w-xl me-0 ms-auto"
-                : "items-start text-start max-w-xl ms-0 me-auto"
-              : "items-center text-center max-w-2xl mx-auto";
-
-          return (
+        {/* 4. Architectural Chapter HUD & Progress Bar */}
+        <div className="absolute top-20 sm:top-24 md:top-28 inset-x-0 z-30 px-3 sm:px-6 md:px-12 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          {manifest.chapterNumber && (
             <div
-              key={overlay.id}
-              ref={(el) => {
-                overlayRefs.current[idx] = el;
-              }}
-              aria-hidden={!active}
-              style={{
-                opacity,
-                transform: `translate3d(0, calc(-50% + ${translateYOffset}px), 0)`,
-                visibility: opacity > 0.01 ? "visible" : "hidden",
-              }}
-              className={`absolute inset-x-4 sm:inset-x-6 md:inset-x-16 lg:inset-x-24 top-[48%] sm:top-1/2 flex flex-col ${positionClass} ${
-                active ? "pointer-events-auto" : "pointer-events-none"
-              }`}
-            >
-              <div
-                className={`bg-espresso/88 md:bg-espresso/82 md:backdrop-blur-[4px] border border-gold-light/25 rounded-3xl px-5 py-5 sm:px-9 sm:py-8 shadow-2xl max-w-full flex flex-col gap-3.5 ${
-                  overlay.position === "center" || !overlay.position
-                    ? "items-center text-center"
-                    : "items-start text-start"
+              className={`inline-flex items-center gap-2 max-w-[62vw] sm:max-w-none px-3 sm:px-3.5 py-1.5 rounded-full bg-espresso/90 md:backdrop-blur-[4px] border border-gold-light/35 text-gold-light text-xs font-bold shadow-lg ${!isRtl ? "tracking-wider uppercase" : ""
                 }`}
-              >
-                {overlay.badge && (
-                  <div
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-light/15 border border-gold-light/40 text-gold-light text-xs font-semibold shadow-sm ${
-                      isRtl ? "font-accent text-sm" : "uppercase tracking-wider"
-                    }`}
-                  >
-                    <Sparkles className="w-3 h-3 shrink-0" />
-                    <span>{localize(overlay.badge)}</span>
-                  </div>
-                )}
-
-                {priority && idx === 0 ? (
-                  <h1
-                    className={`hero-display-h1 font-serif font-bold text-cream drop-shadow-md ${
-                      isRtl ? "!leading-[1.35]" : "!leading-[1.15]"
-                    }`}
-                  >
-                    {localize(overlay.headline)}
-                  </h1>
-                ) : (
-                  <h2
-                    className={`text-[clamp(1.65rem,3.8vw,3.25rem)] font-serif font-bold text-cream drop-shadow-md ${
-                      isRtl ? "leading-[1.35]" : "leading-[1.15]"
-                    }`}
-                  >
-                    {localize(overlay.headline)}
-                  </h2>
-                )}
-
-                {overlay.description && (
-                  <p
-                    className={`prose-measure text-sm sm:text-base md:text-lg text-cream/90 font-sans ${
-                      isRtl ? "leading-[1.8]" : "leading-[1.65]"
-                    }`}
-                  >
-                    {localize(overlay.description)}
-                  </p>
-                )}
-
-                {overlay.ctaText && overlay.ctaLink && (
-                  <div className="pt-1">
-                    <Link
-                      href={overlay.ctaLink}
-                      className="inline-flex items-center gap-3 px-7 py-3.5 sm:px-8 sm:py-4 rounded-full bg-gold-light hover:bg-cream text-espresso font-bold text-sm md:text-base shadow-xl hover:shadow-gold/20 hover:scale-105 transition-all duration-300 pointer-events-auto"
-                    >
-                      <span>{localize(overlay.ctaText)}</span>
-                      {isRtl ? <ArrowLeft className="w-4 h-4 shrink-0" /> : <ArrowRight className="w-4 h-4 shrink-0" />}
-                    </Link>
-                  </div>
-                )}
-              </div>
+            >
+              <Sparkles className="w-3 h-3 text-gold-light shrink-0" />
+              <span className="shrink-0">{isRtl ? `فصل ${manifest.chapterNumber}` : `CH ${manifest.chapterNumber}`}</span>
+              <span className="text-gold-light/40 shrink-0">•</span>
+              <span className="text-cream/95 font-medium truncate">{localize(manifest.title)}</span>
             </div>
-          );
-        })}
-      </div>
+          )}
 
-      {/* 6. Subtle Scroll-Down Cue (Opposite FloatingActions on mobile/tablet, centered on desktop) */}
-      <div
-        ref={scrollCueRef}
-        style={{ opacity: 0.95 }}
-        className={`absolute bottom-5 sm:bottom-6 z-30 flex flex-col transition-opacity duration-500 pointer-events-none ${
-          isRtl
-            ? "right-3 sm:right-6 items-end xl:inset-x-0 xl:items-center"
-            : "left-3 sm:left-6 items-start xl:inset-x-0 xl:items-center"
-        }`}
-      >
-        <div className="inline-flex flex-col items-center gap-0.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-espresso/90 md:backdrop-blur-[4px] border border-gold-light/25 text-gold-light shadow-lg">
-          <span className={`text-[10px] sm:text-[11px] font-medium ${!isRtl ? "tracking-widest uppercase" : ""}`}>
-            {isRtl ? "مرر للاستكشاف" : "Scroll to Explore"}
-          </span>
-          <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gold-light animate-bounce" />
+          {/* Minimalist Gold Scrollytelling Progress Hairline */}
+          <div className="flex items-center gap-2.5 sm:gap-3 px-2.5 sm:px-3 py-1.5 rounded-full bg-espresso/90 md:backdrop-blur-[4px] border border-gold-light/25 shadow-md shrink-0">
+            <div className="w-14 sm:w-20 md:w-32 h-[2px] bg-cream/20 rounded-full overflow-hidden">
+              <div
+                ref={progressBarRef}
+                className={`w-full h-full bg-gradient-to-r from-gold-accent to-gold-light rounded-full ${isRtl ? "origin-right" : "origin-left"
+                  }`}
+                style={{ transform: "scaleX(0)" }}
+              />
+            </div>
+            <span ref={progressTextRef} className="text-[11px] font-mono text-gold-light font-bold">
+              00%
+            </span>
+          </div>
         </div>
-      </div>
+
+        {/* 5. Progress-Synced Text Overlays (Hold-Static, Zero Overlap) */}
+        <div className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-center pt-28 pb-28 sm:pt-28 sm:pb-24 px-4 sm:px-6 md:px-16 lg:px-24">
+          {manifest.overlays.map((overlay, idx) => {
+            const { opacity, translateYOffset, active } = computeOverlayVisualState(
+              0,
+              overlay.progressStart,
+              overlay.progressEnd,
+              idx === 0 && overlay.progressStart <= 0.02
+            );
+
+            // Position styles
+            const positionClass =
+              overlay.position === "center"
+                ? "items-center text-center max-w-3xl mx-auto"
+                : overlay.position === "center-right"
+                  ? isRtl
+                    ? "items-start text-start max-w-xl ms-0 me-auto"
+                    : "items-start text-start max-w-xl me-0 ms-auto"
+                  : overlay.position === "center-left"
+                    ? isRtl
+                      ? "items-start text-start max-w-xl me-0 ms-auto"
+                      : "items-start text-start max-w-xl ms-0 me-auto"
+                    : "items-center text-center max-w-2xl mx-auto";
+
+            return (
+              <div
+                key={overlay.id}
+                ref={(el) => {
+                  overlayRefs.current[idx] = el;
+                }}
+                aria-hidden={!active}
+                style={{
+                  opacity,
+                  transform: `translate3d(0, calc(-50% + ${translateYOffset}px), 0)`,
+                  visibility: opacity > 0.01 ? "visible" : "hidden",
+                }}
+                className={`absolute inset-x-4 sm:inset-x-6 md:inset-x-16 lg:inset-x-24 top-[48%] sm:top-1/2 flex flex-col ${positionClass} ${active ? "pointer-events-auto" : "pointer-events-none"
+                  }`}
+              >
+                <div
+                  className={`bg-espresso/88 md:bg-espresso/82 md:backdrop-blur-[4px] border border-gold-light/25 rounded-3xl px-5 py-5 sm:px-9 sm:py-8 shadow-2xl max-w-full flex flex-col gap-3.5 ${overlay.position === "center" || !overlay.position
+                      ? "items-center text-center"
+                      : "items-start text-start"
+                    }`}
+                >
+                  {overlay.badge && (
+                    <div
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gold-light/15 border border-gold-light/40 text-gold-light text-xs font-semibold shadow-sm ${isRtl ? "font-accent text-sm" : "uppercase tracking-wider"
+                        }`}
+                    >
+                      <Sparkles className="w-3 h-3 shrink-0" />
+                      <span>{localize(overlay.badge)}</span>
+                    </div>
+                  )}
+
+                  {priority && idx === 0 ? (
+                    <h1
+                      className={`hero-display-h1 font-serif font-bold text-cream drop-shadow-md ${isRtl ? "!leading-[1.35]" : "!leading-[1.15]"
+                        }`}
+                    >
+                      {localize(overlay.headline)}
+                    </h1>
+                  ) : (
+                    <h2
+                      className={`text-[clamp(1.65rem,3.8vw,3.25rem)] font-serif font-bold text-cream drop-shadow-md ${isRtl ? "leading-[1.35]" : "leading-[1.15]"
+                        }`}
+                    >
+                      {localize(overlay.headline)}
+                    </h2>
+                  )}
+
+                  {overlay.description && (
+                    <p
+                      className={`prose-measure text-sm sm:text-base md:text-lg text-cream/90 font-sans ${isRtl ? "leading-[1.8]" : "leading-[1.65]"
+                        }`}
+                    >
+                      {localize(overlay.description)}
+                    </p>
+                  )}
+
+                  {overlay.ctaText && overlay.ctaLink && (
+                    <div className="pt-1">
+                      <Link
+                        href={overlay.ctaLink}
+                        className="inline-flex items-center gap-3 px-7 py-3.5 sm:px-8 sm:py-4 rounded-full bg-gold-light hover:bg-cream text-espresso font-bold text-sm md:text-base shadow-xl hover:shadow-gold/20 hover:scale-105 transition-all duration-300 pointer-events-auto"
+                      >
+                        <span>{localize(overlay.ctaText)}</span>
+                        {isRtl ? <ArrowLeft className="w-4 h-4 shrink-0" /> : <ArrowRight className="w-4 h-4 shrink-0" />}
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 6. Subtle Scroll-Down Cue (Opposite FloatingActions on mobile/tablet, centered on desktop) */}
+        <div
+          ref={scrollCueRef}
+          style={{ opacity: 0.95 }}
+          className={`absolute bottom-5 sm:bottom-6 z-30 flex flex-col transition-opacity duration-500 pointer-events-none ${isRtl
+              ? "right-3 sm:right-6 items-end xl:inset-x-0 xl:items-center"
+              : "left-3 sm:left-6 items-start xl:inset-x-0 xl:items-center"
+            }`}
+        >
+          <div className="inline-flex flex-col items-center gap-0.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-espresso/90 md:backdrop-blur-[4px] border border-gold-light/25 text-gold-light shadow-lg">
+            <span className={`text-[10px] sm:text-[11px] font-medium ${!isRtl ? "tracking-widest uppercase" : ""}`}>
+              {isRtl ? "مرر للاستكشاف" : "Scroll to Explore"}
+            </span>
+            <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gold-light animate-bounce" />
+          </div>
+        </div>
       </div>
     </div>
   );

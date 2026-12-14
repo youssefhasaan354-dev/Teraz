@@ -4,6 +4,7 @@ import React, { useEffect, useState, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import Image from "next/image";
+import { scheduleScrollTriggerRefresh } from "@/lib/motion-ticker";
 
 export function PageTransition() {
   const pathname = usePathname();
@@ -18,18 +19,13 @@ export function PageTransition() {
     }
     if (shouldReduceMotion) return;
 
-    // Trigger transition curtain on route change
+    // Trigger transition curtain on route change (SmoothScrollProvider handles scroll-to-top)
     setIsTransitioning(true);
-
-    // Scroll to top and refresh ScrollTrigger
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
 
     const timer = setTimeout(() => {
       setIsTransitioning(false);
-      // Trigger GSAP ScrollTrigger recalculations after layout shifts
-      if (typeof window !== "undefined" && (window as any).ScrollTrigger) {
-        (window as any).ScrollTrigger.refresh();
-      }
+      // Debounced GSAP ScrollTrigger recalculations after layout shifts
+      scheduleScrollTriggerRefresh(120);
     }, 550);
 
     return () => clearTimeout(timer);
