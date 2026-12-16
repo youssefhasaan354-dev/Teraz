@@ -536,7 +536,7 @@ export function ScrollVideoSection({
 
         if (isAvifUrl && isDecodeError) {
           avifFailureCountRef.current += 1;
-          if (avifFailureCountRef.current >= 2 && cachedAvifSupported !== false) {
+          if (avifFailureCountRef.current >= 5 && cachedAvifSupported !== false) {
             cachedAvifSupported = false;
             lastGoodFrameRef.current = null;
             const staleEntry = globalSequenceCache.get(manifest.id);
@@ -551,7 +551,8 @@ export function ScrollVideoSection({
         }
 
         // Automatically try fallbackPattern if available and not yet active; otherwise hold last good frame
-        if (activeFallbackPattern && !usingFallbackPattern) {
+        // A few isolated bad frames just hold the last good frame; only a real pattern of failures downgrades the whole section.
+        if (activeFallbackPattern && !usingFallbackPattern && failedIndicesRef.current.size >= 6) {
           lastGoodFrameRef.current = null;
           failedIndicesRef.current.clear();
           const staleEntry = globalSequenceCache.get(manifest.id);
