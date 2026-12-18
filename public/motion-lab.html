@@ -100,6 +100,8 @@
     L.push("");
     L.push("[smoothness]  avg fps: "+fps.toFixed(1)+"   p50: "+q(deltas,.5).toFixed(1)+"ms   p95: "+q(deltas,.95).toFixed(1)+"ms   p99: "+q(deltas,.99).toFixed(1)+"ms   max: "+Math.max(0,...deltas).toFixed(0)+"ms");
     L.push("frames >25ms: "+deltas.filter(x=>x>25).length+"   >50ms: "+deltas.filter(x=>x>50).length+"   >100ms: "+deltas.filter(x=>x>100).length+"   of "+deltas.length);
+    const mm=w.__motionMiss||{ticks:0,misses:0,holdSum:0,maxHold:0};
+    L.push("[frame accuracy]  drawn ticks: "+mm.ticks+"   late frames (showed older frame): "+mm.misses+" ("+(mm.ticks?(mm.misses/mm.ticks*100).toFixed(1):"0")+"%)   avg lag: "+(mm.misses?(mm.holdSum/mm.misses).toFixed(1):"0")+" frames   worst lag: "+mm.maxHold+" frames");
     L.push("lenis: "+(dbg.lenisInitialized?"on":"off")+"   scrollTriggers: "+dbg.scrollTriggerCount+"   reducedMotion: "+dbg.isReducedMotion);
     L.push("");
     L.push("[sequences]");

@@ -89,6 +89,11 @@ const nextConfig = {
           : baseSecurityHeaders,
       },
       {
+        // Scroll-sequence frames: cache hard so repeat visits don't revalidate hundreds of files.
+        source: "/sequences/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
+      {
         source: "/admin/:path*",
         headers: [
           ...baseSecurityHeaders,

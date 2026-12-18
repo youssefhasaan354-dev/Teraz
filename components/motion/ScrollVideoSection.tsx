@@ -124,6 +124,34 @@ function touchSequenceCache(
 }
 
 /**
+ * Compressed-frame cache: raw AVIF/WebP bytes are small (~20-50 KB) so we keep them for the
+ * whole sequence while only a small window of decoded bitmaps lives in RAM. Decoding from a
+ * cached Blob is local and fast, so scrolling never waits on the network once bytes are in.
+ */
+const frameBlobCache = new Map<string, Blob>();
+const frameBlobInflight = new Map<string, Promise<Blob | null>>();
+
+function fetchFrameBlob(url: string): Promise<Blob | null> {
+  const cached = frameBlobCache.get(url);
+  if (cached) return Promise.resolve(cached);
+  let pending = frameBlobInflight.get(url);
+  if (!pending) {
+    pending = fetch(url)
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        frameBlobCache.set(url, blob);
+        return blob;
+      })
+      .finally(() => {
+        frameBlobInflight.delete(url);
+      });
+    frameBlobInflight.set(url, pending);
+  }
+  return pending;
+}
+
+/**
  * Evicts decoded frames far from the active index to keep RAM bounded while
  * always preserving keyframes (frame 1 and coarse anchors) for instant scroll jumps.
  */
@@ -567,12 +595,11 @@ export function ScrollVideoSection({
 
       try {
         if ("createImageBitmap" in window && typeof createImageBitmap === "function") {
-          const res = await fetch(url);
-          if (!res.ok) {
+          const blob = await fetchFrameBlob(url);
+          if (!blob) {
             handleFrameError(false);
             return null;
           }
-          const blob = await res.blob();
           const bitmap = await createImageBitmap(blob);
           avifFailureCountRef.current = 0;
           cache.frames.set(index, bitmap);
@@ -762,6 +789,55 @@ export function ScrollVideoSection({
     maxActiveSequences,
   ]);
 
+  // Byte prefetcher: pull the compressed bytes of the whole sequence (nearest-ahead first) so that
+  // decoding during scroll never waits on the network.
+  useEffect(() => {
+    if (!inProximity || !idleReady || shouldUseStillMode || lightweightNetwork) return;
+    let cancelled = false;
+    let active = 0;
+    const concurrency = isMobile ? 4 : 6;
+    const attempted = new Set<number>();
+
+    const pickNext = (): number | null => {
+      const center = activeCenterRef.current || 1;
+      const dir = scrollDirRef.current >= 0 ? 1 : -1;
+      for (let step = 0; step < totalFrames; step++) {
+        const ahead = center + dir * step;
+        if (ahead >= 1 && ahead <= totalFrames && !attempted.has(ahead) && !frameBlobCache.has(getFrameUrl(ahead))) {
+          return ahead;
+        }
+      }
+      for (let step = 1; step < totalFrames; step++) {
+        const behind = center - dir * step;
+        if (behind >= 1 && behind <= totalFrames && !attempted.has(behind) && !frameBlobCache.has(getFrameUrl(behind))) {
+          return behind;
+        }
+      }
+      return null;
+    };
+
+    const pump = () => {
+      while (!cancelled && active < concurrency) {
+        const idx = pickNext();
+        if (idx === null) return;
+        attempted.add(idx);
+        active += 1;
+        fetchFrameBlob(getFrameUrl(idx))
+          .catch(() => null)
+          .finally(() => {
+            active -= 1;
+            if (!cancelled) pump();
+          });
+      }
+    };
+
+    const timer = window.setTimeout(pump, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [inProximity, idleReady, shouldUseStillMode, lightweightNetwork, isMobile, totalFrames, getFrameUrl]);
+
   // Effect 1: Deferred ScrollTrigger progress/snap observer paired with native CSS sticky wrapper
   // (Zero startup long task during hydration, zero pin-spacer DOM mutations)
   useEffect(() => {
@@ -870,7 +946,7 @@ export function ScrollVideoSection({
         idx < 1 ||
         idx > totalFrames ||
         inFlightFetches.has(idx) ||
-        inFlightFetches.size >= 4 ||
+        inFlightFetches.size >= 6 ||
         failedIndicesRef.current.has(idx)
       ) {
         return;
@@ -1100,7 +1176,7 @@ export function ScrollVideoSection({
 
         // Direction-aware lookahead prefetch + bounded sliding-window memory eviction
         const dir = scrollDirRef.current >= 0 ? 1 : -1;
-        for (let look = 1; look <= 3; look++) {
+        for (let look = 1; look <= Math.max(3, windowRadius - 1); look++) {
           const targetPrefetch = frameAIdx + dir * look;
           if (targetPrefetch >= 1 && targetPrefetch <= totalFrames && !cache.frames.has(targetPrefetch)) {
             scheduleFrameFetch(targetPrefetch);
@@ -1115,6 +1191,24 @@ export function ScrollVideoSection({
             totalFrames,
             lastGoodFrameRef.current?.index
           );
+        }
+
+        const sectionRect =
+          hasDrawnOnce && (window as unknown as { __motionDebug?: { enabled?: boolean } }).__motionDebug?.enabled
+            ? containerRef.current?.getBoundingClientRect()
+            : null;
+        if (sectionRect && sectionRect.top < window.innerHeight * 0.5 && sectionRect.bottom > window.innerHeight * 0.5) {
+          const w = window as unknown as {
+            __motionMiss?: { ticks: number; misses: number; holdSum: number; maxHold: number };
+          };
+          const m = (w.__motionMiss ||= { ticks: 0, misses: 0, holdSum: 0, maxHold: 0 });
+          m.ticks += 1;
+          if (!hasExactA) {
+            m.misses += 1;
+            const hold = Math.abs(frameAIdx - (lastGoodFrameRef.current?.index ?? frameAIdx));
+            m.holdSum += hold;
+            if (hold > m.maxHold) m.maxHold = hold;
+          }
         }
 
         const resolvedFrameA =
