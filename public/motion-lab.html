@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Teraz Motion Lab</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;background:#14100c;color:#eadfcf;font:14px/1.6 system-ui,Segoe UI,Tahoma,sans-serif}
+  header{padding:14px 18px;border-bottom:1px solid #3a2f22;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  h1{font-size:16px;margin:0 8px 0 0;color:#e8c27a}
+  button,select{background:#2a2118;color:#eadfcf;border:1px solid #5a4630;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+  button.primary{background:#b88a3c;color:#14100c;border-color:#b88a3c;font-weight:700}
+  button:disabled{opacity:.5;cursor:wait}
+  main{display:grid;grid-template-columns:minmax(0,auto) minmax(320px,1fr);gap:16px;padding:16px;align-items:start}
+  @media(max-width:1100px){main{grid-template-columns:1fr}}
+  .frame-wrap{background:#000;border:1px solid #3a2f22;border-radius:10px;overflow:hidden;width:max-content;max-width:100%}
+  iframe{display:block;border:0;background:#fff}
+  #out{background:#0d0a07;border:1px solid #3a2f22;border-radius:10px;padding:12px;white-space:pre-wrap;direction:ltr;text-align:left;font:12px/1.5 ui-monospace,Consolas,monospace;min-height:320px;max-height:78vh;overflow:auto}
+  .hint{color:#a8977f;font-size:12px;padding:0 18px}
+  .ok{color:#7fd69a}.bad{color:#ff8a7a}
+</style>
+</head>
+<body>
+<header>
+  <h1>Teraz Motion Lab</h1>
+  <select id="dev">
+    <option value="1440x900">Desktop 1440x900</option>
+    <option value="1920x1080">Desktop 1920x1080</option>
+    <option value="393x852">Phone 393x852</option>
+  </select>
+  <select id="speed">
+    <option value="900">Scroll: normal (900px/s)</option>
+    <option value="400">Scroll: slow (400px/s)</option>
+    <option value="2200">Scroll: fast (2200px/s)</option>
+  </select>
+  <select id="path"><option value="/">/ (home)</option></select>
+  <button id="run" class="primary">ابدأ الاختبار الأوتوماتيك</button>
+  <button id="copy">انسخ التقرير</button>
+</header>
+<div class="hint">اقفل أي DevTools وأي تابات تانية قبل ما تبدأ، وسيب الصفحة مفتوحة لحد ما التقرير يظهر. بعدها اضغط "انسخ التقرير" وابعته.</div>
+<main>
+  <div class="frame-wrap"><iframe id="site" title="site" width="1440" height="900"></iframe></div>
+  <pre id="out">جاهز. اضغط "ابدأ الاختبار الأوتوماتيك".</pre>
+</main>
+<script>
+(function(){
+  const $=id=>document.getElementById(id), out=$("out"), site=$("site");
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const q=(a,p)=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*s.length))]};
+  const qs=new URLSearchParams(location.search);
+  if(qs.get("dev")) $("dev").value=qs.get("dev");
+  if(qs.get("speed")) $("speed").value=qs.get("speed");
+  function setSize(){const [w,h]=$("dev").value.split("x").map(Number);site.width=w;site.height=h;}
+  $("dev").onchange=setSize; setSize();
+  $("copy").onclick=async()=>{try{await navigator.clipboard.writeText(out.textContent);$("copy").textContent="اتنسخ ✓";setTimeout(()=>$("copy").textContent="انسخ التقرير",1500)}catch(e){const r=document.createRange();r.selectNodeContents(out);getSelection().removeAllRanges();getSelection().addRange(r);}};
+
+  async function run(){
+    $("run").disabled=true; out.textContent="بيحمّل الموقع...";
+    const path=$("path").value, speed=Number($("speed").value);
+    const errors=[];
+    await new Promise(res=>{site.onload=res; site.src=path+(path.includes("?")?"&":"?")+"motiondebug=1&lab="+Date.now();});
+    const w=site.contentWindow, d=w.document;
+    w.addEventListener("error",e=>errors.push("error: "+e.message));
+    w.addEventListener("unhandledrejection",e=>errors.push("rejection: "+(e.reason&&e.reason.message||e.reason)));
+    out.textContent="الموقع اتحمّل. بستنى الفريمات الأولى (4 ثواني)...";
+    await sleep(4000);
+    const doc=d.scrollingElement||d.documentElement;
+    const total=Math.max(0,doc.scrollHeight-w.innerHeight);
+    const deltas=[]; let last=0, y=0, lastT=0, done=false;
+    const t0=performance.now();
+    await new Promise(resolve=>{
+      function tick(t){
+        if(last){deltas.push(t-last);}
+        const dt=lastT?(t-lastT)/1000:0; lastT=t; last=t;
+        y=Math.min(total,y+speed*Math.min(dt,0.05));
+        w.scrollTo(0,y);
+        const pct=total?Math.round(y/total*100):100;
+        if(((t|0)%250)<17) out.textContent="بيسكرول... "+pct+"%";
+        if(y>=total){resolve();return}
+        w.requestAnimationFrame(tick);
+      }
+      w.requestAnimationFrame(tick);
+    });
+    await sleep(1500);
+    const dbg=w.__motionDebug||{};
+    const res=w.performance.getEntriesByType("resource").filter(e=>/\/sequences\//.test(e.name));
+    const bad=res.filter(e=>e.responseStatus&&e.responseStatus>=400);
+    const noBody=res.filter(e=>e.transferSize===0&&e.decodedBodySize===0&&!(e.responseStatus&&e.responseStatus>=400));
+    const kb=res.reduce((s,e)=>s+(e.encodedBodySize||0),0)/1024;
+    const dur=(performance.now()-t0)/1000;
+    const fps=deltas.length/(deltas.reduce((a,b)=>a+b,0)/1000);
+    const L=[];
+    L.push("=== TERAZ MOTION LAB REPORT ===");
+    L.push("url: "+w.location.href);
+    L.push("viewport: "+w.innerWidth+"x"+w.innerHeight+" dpr="+w.devicePixelRatio+"  ua: "+navigator.userAgent.replace(/\s+/g," ").slice(0,110));
+    L.push("page height: "+doc.scrollHeight+"px   scroll speed: "+speed+"px/s   duration: "+dur.toFixed(1)+"s");
+    L.push("");
+    L.push("[smoothness]  avg fps: "+fps.toFixed(1)+"   p50: "+q(deltas,.5).toFixed(1)+"ms   p95: "+q(deltas,.95).toFixed(1)+"ms   p99: "+q(deltas,.99).toFixed(1)+"ms   max: "+Math.max(0,...deltas).toFixed(0)+"ms");
+    L.push("frames >25ms: "+deltas.filter(x=>x>25).length+"   >50ms: "+deltas.filter(x=>x>50).length+"   >100ms: "+deltas.filter(x=>x>100).length+"   of "+deltas.length);
+    L.push("lenis: "+(dbg.lenisInitialized?"on":"off")+"   scrollTriggers: "+dbg.scrollTriggerCount+"   reducedMotion: "+dbg.isReducedMotion);
+    L.push("");
+    L.push("[sequences]");
+    const secs=Object.values(dbg.sections||{}).sort((a,b)=>String(a.chapterNumber||a.id).localeCompare(String(b.chapterNumber||b.id)));
+    if(!secs.length) L.push("(no sections reported - is ?motiondebug=1 active?)");
+    secs.forEach(s=>{
+      const good=s.mode==="animated"&&/\.avif/.test(s.pattern||"")&&!s.failedFramesCount;
+      L.push((good?"OK  ":"WARN")+" "+s.id+"  mode="+s.mode+"  decoded="+s.framesDecoded+"/"+s.totalFrames+"  failed="+s.failedFramesCount+"  reason="+s.reason);
+      L.push("     pattern="+s.pattern);
+    });
+    L.push("");
+    L.push("[network /sequences]  requests: "+res.length+"   transferred: "+kb.toFixed(0)+" KB   http>=400: "+bad.length+"   empty-body: "+noBody.length);
+    bad.slice(0,15).forEach(e=>L.push("  HTTP "+e.responseStatus+"  "+e.name.replace(location.origin,"")));
+    noBody.slice(0,10).forEach(e=>L.push("  EMPTY  "+e.name.replace(location.origin,"")));
+    L.push("");
+    L.push("[js errors] "+errors.length);
+    errors.slice(0,10).forEach(e=>L.push("  "+e));
+    out.textContent=L.join("\n");
+    $("run").disabled=false;
+    window.__labReport=L.join("\n");
+  }
+  $("run").onclick=run;
+  if(qs.get("auto")==="1") run();
+})();
+</script>
+</body>
+</html>
