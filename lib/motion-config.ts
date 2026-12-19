@@ -33,7 +33,7 @@ export const MOTION_CONFIG = {
     mobileSpringOmega: 11.5,
     /** Sliding window radius of decoded ImageBitmaps kept around active frame (bounded memory budget) */
     windowRadiusDesktop: 6,
-    windowRadiusMobile: 10,
+    windowRadiusMobile: 8,
     /** Max active sequence caches kept simultaneously (1 for >=1600px desktop / mobile to cap decoded RAM) */
     maxActiveSequencesHighRes: 1,
     /** Sequence count threshold at/above which two-frame alpha blending is disabled on desktop (zero ghosting) */

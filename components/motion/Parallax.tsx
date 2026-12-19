@@ -29,14 +29,14 @@ export function Parallax({
     offset: ["start end", "end start"],
   });
 
-  // Scale down parallax magnitude on mobile to protect 60fps
-  const effectiveSpeed = isMobile ? speed * 0.4 : speed;
+  // Slightly gentler parallax magnitude on mobile so content stays framed while keeping 60fps transform-only motion
+  const effectiveSpeed = isMobile ? speed * 0.65 : speed;
   const distance = effectiveSpeed * 100;
 
   const y = useTransform(scrollYProgress, [0, 1], [-distance, distance]);
   const x = useTransform(scrollYProgress, [0, 1], [-distance, distance]);
 
-  if (shouldReduceMotion || isMobile) {
+  if (shouldReduceMotion) {
     return <div className={`relative overflow-hidden ${className}`}>{children}</div>;
   }
 
