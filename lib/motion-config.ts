@@ -11,8 +11,8 @@ export const MOTION_CONFIG = {
    * Note: Mobile devices skip Lenis and use native touch momentum for 0ms TBT.
    */
   lenis: {
-    /** Seconds for scroll deceleration curve (lower = snappier, higher = floatier) */
-    duration: 1.25,
+    /** Single-pass smooth scroll lerp factor (0.08–0.12 = silky responsive without lag or wobble) */
+    lerp: 0.1,
     /** Mouse wheel travel multiplier (< 1 slows slightly for control, 1 = native) */
     wheelMultiplier: 0.85,
     /** Touch drag multiplier for trackpads / touchscreens */
@@ -24,12 +24,24 @@ export const MOTION_CONFIG = {
    * ScrollVideoSection Canvas Scrubbing & Chapter Pacing
    */
   scrollVideo: {
-    /** Per-frame interpolation factor toward ScrollTrigger target progress (0.05 = ultra silky, 0.12 = crisp) */
+    /** Per-frame interpolation factor when direct fallback damping is used */
     frameDamping: 0.1,
+    /** When false on desktop, frame index follows Lenis's smoothed scroll position 1:1 (prevents stacked lag/wobble) */
+    enableDesktopFrameSpring: false,
+    /** Critically-damped spring angular velocity (rad/s) for desktop override (if enabled) & mobile touch flicks */
+    desktopSpringOmega: 15,
+    mobileSpringOmega: 11.5,
+    /** Sliding window radius of decoded ImageBitmaps kept around active frame (bounded memory budget) */
+    windowRadiusDesktop: 6,
+    windowRadiusMobile: 10,
+    /** Max active sequence caches kept simultaneously (1 for >=1600px desktop / mobile to cap decoded RAM) */
+    maxActiveSequencesHighRes: 1,
+    /** Sequence count threshold at/above which two-frame alpha blending is disabled on desktop (zero ghosting) */
+    singleFrameThreshold: 180,
     /** Threshold below which lerped progress snaps cleanly to target progress */
     frameEpsilon: 0.0004,
-    /** GSAP ScrollTrigger scrub lag in seconds (lower = tighter tracking) */
-    scrub: 1.1,
+    /** GSAP ScrollTrigger scrub: `true` tracks smoothed scroll immediately with zero stacked scrub lag */
+    scrub: true as boolean | number,
 
     /**
      * Pinned chapter scroll distances measured in viewport-height (vh) units.

@@ -1,38 +1,62 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Phone, Mail, Clock, ShieldCheck, ArrowUp, Facebook, Instagram } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
-import { getCategories } from "@/lib/firebase/firestore-service";
 import { Category } from "@/lib/types";
 import { initialCategories } from "@/lib/initial-data";
 import { Reveal, RevealStagger } from "../motion/Reveal";
 import { useSiteSettings } from "./SiteSettingsProvider";
+import { getTickScrollState, subscribeMotionFrame } from "@/lib/motion-ticker";
+
+const hasRemoteFirebase = Boolean(
+  process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
+);
 
 export function Footer() {
   const { language, localize } = useLanguage();
   const { settings, categories: serverCategories } = useSiteSettings();
   const [categories, setCategories] = useState<Category[]>(serverCategories);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const progressCircleRef = useRef<SVGCircleElement>(null);
 
   useEffect(() => {
     setCategories(serverCategories);
   }, [serverCategories]);
 
   useEffect(() => {
-    getCategories().then(setCategories);
+    if (!hasRemoteFirebase) {
+      import("@/lib/firebase/firestore-service")
+        .then(({ getCategories }) => getCategories())
+        .then((cats) =>
+          setCategories((prev) => (JSON.stringify(prev) === JSON.stringify(cats) ? prev : cats))
+        )
+        .catch(() => { });
+    }
 
-    const handleScroll = () => {
-      const totalScroll = document.documentElement.scrollHeight - window.innerHeight;
-      if (totalScroll > 0) {
-        setScrollProgress((window.scrollY / totalScroll) * 100);
-      }
-    };
+    let lastPct = -1;
+    let nextOffset = 100;
+    const unsubscribeTicker = subscribeMotionFrame({
+      read: () => {
+        const { scrollY, maxScroll } = getTickScrollState();
+        if (maxScroll > 0) {
+          const pct = Math.min(100, Math.max(0, (scrollY / maxScroll) * 100));
+          if (Math.abs(pct - lastPct) >= 0.25) {
+            lastPct = pct;
+            nextOffset = 100 - pct;
+          }
+        }
+      },
+      write: () => {
+        const circle = progressCircleRef.current;
+        if (circle && lastPct >= 0) {
+          circle.style.strokeDashoffset = String(nextOffset);
+        }
+      },
+    });
 
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => unsubscribeTicker();
   }, []);
 
   const scrollToTop = () => {
@@ -40,7 +64,7 @@ export function Footer() {
   };
 
   return (
-    <footer className="bg-espresso text-cream pt-16 pb-8 border-t border-gold/30 relative overflow-hidden">
+    <footer className="offscreen-section bg-espresso text-cream pt-16 pb-8 border-t border-gold/30 relative overflow-hidden">
       <h2 className="sr-only">{language === "ar" ? "تذييل الصفحة ومعلومات التواصل" : "Footer & Navigation"}</h2>
       {/* Decorative Background Glows */}
       <div className="absolute top-0 right-1/4 w-96 h-96 bg-gold/5 rounded-full blur-3xl pointer-events-none" />
@@ -65,8 +89,8 @@ export function Footer() {
               {settings.footer?.aboutSummary
                 ? localize(settings.footer.aboutSummary)
                 : language === "ar"
-                ? "طراز (TERAZ) — علامة مصرية رائدة في تفصيل وتنفيذ المطابخ المودرن والكلاسيك، تجاليد الكلادينج المعمارية، والموبيليا الفاخرة والأثاث المكتبي بأعلى معايير الإتقان والجودة."
-                : "TERAZ — A distinguished Egyptian manufacturer specializing in contemporary custom kitchens, wall claddings, and tailored furniture for residences and corporate offices."}
+                  ? "طراز (TERAZ) — علامة مصرية رائدة في تفصيل وتنفيذ المطابخ المودرن والكلاسيك، تجاليد الكلادينج المعمارية، والموبيليا الفاخرة والأثاث المكتبي بأعلى معايير الإتقان والجودة."
+                  : "TERAZ — A distinguished Egyptian manufacturer specializing in contemporary custom kitchens, wall claddings, and tailored furniture for residences and corporate offices."}
             </p>
 
             {/* Service & Hours Badges */}
@@ -227,8 +251,8 @@ export function Footer() {
             {settings.footer?.copyrightText
               ? localize(settings.footer.copyrightText)
               : language === "ar"
-              ? "جميع الحقوق محفوظة © طراز للأثاث والمطابخ (TERAZ) 2026. عِش الأناقة."
-              : "All Rights Reserved © TERAZ Furniture & Kitchens 2026. Live in Elegance."}
+                ? "جميع الحقوق محفوظة © طراز للأثاث والمطابخ (TERAZ) 2026. عِش الأناقة."
+                : "All Rights Reserved © TERAZ Furniture & Kitchens 2026. Live in Elegance."}
           </p>
 
           <div className="flex items-center gap-6">
@@ -255,6 +279,7 @@ export function Footer() {
                   strokeWidth="2.5"
                 />
                 <circle
+                  ref={progressCircleRef}
                   cx="18"
                   cy="18"
                   r="16"
@@ -262,7 +287,7 @@ export function Footer() {
                   className="stroke-gold transition-all duration-150"
                   strokeWidth="2.5"
                   strokeDasharray="100"
-                  strokeDashoffset={100 - scrollProgress}
+                  strokeDashoffset={100}
                   strokeLinecap="round"
                 />
               </svg>

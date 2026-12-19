@@ -19,29 +19,12 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useSiteSettings } from "@/components/public/SiteSettingsProvider";
-import {
-  getCategories,
-  getProjects,
-  getTestimonials,
-  getFAQs,
-  getStats,
-  getServices,
-  getScrollSequences,
-  getPageSections,
-  getConfiguratorOptions,
-} from "@/lib/firebase/firestore-service";
-import {
-  Category,
-  Project,
-  Testimonial,
-  FAQItem,
-  StatItem,
-  ServiceItem,
-  ScrollSequenceManifest,
-  PageSection,
-  ConfiguratorOption,
-} from "@/lib/types";
+import { ScrollSequenceManifest, PageSection, ConfiguratorOption, Category, Project, Testimonial, FAQItem, StatItem, ServiceItem } from "@/lib/types";
+import { findSequenceBySlot } from "@/lib/initial-data";
 import { ScrollVideoSection } from "@/components/motion/ScrollVideoSection";
+import { PinnedStory } from "@/components/motion/PinnedStory";
+import { HorizontalScroll } from "@/components/motion/HorizontalScroll";
+import { BeforeAfter } from "@/components/motion/BeforeAfter";
 import { Reveal, RevealStagger } from "@/components/motion/Reveal";
 import { SplitText } from "@/components/motion/SplitText";
 import { Magnetic } from "@/components/motion/Magnetic";
@@ -52,25 +35,14 @@ import { LineDraw } from "@/components/motion/LineDraw";
 import { ScrubTextHighlight } from "@/components/motion/ScrubTextHighlight";
 import { TiltCard } from "@/components/motion/TiltCard";
 
-const PinnedStory = dynamic(
-  () => import("@/components/motion/PinnedStory").then((mod) => mod.PinnedStory),
-  { ssr: false, loading: () => <div className="min-h-[40vh]" /> }
-);
-const HorizontalScroll = dynamic(
-  () => import("@/components/motion/HorizontalScroll").then((mod) => mod.HorizontalScroll),
-  { ssr: false, loading: () => <div className="min-h-[30vh]" /> }
-);
-const BeforeAfter = dynamic(
-  () => import("@/components/motion/BeforeAfter").then((mod) => mod.BeforeAfter),
-  { ssr: false, loading: () => <div className="min-h-[30vh]" /> }
-);
+// Code-split heavy interactive configurator with reserved height to prevent hydration CLS
 const KitchenConfigurator = dynamic(
   () => import("@/components/public/KitchenConfigurator").then((mod) => mod.KitchenConfigurator),
-  { ssr: false, loading: () => <div className="min-h-[30vh]" /> }
+  { loading: () => <div className="min-h-[620px]" /> }
 );
-const ScrollVideoSectionLazy = dynamic(
-  () => import("@/components/motion/ScrollVideoSection").then((mod) => mod.ScrollVideoSection),
-  { ssr: false, loading: () => <div className="min-h-[40vh]" /> }
+
+const hasRemoteFirebase = Boolean(
+  process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
 );
 
 export interface HomeClientProps {
@@ -136,48 +108,68 @@ export function HomeClient({
   ]);
 
   const kitchenSeq = useMemo(
-    () => sequences.find((s) => s.id === "kitchen-hero") || sequences[0],
+    () =>
+      findSequenceBySlot(sequences, "kitchen-hero", "01") ||
+      sequences.find((s) => s.assignedTo === "home_hero") ||
+      sequences[0],
     [sequences]
   );
   const bedroomsSeq = useMemo(
-    () => sequences.find((s) => s.id === "bedrooms-luxury"),
+    () => findSequenceBySlot(sequences, "bedrooms-luxury", "02"),
     [sequences]
   );
   const livingSeq = useMemo(
-    () => sequences.find((s) => s.id === "living-furniture"),
+    () => findSequenceBySlot(sequences, "living-furniture", "03"),
     [sequences]
   );
   const aluminumSeq = useMemo(
-    () => sequences.find((s) => s.id === "aluminum-kitchens"),
+    () => findSequenceBySlot(sequences, "aluminum-kitchens", "04"),
     [sequences]
   );
   const claddingSeq = useMemo(
-    () => sequences.find((s) => s.id === "cladding-woodwork"),
+    () => findSequenceBySlot(sequences, "cladding-woodwork", "05"),
     [sequences]
   );
   const officeSeq = useMemo(
-    () => sequences.find((s) => s.id === "office-executive"),
+    () => findSequenceBySlot(sequences, "office-executive", "06"),
     [sequences]
   );
 
   useEffect(() => {
-    const fetchRemoteData = () => {
-      getCategories().then(setCategories).catch(() => {});
-      getProjects().then(setProjects).catch(() => {});
-      getTestimonials().then(setTestimonials).catch(() => {});
-      getFAQs().then(setFaqs).catch(() => {});
-      getStats().then(setStats).catch(() => {});
-      getServices().then(setServices).catch(() => {});
-      getPageSections().then(setSections).catch(() => {});
-      getScrollSequences().then(setSequences).catch(() => {});
-      getConfiguratorOptions().then(setConfiguratorOptions).catch(() => {});
+    // Production uses server ISR + on-demand revalidation; only sync localStorage store in offline dev mode.
+    if (hasRemoteFirebase) return;
+
+    const syncIfChanged = <T,>(
+      setter: React.Dispatch<React.SetStateAction<T>>,
+      nextVal: T
+    ) => {
+      setter((prev) => {
+        try {
+          if (JSON.stringify(prev) === JSON.stringify(nextVal)) return prev;
+        } catch {
+          // ignore
+        }
+        return nextVal;
+      });
     };
 
-    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-      const handle = (window as any).requestIdleCallback(fetchRemoteData, { timeout: 2000 });
-      return () => (window as any).cancelIdleCallback(handle);
-    }
-    const timer = setTimeout(fetchRemoteData, 600);
+    const fetchLocalData = () => {
+      import("@/lib/firebase/firestore-service")
+        .then((fsSvc) => {
+          fsSvc.getCategories().then((d) => syncIfChanged(setCategories, d)).catch(() => {});
+          fsSvc.getProjects().then((d) => syncIfChanged(setProjects, d)).catch(() => {});
+          fsSvc.getTestimonials().then((d) => syncIfChanged(setTestimonials, d)).catch(() => {});
+          fsSvc.getFAQs().then((d) => syncIfChanged(setFaqs, d)).catch(() => {});
+          fsSvc.getStats().then((d) => syncIfChanged(setStats, d)).catch(() => {});
+          fsSvc.getServices().then((d) => syncIfChanged(setServices, d)).catch(() => {});
+          fsSvc.getPageSections().then((d) => syncIfChanged(setSections, d)).catch(() => {});
+          fsSvc.getScrollSequences().then((d) => syncIfChanged(setSequences, d)).catch(() => {});
+          fsSvc.getConfiguratorOptions().then((d) => syncIfChanged(setConfiguratorOptions, d)).catch(() => {});
+        })
+        .catch(() => {});
+    };
+
+    const timer = setTimeout(fetchLocalData, 300);
     return () => clearTimeout(timer);
   }, []);
 
@@ -287,7 +279,7 @@ export function HomeClient({
         return (
           <React.Fragment key="sec-features">
             {isSecVisible("features") && (
-              <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+              <section className="offscreen-section max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-6 space-y-6">
               <span className={`text-xs font-bold text-gold block ${language === "en" ? "uppercase tracking-widest" : ""}`}>
@@ -372,7 +364,7 @@ export function HomeClient({
             </div>
             {bedroomsSeq && (
               <section className="relative">
-                <ScrollVideoSectionLazy manifest={bedroomsSeq} />
+                <ScrollVideoSection manifest={bedroomsSeq} />
               </section>
             )}
           </React.Fragment>
@@ -402,7 +394,7 @@ export function HomeClient({
             )}
             {livingSeq && (
               <section className="relative">
-                <ScrollVideoSectionLazy manifest={livingSeq} />
+                <ScrollVideoSection manifest={livingSeq} />
               </section>
             )}
           </React.Fragment>
@@ -412,7 +404,7 @@ export function HomeClient({
         return (
           <React.Fragment key="sec-before-after">
             {isSecVisible("before_after") && (
-              <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+              <section className="offscreen-section max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center space-y-3 mb-8">
             <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
               {(beforeAfterSec?.data?.subheading && localize(beforeAfterSec.data.subheading)) ||
@@ -448,7 +440,7 @@ export function HomeClient({
             )}
             {aluminumSeq && (
               <section className="relative">
-                <ScrollVideoSectionLazy manifest={aluminumSeq} />
+                <ScrollVideoSection manifest={aluminumSeq} />
               </section>
             )}
           </React.Fragment>
@@ -458,7 +450,7 @@ export function HomeClient({
         return (
           <React.Fragment key="sec-configurator">
             {isSecVisible("configurator") && (
-              <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+              <section className="offscreen-section max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center space-y-3 mb-10">
             <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
               {(configuratorSec?.data?.subheading && localize(configuratorSec.data.subheading)) ||
@@ -481,7 +473,7 @@ export function HomeClient({
             )}
             {claddingSeq && (
               <section className="relative">
-                <ScrollVideoSectionLazy manifest={claddingSeq} />
+                <ScrollVideoSection manifest={claddingSeq} />
               </section>
             )}
           </React.Fragment>
@@ -491,7 +483,7 @@ export function HomeClient({
         return (
           <React.Fragment key="sec-process">
             {isSecVisible("process") && (
-              <section className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+              <section className="offscreen-section max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="text-center space-y-3 mb-12">
                   <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
                     {(processSec?.data?.subheading && localize(processSec.data.subheading)) ||
@@ -593,7 +585,7 @@ export function HomeClient({
             )}
             {officeSeq && (
               <section className="relative">
-                <ScrollVideoSectionLazy manifest={officeSeq} />
+                <ScrollVideoSection manifest={officeSeq} />
               </section>
             )}
           </React.Fragment>
@@ -629,7 +621,7 @@ export function HomeClient({
 
       case "testimonials":
         return isSecVisible("testimonials") && settings.features?.showTestimonials !== false && testimonials.length > 0 ? (
-          <section key="sec-testimonials" className="max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
+          <section key="sec-testimonials" className="offscreen-section max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-12">
               <div className="text-center sm:text-start space-y-2">
                 <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
@@ -725,7 +717,7 @@ export function HomeClient({
 
       case "faq":
         return isSecVisible("faq") && faqs.length > 0 ? (
-          <section key="sec-faq" className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <section key="sec-faq" className="offscreen-section max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center space-y-3 mb-10">
               <span className={`text-xs font-bold text-gold ${language === "en" ? "uppercase tracking-widest" : ""}`}>
                 {(faqSec?.data?.subheading && localize(faqSec.data.subheading)) ||

@@ -34,15 +34,23 @@ To achieve an award-winning cinematic feel matching TERAZ's "Quiet Luxury" aesth
 For video editors processing massive batches locally:
 ```bash
 npm run sequence -- --input path/to/video.mp4 --id kitchen-penthouse --title "Penthouse Kitchen"
+# Regenerate only 240-frame AVIF + 120-frame WebP fallback desktop frames (1920x1080 or 1600x900 if > 7 MB):
+node scripts/build-sequence.mjs --input D:\TerazVideos\kitchen-hero-new.mp4 --id kitchen-hero --desktop-only --desktop-frames 240 --desktop-budget 7.0
+# Or regenerate only 120-frame AVIF mobile frames while keeping desktop frames intact:
+node scripts/build-sequence.mjs --input D:\TerazVideos\kitchen-hero-new.mp4 --id kitchen-hero --mobile-only --mobile-frames 120 --mobile-format avif
+# Or regenerate only the 90-frame WebP mobile fallback set (720x960 q=75):
+node scripts/build-sequence.mjs --input D:\TerazVideos\kitchen-hero-new.mp4 --id kitchen-hero --fallback-only --fallback-frames 90 --fallback-quality 75
 ```
-The CLI produces the 90 desktop frames, 60 mobile frames, `poster.webp`, and `manifest.json` under `/public/sequences/<id>/`.
+Required source filenames in `D:\TerazVideos\` if re-running locally: `kitchen-hero-new.mp4`, `bedrooms-luxury.mp4`, `living-furniture.mp4`, `aluminum-kitchens.mp4`, `cladding-woodwork.mp4`, `office-executive.mp4`.
+The CLI produces 240 desktop AVIF frames (`1920x1080` or `1600x900` if > 7.0 MB, `frame-%03d.avif`), 120 desktop WebP fallback frames (`frame-w-%03d.webp` matching resolution), 120 mobile AVIF frames (`720x960` `frame-mob-%03d.avif`), 90 mobile WebP fallback frames (`720x960` `frame-mobw-%03d.webp`), `poster.webp`, and `manifest.json` under `/public/sequences/<id>/`.
 
-### 5. Performance & Mobile Architecture
-- **Nearest-Frame Fallback**: The canvas never blanks or flashes; if a frame is still decoding, it instantly draws the nearest available frame while fetching the exact frame on demand.
-- **Hero LCP & Deferred Streaming**: The hero poster (`poster.webp`, ~25 KB) is preloaded and served directly as unoptimized static WebP. Video frame batch streaming is deferred until first user interaction or idle timeout, ensuring instantaneous LCP and 0 network contention.
-- **Size & Performance Budget**: Each sequence strictly adheres to ≤ 3.0 MB for desktop (90 frames) and ≤ 1.5 MB for mobile (60 frames), maintaining mobile Lighthouse Performance ≥ 90.
-- **Memory Bounding**: An in-memory LRU cache accommodates all 6 active chapters seamlessly without frame thrashing.
-- **Reduced Motion & Low Power**: Automatically falls back to a high-resolution still image when `prefers-reduced-motion` or `Save-Data` is enabled.
+### 5. Performance, Desktop Smoothness & Mobile Architecture
+- **Runtime AVIF Detection & WebP Fallback**: On first client use, `ScrollVideoSection` decodes a tiny AVIF data URI once and caches the result. Browsers that do not decode AVIF automatically switch to `fallbackPattern` (`frame-w-%03d.webp` on desktop, `frame-mobw-%03d.webp` on mobile) or fall back cleanly to `poster.webp`.
+- **Single-Engine Motion & Zero Ghosting**: Configured centrally in `lib/motion-config.ts`. Desktop uses a single smoother (`lenis.lerp = 0.1` + `scrub: true` + `enableDesktopFrameSpring: false`, no stacked lag), draws crisp nearest frames (`Math.round`, no two-frame alpha ghosting when `frameCount >= 180`), and executes inside the same `gsap.ticker` tick immediately after `lenis.raf()` with zero layout reads. Mobile uses native touch momentum with a single critically-damped spring.
+- **Sliding-Window Memory Budget**: Canvas backing store uses `{ alpha: false, desynchronized: true }` scaled cleanly up to `min(dpr, 2)` desktop (`1.5` mobile). High-resolution desktop sequences (`>= 180` frames / `>= 1600px`) cap `maxActiveSequencesHighRes = 1` and prune decoded `ImageBitmap` objects outside `windowRadiusDesktop` (`6`) to keep decoded bitmap memory bounded.
+- **Nearest-Frame & Hold Fallback**: The canvas never blanks or flashes; once painted, missing frames hold the last crisp frame while fetching ahead in scroll direction (`createImageBitmap` off-main-thread decoding).
+- **Hero LCP & Deferred Streaming**: The hero poster (`poster.webp`, <= 120 KB) is preloaded with `fetchpriority="high"` and remains visible until scroll begins so LCP stays locked on the poster. Sequence decoding and GSAP/Lenis startup defer until after the first painted frame + `requestIdleCallback` + viewport proximity.
+- **Reduced Motion & Save-Data / Slow Connections**: Automatically falls back to the high-resolution `poster.webp` when `prefers-reduced-motion`, `Save-Data`, or `slow-2g`/`2g` network is active.
 
 ---
 

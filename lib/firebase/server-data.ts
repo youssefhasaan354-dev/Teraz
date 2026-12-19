@@ -8,6 +8,7 @@ import {
   initialPageSections,
   initialMaterials,
   initialScrollSequences,
+  syncLocalSequenceManifest,
   initialFAQs,
   initialServices,
   initialConfiguratorOptions,
@@ -278,7 +279,9 @@ export const getServerScrollSequences = cachedRead<ScrollSequenceManifest[]>(
           .where("enabled", "==", true)
           .orderBy("order", "asc")
           .get();
-        return snap.docs.map((d) => ({ ...(d.data() as ScrollSequenceManifest), id: d.id }));
+        return snap.docs.map((d) =>
+          syncLocalSequenceManifest({ ...(d.data() as ScrollSequenceManifest), id: d.id })
+        );
       } catch (err) {
         console.error("getServerScrollSequences failed:", err);
         return [];

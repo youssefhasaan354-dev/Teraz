@@ -6,9 +6,12 @@ import Image from "next/image";
 import Script from "next/script";
 import { ShieldCheck, MessageCircle, Phone } from "lucide-react";
 import { initialCategories, initialSiteSettings } from "@/lib/initial-data";
-import { getSiteSettings } from "@/lib/firebase/firestore-service";
 import type { Category, SiteSettings } from "@/lib/types";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
+
+const hasRemoteFirebase = Boolean(
+  process.env.NEXT_PUBLIC_FIREBASE_API_KEY && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
+);
 
 type ConsentState = "unknown" | "accepted" | "declined";
 
@@ -86,8 +89,13 @@ export function SiteSettingsProvider({
       // ignore storage errors
     }
 
+    // Production public layout already receives server-rendered settings + on-demand ISR;
+    // only read localStorage fallback store in offline dev mode.
+    if (hasRemoteFirebase) return;
+
     const hydrateSettings = () => {
-      getSiteSettings()
+      import("@/lib/firebase/firestore-service")
+        .then(({ getSiteSettings }) => getSiteSettings())
         .then((remote) => {
           if (remote) {
             setSettings({
@@ -201,10 +209,31 @@ export function CookieConsentBanner() {
 
 export function ConsentAnalytics() {
   const { settings, consent } = useSiteSettings();
+  const [idleReady, setIdleReady] = useState(false);
   const ga4Id = settings.analytics?.ga4Id?.trim();
   const metaPixelId = settings.analytics?.metaPixelId?.trim();
 
-  if (consent !== "accepted") return null;
+  useEffect(() => {
+    if (consent !== "accepted") return;
+    if (typeof window === "undefined") return;
+    let cancelled = false;
+    const arm = () => {
+      if (!cancelled) setIdleReady(true);
+    };
+    const rafId = requestAnimationFrame(() => {
+      if ("requestIdleCallback" in window) {
+        (window as any).requestIdleCallback(arm, { timeout: 2500 });
+      } else {
+        setTimeout(arm, 1200);
+      }
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [consent]);
+
+  if (consent !== "accepted" || !idleReady) return null;
 
   return (
     <>
@@ -212,15 +241,15 @@ export function ConsentAnalytics() {
         <>
           <Script
             src={`https://www.googletagmanager.com/gtag/js?id=${ga4Id}`}
-            strategy="afterInteractive"
+            strategy="lazyOnload"
           />
-          <Script id="teraz-ga4" strategy="afterInteractive">
+          <Script id="teraz-ga4" strategy="lazyOnload">
             {`window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);} gtag('js', new Date()); gtag('config', '${ga4Id}', { anonymize_ip: true });`}
           </Script>
         </>
       )}
       {metaPixelId && /^\d+$/.test(metaPixelId) && (
-        <Script id="teraz-meta-pixel" strategy="afterInteractive">
+        <Script id="teraz-meta-pixel" strategy="lazyOnload">
           {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window, document,'script','https://connect.facebook.net/en_US/fbevents.js'); fbq('init', '${metaPixelId}'); fbq('track', 'PageView');`}
         </Script>
       )}

@@ -43,7 +43,7 @@ export function Parallax({
   return (
     <div ref={ref} className={`relative overflow-hidden ${className}`}>
       <motion.div
-        style={horizontal ? { x, willChange: "transform" } : { y, willChange: "transform" }}
+        style={horizontal ? { x } : { y }}
         className="w-full h-full"
       >
         {children}

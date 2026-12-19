@@ -4,19 +4,24 @@
     "ar": "مطابخ الخشب الطبيعي الفاخرة",
     "en": "Bespoke Natural Wood Kitchens"
   },
-  "frameCount": 140,
-  "width": 1280,
-  "height": 720,
-  "format": "webp",
-  "pattern": "/sequences/kitchen-hero/frame-%03d.webp",
+  "frameCount": 240,
+  "width": 1920,
+  "height": 1080,
+  "format": "avif",
+  "pattern": "/sequences/kitchen-hero/frame-%03d.avif",
   "mobile": {
-    "frameCount": 80,
+    "frameCount": 120,
     "width": 720,
     "height": 960,
-    "pattern": "/sequences/kitchen-hero/frame-mob-%03d.webp"
+    "pattern": "/sequences/kitchen-hero/frame-mob-%03d.avif",
+    "format": "avif",
+    "fallbackPattern": "/sequences/kitchen-hero/frame-mobw-%03d.webp",
+    "fallbackFrameCount": 90
   },
   "poster": "/sequences/kitchen-hero/poster.webp",
   "isDemo": false,
-  "updatedAt": "2026-12-03T21:06:22.336Z",
-  "scrollLengthVh": 420
+  "updatedAt": "2026-12-12T19:26:00.666Z",
+  "scrollLengthVh": 420,
+  "fallbackPattern": "/sequences/kitchen-hero/frame-w-%03d.webp",
+  "fallbackFrameCount": 120
 }

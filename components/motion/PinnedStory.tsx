@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { Category, PageSection } from "@/lib/types";
+import { getTickScrollState, scheduleScrollTriggerRefresh, subscribeMotionFrame } from "@/lib/motion-ticker";
 
 interface PinnedStoryProps {
   categories: Category[];
@@ -22,6 +23,7 @@ export function PinnedStory({ categories, sectionData }: PinnedStoryProps) {
     typeof window !== "undefined" ? window.matchMedia("(prefers-reduced-motion: reduce)").matches : false
   );
   const containerRef = useRef<HTMLDivElement>(null);
+  const activeIdxRef = useRef(0);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -38,12 +40,10 @@ export function PinnedStory({ categories, sectionData }: PinnedStoryProps) {
     motionQuery.addEventListener("change", checkMedia);
     mobileQuery.addEventListener("change", checkMedia);
 
-    // Ensure GSAP ScrollTrigger positions below PinnedStory recalculate after mount
-    import("gsap/ScrollTrigger").then(({ ScrollTrigger }) => {
-      setTimeout(() => ScrollTrigger.refresh(), 80);
-    }).catch(() => {});
+    // Debounced ScrollTrigger recalculation after mount
+    scheduleScrollTriggerRefresh(150);
 
-    // On mobile or reduced motion, disable heavy scroll listening
+    // On mobile or reduced motion, disable scroll listener
     if (mobileQuery.matches || motionQuery.matches) {
       return () => {
         motionQuery.removeEventListener("change", checkMedia);
@@ -51,23 +51,54 @@ export function PinnedStory({ categories, sectionData }: PinnedStoryProps) {
       };
     }
 
-    const handleScroll = () => {
+    let cachedTopOffset = 0;
+    let cachedTotalHeight = 0;
+    let lastCheckedY = -1;
+    let pendingIdx = -1;
+
+    const measureContainer = () => {
       if (!containerRef.current) return;
       const rect = containerRef.current.getBoundingClientRect();
-      const totalHeight = containerRef.current.offsetHeight - window.innerHeight;
-      const currentScroll = -rect.top;
-
-      if (currentScroll >= 0 && totalHeight > 0) {
-        const progress = Math.min(Math.max(currentScroll / totalHeight, 0), 0.999);
-        const index = Math.floor(progress * categories.length);
-        setActiveIndex(index);
-      }
+      cachedTopOffset = rect.top + window.scrollY;
+      cachedTotalHeight = Math.max(1, containerRef.current.offsetHeight - window.innerHeight);
+      lastCheckedY = -1;
     };
 
-    handleScroll();
-    window.addEventListener("scroll", handleScroll, { passive: true });
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(measureContainer) : null;
+    resizeObserver?.observe(document.body);
+
+    measureContainer();
+    window.addEventListener("resize", measureContainer, { passive: true });
+
+    const unsubscribeTicker = subscribeMotionFrame({
+      read: () => {
+        if (!containerRef.current || cachedTotalHeight <= 0) return;
+        const sy = getTickScrollState().scrollY;
+        if (sy === lastCheckedY) return;
+        lastCheckedY = sy;
+        const currentScroll = sy - cachedTopOffset;
+        if (currentScroll >= 0) {
+          const progress = Math.min(Math.max(currentScroll / cachedTotalHeight, 0), 0.999);
+          const index = Math.floor(progress * categories.length);
+          if (index !== activeIdxRef.current) {
+            pendingIdx = index;
+          }
+        }
+      },
+      write: () => {
+        if (pendingIdx >= 0 && pendingIdx !== activeIdxRef.current) {
+          activeIdxRef.current = pendingIdx;
+          setActiveIndex(pendingIdx);
+        }
+        pendingIdx = -1;
+      },
+    });
+
     return () => {
-      window.removeEventListener("scroll", handleScroll);
+      resizeObserver?.disconnect();
+      unsubscribeTicker();
+      window.removeEventListener("resize", measureContainer);
       motionQuery.removeEventListener("change", checkMedia);
       mobileQuery.removeEventListener("change", checkMedia);
     };
@@ -80,6 +111,8 @@ export function PinnedStory({ categories, sectionData }: PinnedStoryProps) {
   return (
     <div
       ref={containerRef}
+      data-motion-component="PinnedStory"
+      data-active-index={activeIndex}
       className="relative w-full bg-espresso"
       style={{
         height: isMobile || isReducedMotion ? "auto" : `${categories.length * 70}vh`,
@@ -87,23 +120,20 @@ export function PinnedStory({ categories, sectionData }: PinnedStoryProps) {
     >
       {/* Sticky Viewport on Desktop; Clean section on Mobile */}
       <div
-        className={`${
-          isMobile || isReducedMotion
+        className={`${isMobile || isReducedMotion
             ? "relative py-16"
             : "sticky top-0 h-screen"
-        } w-full flex items-center justify-center overflow-hidden bg-espresso text-cream`}
+          } w-full flex items-center justify-center overflow-hidden bg-espresso text-cream`}
       >
         {/* Background Image Crossfade */}
         <div className="absolute inset-0 z-0">
           {categories.map((cat, idx) => (
             <div
               key={cat.id}
-              className={`absolute inset-0 transition-opacity duration-700 ease-out ${
-                idx === activeIndex
+              className={`absolute inset-0 transition-opacity duration-700 ease-out ${idx === activeIndex
                   ? "opacity-35 scale-100"
                   : "opacity-0 scale-105 pointer-events-none"
-              }`}
-              style={{ willChange: "opacity, transform" }}
+                }`}
             >
               <Image
                 src={cat.coverImage}
@@ -132,11 +162,10 @@ export function PinnedStory({ categories, sectionData }: PinnedStoryProps) {
                   aria-label={`Jump to ${localize(cat.name)}`}
                 >
                   <span
-                    className={`h-2 rounded-full transition-all duration-300 block ${
-                      idx === activeIndex
+                    className={`h-2 rounded-full transition-all duration-300 block ${idx === activeIndex
                         ? "w-10 bg-gold"
                         : "w-3 bg-cream/30 hover:bg-cream/60"
-                    }`}
+                      }`}
                   />
                 </button>
               ))}

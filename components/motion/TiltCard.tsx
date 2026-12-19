@@ -76,7 +76,7 @@ export function TiltCard({
       style={{
         transformStyle: "preserve-3d",
         perspective: 1000,
-        willChange: "transform",
+        willChange: rotateX !== 0 || rotateY !== 0 ? "transform" : "auto",
       }}
       className={`relative ${className}`}
     >

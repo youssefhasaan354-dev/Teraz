@@ -49,12 +49,12 @@ const cspDirectives = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-  "frame-ancestors 'none'",
+  "frame-ancestors 'self'",
 ].join("; ");
 
 const baseSecurityHeaders = [
   { key: "Content-Security-Policy", value: cspDirectives },
-  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
@@ -87,6 +87,11 @@ const nextConfig = {
         headers: isPreview
           ? [...baseSecurityHeaders, { key: "X-Robots-Tag", value: "noindex, nofollow" }]
           : baseSecurityHeaders,
+      },
+      {
+        // Scroll-sequence frames: cache hard so repeat visits don't revalidate hundreds of files.
+        source: "/sequences/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
       },
       {
         source: "/admin/:path*",

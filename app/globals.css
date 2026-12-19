@@ -208,9 +208,27 @@ p {
   animation: goldPulse 2.8s infinite;
 }
 
+.offscreen-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 680px;
+}
+
+.scroll-video-wrapper {
+  height: calc(100vh + var(--sv-desktop-vh, 370vh));
+}
+
 @media (max-width: 768px) {
+  .scroll-video-wrapper {
+    height: calc(100vh + var(--sv-mobile-vh, 290vh));
+  }
   .pulse-gold {
     animation: none !important;
+  }
+  .luxury-card,
+  .luxury-card-dark,
+  [class*="backdrop-blur"] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }
 

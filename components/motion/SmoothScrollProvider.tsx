@@ -4,6 +4,14 @@ import React, { createContext, useContext, useEffect, useState, useRef } from "r
 import { usePathname } from "next/navigation";
 import type Lenis from "lenis";
 import { MOTION_CONFIG } from "@/lib/motion-config";
+import {
+  setExternalTickerActive,
+  tickMotionSubscribers,
+  scheduleScrollTriggerRefresh,
+  scheduleAfterFirstFrameIdle,
+} from "@/lib/motion-ticker";
+import { updateMotionEngineDebug } from "@/lib/motion-debug";
+import { MotionDebugOverlay } from "./MotionDebugOverlay";
 
 interface SmoothScrollContextType {
   lenis: Lenis | null;
@@ -16,7 +24,7 @@ const SmoothScrollContext = createContext<SmoothScrollContextType>({
   lenis: null,
   isReducedMotion: false,
   isMobile: false,
-  scrollTo: () => {},
+  scrollTo: () => { },
 });
 
 export const useLenis = () => useContext(SmoothScrollContext);
@@ -42,14 +50,18 @@ export function SmoothScrollProvider({
     const updateMedia = () => {
       setIsReducedMotion(motionQuery.matches);
       setIsMobile(mobileQuery.matches);
+      updateMotionEngineDebug({
+        isReducedMotion: motionQuery.matches,
+        isMobile: mobileQuery.matches,
+      });
     };
 
     updateMedia();
     motionQuery.addEventListener("change", updateMedia);
     mobileQuery.addEventListener("change", updateMedia);
 
-    // If reduced motion is requested or running on mobile, use native scroll to preserve 60fps & 0ms TBT
-    if (motionQuery.matches || mobileQuery.matches) {
+    // If reduced motion is requested, skip Lenis & GSAP tickers to respect user accessibility
+    if (motionQuery.matches) {
       return () => {
         motionQuery.removeEventListener("change", updateMedia);
         mobileQuery.removeEventListener("change", updateMedia);
@@ -60,64 +72,117 @@ export function SmoothScrollProvider({
     let tickerCallback: any = null;
     let gsapRef: any = null;
     let resizeObserver: ResizeObserver | null = null;
-    let refreshTimeout: ReturnType<typeof setTimeout> | null = null;
     let loadHandler: (() => void) | null = null;
+    let disposed = false;
 
-    // Dynamically load Lenis and GSAP ScrollTrigger on desktop only to avoid main-thread TBT on mobile
-    Promise.all([
-      import("lenis"),
-      import("gsap"),
-      import("gsap/ScrollTrigger"),
-    ]).then(([{ default: LenisClass }, { gsap }, { ScrollTrigger }]) => {
-      gsap.registerPlugin(ScrollTrigger);
-      gsapRef = gsap;
+    const isTouchMobile = mobileQuery.matches;
+    let cancelIdleSchedule: (() => void) | null = null;
 
-      instance = new LenisClass({
-        duration: MOTION_CONFIG.lenis.duration,
-        easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // calm luxury deceleration
-        orientation: "vertical",
-        gestureOrientation: "vertical",
-        smoothWheel: MOTION_CONFIG.lenis.smoothWheel,
-        wheelMultiplier: MOTION_CONFIG.lenis.wheelMultiplier,
-        touchMultiplier: MOTION_CONFIG.lenis.touchMultiplier,
-        infinite: false,
+    const bootstrapMotionEngine = () => {
+      if (disposed) return;
+
+      const loaders: Promise<any>[] = [
+        import("gsap"),
+        import("gsap/ScrollTrigger"),
+        isTouchMobile ? Promise.resolve(null) : import("lenis"),
+      ];
+
+      Promise.all(loaders).then(([{ gsap }, { ScrollTrigger }, lenisMod]) => {
+        if (disposed) return;
+        gsap.registerPlugin(ScrollTrigger);
+        gsapRef = gsap;
+        let hasLenis = false;
+
+        if (!isTouchMobile && lenisMod?.default) {
+          const LenisClass = lenisMod.default;
+          instance = new LenisClass({
+            lerp: MOTION_CONFIG.lenis.lerp,
+            orientation: "vertical",
+            gestureOrientation: "vertical",
+            smoothWheel: MOTION_CONFIG.lenis.smoothWheel,
+            wheelMultiplier: MOTION_CONFIG.lenis.wheelMultiplier,
+            touchMultiplier: MOTION_CONFIG.lenis.touchMultiplier,
+            infinite: false,
+          });
+
+          // Sync any pre-init scroll offset cleanly with zero jump
+          if (window.scrollY > 0) {
+            instance.scrollTo(window.scrollY, { immediate: true });
+          }
+
+          lenisRef.current = instance;
+          setLenis(instance);
+          instance.on("scroll", ScrollTrigger.update);
+          hasLenis = true;
+        }
+
+        let longFramesCount = 0;
+        let lastDebugUpdateAt = 0;
+        updateMotionEngineDebug({
+          lenisInitialized: hasLenis,
+          scrollTriggerInitialized: true,
+          scrollTriggerCount: ScrollTrigger.getAll().length,
+          longFramesCount: 0,
+        });
+
+        let lastTickTime = performance.now();
+        tickerCallback = (time: number) => {
+          const now = performance.now();
+          const rawDt = lastTickTime > 0 ? now - lastTickTime : 16.67;
+          if (rawDt > 25) {
+            longFramesCount += 1;
+          }
+          const dtMs = Math.min(Math.max(rawDt, 4), 50);
+          lastTickTime = now;
+          if (instance) {
+            instance.raf(time * 1000);
+          }
+          tickMotionSubscribers(dtMs, now);
+          if (now - lastDebugUpdateAt >= 200) {
+            lastDebugUpdateAt = now;
+            updateMotionEngineDebug({
+              scrollTriggerCount: ScrollTrigger.getAll().length,
+              longFramesCount,
+            });
+          }
+        };
+
+        setExternalTickerActive(true);
+        gsap.ticker.add(tickerCallback);
+        gsap.ticker.lagSmoothing(0);
+
+        const handleBodyLayout = () => scheduleScrollTriggerRefresh(180);
+
+        if (typeof ResizeObserver !== "undefined") {
+          resizeObserver = new ResizeObserver(handleBodyLayout);
+          resizeObserver.observe(document.body);
+        }
+
+        loadHandler = handleBodyLayout;
+        window.addEventListener("load", loadHandler);
       });
+    };
 
-      lenisRef.current = instance;
-      setLenis(instance);
-
-      instance.on("scroll", ScrollTrigger.update);
-
-      tickerCallback = (time: number) => {
-        instance.raf(time * 1000);
-      };
-
-      gsap.ticker.add(tickerCallback);
-      gsap.ticker.lagSmoothing(0);
-
-      // Keep ScrollTrigger boundaries synchronized when lazy/dynamic sections or images alter height
-      const scheduleRefresh = () => {
-        if (refreshTimeout) clearTimeout(refreshTimeout);
-        refreshTimeout = setTimeout(() => {
-          ScrollTrigger.refresh();
-        }, 150);
-      };
-
-      if (typeof ResizeObserver !== "undefined") {
-        resizeObserver = new ResizeObserver(scheduleRefresh);
-        resizeObserver.observe(document.body);
-      }
-
-      loadHandler = scheduleRefresh;
-      window.addEventListener("load", loadHandler);
-    });
+    // On desktop, start Lenis + GSAP immediately before first scroll interaction so there is zero
+    // native-to-Lenis switchover jump; on mobile keep idle deferral for fast hydration/LCP.
+    if (!isTouchMobile) {
+      bootstrapMotionEngine();
+    } else {
+      cancelIdleSchedule = scheduleAfterFirstFrameIdle(bootstrapMotionEngine, 1600);
+    }
 
     return () => {
+      disposed = true;
+      cancelIdleSchedule?.();
       motionQuery.removeEventListener("change", updateMedia);
       mobileQuery.removeEventListener("change", updateMedia);
-      if (refreshTimeout) clearTimeout(refreshTimeout);
       if (resizeObserver) resizeObserver.disconnect();
       if (loadHandler) window.removeEventListener("load", loadHandler);
+      setExternalTickerActive(false);
+      updateMotionEngineDebug({
+        lenisInitialized: false,
+        scrollTriggerInitialized: false,
+      });
       if (gsapRef && tickerCallback) {
         gsapRef.ticker.remove(tickerCallback);
       }
@@ -133,13 +198,10 @@ export function SmoothScrollProvider({
   useEffect(() => {
     if (lenisRef.current) {
       lenisRef.current.scrollTo(0, { immediate: true });
-      import("gsap/ScrollTrigger").then(({ ScrollTrigger }) => {
-        setTimeout(() => {
-          ScrollTrigger.refresh();
-        }, 100);
-      });
+      scheduleScrollTriggerRefresh(120);
     } else if (typeof window !== "undefined") {
       window.scrollTo(0, 0);
+      scheduleScrollTriggerRefresh(120);
     }
   }, [pathname]);
 
@@ -168,6 +230,7 @@ export function SmoothScrollProvider({
       }}
     >
       {children}
+      <MotionDebugOverlay />
     </SmoothScrollContext.Provider>
   );
 }

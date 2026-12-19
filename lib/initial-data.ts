@@ -914,15 +914,20 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     title: { ar: "مطابخ الخشب الطبيعي الفاخرة", en: "Bespoke Natural Wood Kitchens" },
     subtitle: { ar: "تحفة معمارية تنبض بدفء الأخشاب وتناغم الرخام الخالد", en: "An architectural statement echoing organic warmth and marble prestige" },
     chapterNumber: "01",
-    frameCount: 140,
-    width: 1280,
-    height: 720,
-    format: "webp",
-    pattern: "/sequences/kitchen-hero/frame-%03d.webp",
+    frameCount: 240,
+    width: 1920,
+    height: 1080,
+    format: "avif",
+    pattern: "/sequences/kitchen-hero/frame-%03d.avif",
+    fallbackPattern: "/sequences/kitchen-hero/frame-w-%03d.webp",
+    fallbackFrameCount: 120,
     mobile: {
-      frameCount: 80,
+      frameCount: 120,
       width: 720,
-      pattern: "/sequences/kitchen-hero/frame-mob-%03d.webp",
+      height: 960,
+      pattern: "/sequences/kitchen-hero/frame-mob-%03d.avif",
+      fallbackPattern: "/sequences/kitchen-hero/frame-mobw-%03d.webp",
+      fallbackFrameCount: 90,
     },
     poster: "/sequences/kitchen-hero/poster.webp",
     scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.hero.desktopVh,
@@ -967,15 +972,20 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     title: { ar: "غرف النوم الرئيسية وغرف الملابس", en: "Master Bedrooms & Walk-In Closets" },
     subtitle: { ar: "ملاذ من السكينة والفخامة الهادئة والراحة المطلقة", en: "A sanctuary of tranquility, quiet luxury and sheer comfort" },
     chapterNumber: "02",
-    frameCount: 90,
-    width: 1280,
-    height: 720,
-    format: "webp",
-    pattern: "/sequences/bedrooms-luxury/frame-%03d.webp",
+    frameCount: 240,
+    width: 1600,
+    height: 900,
+    format: "avif",
+    pattern: "/sequences/bedrooms-luxury/frame-%03d.avif",
+    fallbackPattern: "/sequences/bedrooms-luxury/frame-w-%03d.webp",
+    fallbackFrameCount: 120,
     mobile: {
-      frameCount: 60,
+      frameCount: 120,
       width: 720,
-      pattern: "/sequences/bedrooms-luxury/frame-mob-%03d.webp",
+      height: 960,
+      pattern: "/sequences/bedrooms-luxury/frame-mob-%03d.avif",
+      fallbackPattern: "/sequences/bedrooms-luxury/frame-mobw-%03d.webp",
+      fallbackFrameCount: 90,
     },
     poster: "/sequences/bedrooms-luxury/poster.webp",
     scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
@@ -1020,15 +1030,20 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     title: { ar: "صالونات وأثاث غرف المعيشة الراقية", en: "Luxury Living Rooms & Salon Furniture" },
     subtitle: { ar: "قطع نحتية تحتفي بفن الضيافة والجمال العصري", en: "Sculptural pieces celebrating hospitality and contemporary beauty" },
     chapterNumber: "03",
-    frameCount: 90,
-    width: 1280,
-    height: 720,
-    format: "webp",
-    pattern: "/sequences/living-furniture/frame-%03d.webp",
+    frameCount: 240,
+    width: 1600,
+    height: 900,
+    format: "avif",
+    pattern: "/sequences/living-furniture/frame-%03d.avif",
+    fallbackPattern: "/sequences/living-furniture/frame-w-%03d.webp",
+    fallbackFrameCount: 120,
     mobile: {
-      frameCount: 60,
+      frameCount: 120,
       width: 720,
-      pattern: "/sequences/living-furniture/frame-mob-%03d.webp",
+      height: 960,
+      pattern: "/sequences/living-furniture/frame-mob-%03d.avif",
+      fallbackPattern: "/sequences/living-furniture/frame-mobw-%03d.webp",
+      fallbackFrameCount: 90,
     },
     poster: "/sequences/living-furniture/poster.webp",
     scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
@@ -1073,15 +1088,20 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     title: { ar: "مطابخ الألمنيوم والمودرن المعاصرة", en: "Modern Aluminum & Glass Kitchens" },
     subtitle: { ar: "متانة مطلقة مقاومة للزمن بتصميم عصري جريء", en: "Absolute longevity meets futuristic minimalist aesthetics" },
     chapterNumber: "04",
-    frameCount: 90,
-    width: 1280,
-    height: 720,
-    format: "webp",
-    pattern: "/sequences/aluminum-kitchens/frame-%03d.webp",
+    frameCount: 240,
+    width: 1920,
+    height: 1080,
+    format: "avif",
+    pattern: "/sequences/aluminum-kitchens/frame-%03d.avif",
+    fallbackPattern: "/sequences/aluminum-kitchens/frame-w-%03d.webp",
+    fallbackFrameCount: 120,
     mobile: {
-      frameCount: 60,
+      frameCount: 120,
       width: 720,
-      pattern: "/sequences/aluminum-kitchens/frame-mob-%03d.webp",
+      height: 960,
+      pattern: "/sequences/aluminum-kitchens/frame-mob-%03d.avif",
+      fallbackPattern: "/sequences/aluminum-kitchens/frame-mobw-%03d.webp",
+      fallbackFrameCount: 90,
     },
     poster: "/sequences/aluminum-kitchens/poster.webp",
     scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
@@ -1126,15 +1146,20 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     title: { ar: "التجاليد المعمارية والأبواب المخفية", en: "Architectural Wall Cladding & Concealed Doors" },
     subtitle: { ar: "امتداد بصري ساحر وعزل صوتي فندقي راقٍ", en: "Captivating visual continuity with bespoke hotel-grade acoustics" },
     chapterNumber: "05",
-    frameCount: 90,
-    width: 1280,
-    height: 720,
-    format: "webp",
-    pattern: "/sequences/cladding-woodwork/frame-%03d.webp",
+    frameCount: 240,
+    width: 1920,
+    height: 1080,
+    format: "avif",
+    pattern: "/sequences/cladding-woodwork/frame-%03d.avif",
+    fallbackPattern: "/sequences/cladding-woodwork/frame-w-%03d.webp",
+    fallbackFrameCount: 120,
     mobile: {
-      frameCount: 60,
+      frameCount: 120,
       width: 720,
-      pattern: "/sequences/cladding-woodwork/frame-mob-%03d.webp",
+      height: 960,
+      pattern: "/sequences/cladding-woodwork/frame-mob-%03d.avif",
+      fallbackPattern: "/sequences/cladding-woodwork/frame-mobw-%03d.webp",
+      fallbackFrameCount: 90,
     },
     poster: "/sequences/cladding-woodwork/poster.webp",
     scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
@@ -1179,15 +1204,20 @@ export const initialScrollSequences: ScrollSequenceManifest[] = [
     title: { ar: "أثاث المكاتب ومساحات العمل التنفيذية", en: "Executive Office Suites & Workspaces" },
     subtitle: { ar: "بيئة قيادية تعكس هيبة النجاح وأعلى معايير الإنجاز", en: "A distinguished executive setting commanding success and leadership" },
     chapterNumber: "06",
-    frameCount: 90,
-    width: 1280,
-    height: 720,
-    format: "webp",
-    pattern: "/sequences/office-executive/frame-%03d.webp",
+    frameCount: 240,
+    width: 1920,
+    height: 1080,
+    format: "avif",
+    pattern: "/sequences/office-executive/frame-%03d.avif",
+    fallbackPattern: "/sequences/office-executive/frame-w-%03d.webp",
+    fallbackFrameCount: 120,
     mobile: {
-      frameCount: 60,
+      frameCount: 120,
       width: 720,
-      pattern: "/sequences/office-executive/frame-mob-%03d.webp",
+      height: 960,
+      pattern: "/sequences/office-executive/frame-mob-%03d.avif",
+      fallbackPattern: "/sequences/office-executive/frame-mobw-%03d.webp",
+      fallbackFrameCount: 90,
     },
     poster: "/sequences/office-executive/poster.webp",
     scrollLengthVh: MOTION_CONFIG.scrollVideo.chapters.standard.desktopVh,
@@ -1415,4 +1445,82 @@ export const initialPageSections: PageSection[] = [
     },
   },
 ];
+
+const LOCAL_SEQUENCE_DEFAULTS = new Map<string, ScrollSequenceManifest>(
+  initialScrollSequences.map((s) => [s.id, s])
+);
+
+/** "/sequences/<folder>/frame-%03d.x" or "sequences/<folder>/..." -> "<folder>" (local repo frames only). */
+function localSequenceFolder(pattern?: string): string | undefined {
+  const m = /^\/?sequences\/([^/]+)\//.exec(pattern || "");
+  return m?.[1];
+}
+
+const LOCAL_SEQUENCE_BY_FOLDER = new Map<string, ScrollSequenceManifest>(
+  initialScrollSequences
+    .map((s) => [localSequenceFolder(s.pattern), s] as const)
+    .filter((e): e is readonly [string, ScrollSequenceManifest] => Boolean(e[0]))
+);
+
+/**
+ * Synchronizes local static `/sequences/<id>/...` mobile frame counts/formats with the repo assets
+ * while preserving any Firestore admin-edited copy, overlays, order, or custom Cloudinary uploads.
+ */
+export function syncLocalSequenceManifest(seq: ScrollSequenceManifest): ScrollSequenceManifest {
+  const desktopPattern = seq.pattern || "";
+  const mobilePattern = seq.mobile?.pattern || "";
+  // Match by document id first, then by the local frames folder in the stored pattern, so a Firestore doc whose
+  // id differs from the folder name (or that still points to the old frame files) is never left on deleted frames.
+  const folder = localSequenceFolder(desktopPattern) || localSequenceFolder(mobilePattern);
+  const builtin =
+    LOCAL_SEQUENCE_DEFAULTS.get(seq.id) || (folder ? LOCAL_SEQUENCE_BY_FOLDER.get(folder) : undefined);
+  if (!builtin) return seq;
+  return {
+    ...seq,
+    ...(localSequenceFolder(desktopPattern) || !desktopPattern
+      ? {
+          frameCount: builtin.frameCount,
+          width: builtin.width,
+          height: builtin.height,
+          format: builtin.format,
+          pattern: builtin.pattern,
+          fallbackPattern: builtin.fallbackPattern,
+          fallbackFrameCount: builtin.fallbackFrameCount,
+        }
+      : {}),
+    ...(localSequenceFolder(mobilePattern) || !mobilePattern
+      ? {
+          mobile: {
+            ...seq.mobile,
+            frameCount: builtin.mobile.frameCount,
+            width: builtin.mobile.width,
+            height: builtin.mobile.height,
+            pattern: builtin.mobile.pattern,
+            fallbackPattern: builtin.mobile.fallbackPattern,
+            fallbackFrameCount: builtin.mobile.fallbackFrameCount,
+          },
+        }
+      : {}),
+  };
+}
+
+/**
+ * Resolves a sequence slot even when a Firestore document's ID differs from the canonical slot ID
+ * (matching by canonical ID first, then local `/sequences/<folder>/` folder name, then chapterNumber).
+ */
+export function findSequenceBySlot(
+  sequences: ScrollSequenceManifest[],
+  canonicalId: string,
+  chapterNumber?: string
+): ScrollSequenceManifest | undefined {
+  return (
+    sequences.find((s) => s.id === canonicalId) ||
+    sequences.find(
+      (s) =>
+        localSequenceFolder(s.pattern) === canonicalId ||
+        localSequenceFolder(s.mobile?.pattern) === canonicalId
+    ) ||
+    (chapterNumber ? sequences.find((s) => s.chapterNumber === chapterNumber) : undefined)
+  );
+}
 
