@@ -10,17 +10,17 @@
   "format": "avif",
   "pattern": "/sequences/office-executive/frame-%03d.avif",
   "mobile": {
-    "frameCount": 120,
+    "frameCount": 240,
     "width": 720,
-    "height": 960,
+    "height": 1280,
     "pattern": "/sequences/office-executive/frame-mob-%03d.avif",
     "format": "avif",
     "fallbackPattern": "/sequences/office-executive/frame-mobw-%03d.webp",
-    "fallbackFrameCount": 90
+    "fallbackFrameCount": 120
   },
   "poster": "/sequences/office-executive/poster.webp",
   "isDemo": false,
-  "updatedAt": "2026-12-12T19:46:53.645Z",
+  "updatedAt": "2026-12-19T18:43:18.418Z",
   "scrollLengthVh": 480,
   "fallbackPattern": "/sequences/office-executive/frame-w-%03d.webp",
   "fallbackFrameCount": 120

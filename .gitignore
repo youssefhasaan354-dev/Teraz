@@ -74,5 +74,7 @@ firestore-debug.log
 /videos/
 /TerazVideos/
 TerazVideos/
+/_mobile-videos/
+_mobile-videos/
 docs/screenshots/sequences/*.png
 docs/screenshots/audit-400px/*.png

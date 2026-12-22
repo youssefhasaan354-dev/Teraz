@@ -13,6 +13,8 @@ let sequenceId = null;
 let title = "Custom Video Sequence";
 let desktopFrames = 240;
 let mobileFrames = 120;
+let mobileWidth = 720;
+let mobileHeight = 960;
 let desktopBudgetMb = 7.0;
 let mobileBudgetMb = 2.0;
 let mobQualityInitial = 80;
@@ -41,6 +43,13 @@ for (let i = 0; i < args.length; i++) {
     i++;
   } else if (args[i] === "--mobile-frames" && args[i + 1]) {
     mobileFrames = Math.max(10, parseInt(args[i + 1], 10) || 120);
+    i++;
+  } else if (args[i] === "--mobile-size" && args[i + 1]) {
+    const match = args[i + 1].match(/^(\d+)x(\d+)$/i);
+    if (match) {
+      mobileWidth = Math.max(120, parseInt(match[1], 10));
+      mobileHeight = Math.max(120, parseInt(match[2], 10));
+    }
     i++;
   } else if (args[i] === "--desktop-budget" && args[i + 1]) {
     desktopBudgetMb = parseFloat(args[i + 1]) || 7.0;
@@ -136,7 +145,7 @@ function cleanOldFrames() {
         fs.unlinkSync(path.join(outDir, f));
       }
     } else if (mobileOnly) {
-      if (f.startsWith("frame-mob-") && (f.endsWith(".webp") || f.endsWith(".avif"))) {
+      if ((f.startsWith("frame-mob-") || f.startsWith("frame-mobw-")) && (f.endsWith(".webp") || f.endsWith(".avif"))) {
         fs.unlinkSync(path.join(outDir, f));
       }
     } else if (desktopOnly) {
@@ -226,25 +235,31 @@ async function extractWithFfmpeg() {
   const extractAvifFrames = async ({ prefix, count, vf, crf }) => {
     const concurrency = Math.max(2, Math.min(8, os.cpus().length));
     let nextIdx = 1;
-    const safeDur = Math.max(0.1, duration - 0.04);
+    const safeDur = Math.max(0.1, duration - 0.08);
     const runWorker = async () => {
       while (nextIdx <= count) {
         const i = nextIdx++;
         const ts = count > 1 ? ((i - 1) / (count - 1)) * safeDur : 0;
         const outFile = path.join(outDir, `${prefix}${String(i).padStart(3, "0")}.avif`);
-        await execFileAsync("ffmpeg", [
-          "-ss", ts.toFixed(4),
-          "-i", resolvedInput,
-          "-frames:v", "1",
-          "-vf", vf,
-          "-c:v", "libaom-av1",
-          "-crf", String(crf),
-          "-cpu-used", "7",
-          "-still-picture", "1",
-          "-f", "avif",
-          "-y",
-          outFile,
-        ]);
+        const encodeAt = async (seekSec) => {
+          await execFileAsync("ffmpeg", [
+            "-ss", seekSec.toFixed(4),
+            "-i", resolvedInput,
+            "-frames:v", "1",
+            "-vf", vf,
+            "-c:v", "libaom-av1",
+            "-crf", String(crf),
+            "-cpu-used", "7",
+            "-still-picture", "1",
+            "-f", "avif",
+            "-y",
+            outFile,
+          ]);
+        };
+        await encodeAt(ts);
+        if (fs.existsSync(outFile) && fs.statSync(outFile).size < 1500 && ts > 0.08) {
+          await encodeAt(Math.max(0, ts - 0.08));
+        }
       }
     };
     await Promise.all(Array.from({ length: concurrency }, () => runWorker()));
@@ -321,11 +336,11 @@ async function extractWithFfmpeg() {
       extractAvifFrames({
         prefix: "frame-mob-",
         count: mobileFrames,
-        vf: "scale=720:960:force_original_aspect_ratio=increase,crop=720:960",
+        vf: `scale=${mobileWidth}:${mobileHeight}:force_original_aspect_ratio=increase,crop=${mobileWidth}:${mobileHeight}`,
         crf: targetCrf,
       });
 
-    console.log(`Extracting ${mobileFrames} mobile frames as 720x960 AVIF (CRF: ${crf})...`);
+    console.log(`Extracting ${mobileFrames} mobile frames as ${mobileWidth}x${mobileHeight} AVIF (CRF: ${crf})...`);
     await extractAvifPass(crf);
     let mobSize = getDirectorySizeMB((f) => f.startsWith("frame-mob-") && f.endsWith(".avif"));
     console.log(`Mobile AVIF sequence size: ${mobSize.toFixed(2)} MB (Budget: <= ${mobileBudgetMb.toFixed(1)} MB)`);
@@ -340,9 +355,9 @@ async function extractWithFfmpeg() {
   } else {
     const fpsMob = mobileFrames / duration;
     const mobPattern = path.join(outDir, "frame-mob-%03d.webp");
-    console.log(`Extracting ${mobileFrames} mobile frames as 720x960 WebP (fps: ${fpsMob.toFixed(3)}, quality: ${mobQuality})...`);
+    console.log(`Extracting ${mobileFrames} mobile frames as ${mobileWidth}x${mobileHeight} WebP (fps: ${fpsMob.toFixed(3)}, quality: ${mobQuality})...`);
     execSync(
-      `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsMob},scale=720:960:force_original_aspect_ratio=increase,crop=720:960" -c:v libwebp -quality ${mobQuality} -compression_level 6 -y "${mobPattern}"`,
+      `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsMob},scale=${mobileWidth}:${mobileHeight}:force_original_aspect_ratio=increase,crop=${mobileWidth}:${mobileHeight}" -c:v libwebp -quality ${mobQuality} -compression_level 6 -y "${mobPattern}"`,
       { stdio: "ignore" }
     );
     normalizeFrameCount("frame-mob-", mobileFrames);
@@ -354,7 +369,7 @@ async function extractWithFfmpeg() {
       mobQuality -= 6;
       console.warn(`Mobile sequence size ${mobSize.toFixed(2)}MB exceeds ${mobileBudgetMb}MB. Re-encoding at quality ${mobQuality}...`);
       execSync(
-        `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsMob},scale=720:960:force_original_aspect_ratio=increase,crop=720:960" -c:v libwebp -quality ${mobQuality} -compression_level 6 -y "${mobPattern}"`,
+        `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsMob},scale=${mobileWidth}:${mobileHeight}:force_original_aspect_ratio=increase,crop=${mobileWidth}:${mobileHeight}" -c:v libwebp -quality ${mobQuality} -compression_level 6 -y "${mobPattern}"`,
         { stdio: "ignore" }
       );
       normalizeFrameCount("frame-mob-", mobileFrames);
@@ -368,9 +383,9 @@ async function extractWithFfmpeg() {
   if (!desktopOnly && (fallbackOnly || effectiveMobExt === "avif")) {
     const fpsFallback = fallbackFrames / duration;
     const fallbackOutPattern = path.join(outDir, "frame-mobw-%03d.webp");
-    console.log(`Extracting ${fallbackFrames} WebP fallback frames (720x960, quality: ${fallbackQuality})...`);
+    console.log(`Extracting ${fallbackFrames} WebP fallback frames (${mobileWidth}x${mobileHeight}, quality: ${fallbackQuality})...`);
     execSync(
-      `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsFallback},scale=720:960:force_original_aspect_ratio=increase,crop=720:960" -c:v libwebp -quality ${fallbackQuality} -compression_level 6 -y "${fallbackOutPattern}"`,
+      `ffmpeg -i "${resolvedInput}" -vf "fps=${fpsFallback},scale=${mobileWidth}:${mobileHeight}:force_original_aspect_ratio=increase,crop=${mobileWidth}:${mobileHeight}" -c:v libwebp -quality ${fallbackQuality} -compression_level 6 -y "${fallbackOutPattern}"`,
       { stdio: "ignore" }
     );
     normalizeFrameCount("frame-mobw-", fallbackFrames);
@@ -473,11 +488,15 @@ async function extractWithChromium() {
     fs.writeFileSync(path.join(outDir, `frame-${String(i).padStart(3, "0")}.webp`), Buffer.from(b64, "base64"));
   }
 
-  // Extract Mobile (60 frames)
-  console.log("Extracting 60 mobile frames (720x960)...");
+  // Extract Mobile
+  console.log(`Extracting 60 mobile frames (${mobileWidth}x${mobileHeight})...`);
   for (let i = 1; i <= 60; i++) {
     const time = ((i - 1) / 59) * duration;
-    const dataUrl = await page.evaluate(({ time }) => window.grabFrameAt(time, 720, 960), { time });
+    const dataUrl = await page.evaluate(({ time, w, h }) => window.grabFrameAt(time, w, h), {
+      time,
+      w: mobileWidth,
+      h: mobileHeight,
+    });
     const b64 = dataUrl.replace(/^data:image\/webp;base64,/, "");
     fs.writeFileSync(path.join(outDir, `frame-mob-${String(i).padStart(3, "0")}.webp`), Buffer.from(b64, "base64"));
   }
@@ -553,8 +572,8 @@ async function run() {
     mobile: {
       ...(existingManifest.mobile || {}),
       frameCount: (desktopOnly || fallbackOnly) && existingManifest.mobile?.frameCount ? existingManifest.mobile.frameCount : mobileFrames,
-      width: 720,
-      height: 960,
+      width: (desktopOnly || fallbackOnly) && existingManifest.mobile?.width ? existingManifest.mobile.width : mobileWidth,
+      height: (desktopOnly || fallbackOnly) && existingManifest.mobile?.height ? existingManifest.mobile.height : mobileHeight,
       format: resolvedMobExt,
       pattern: (desktopOnly || fallbackOnly) && existingManifest.mobile?.pattern
         ? existingManifest.mobile.pattern
@@ -562,7 +581,9 @@ async function run() {
       ...(hasWebpFallback
         ? {
             fallbackPattern: `/sequences/${sequenceId}/frame-mobw-%03d.webp`,
-            fallbackFrameCount: fallbackFrames,
+            fallbackFrameCount: desktopOnly && existingManifest.mobile?.fallbackFrameCount
+              ? existingManifest.mobile.fallbackFrameCount
+              : fallbackFrames,
           }
         : {}),
     },

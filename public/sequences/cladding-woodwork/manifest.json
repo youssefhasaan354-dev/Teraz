@@ -10,17 +10,17 @@
   "format": "avif",
   "pattern": "/sequences/cladding-woodwork/frame-%03d.avif",
   "mobile": {
-    "frameCount": 120,
+    "frameCount": 240,
     "width": 720,
-    "height": 960,
+    "height": 1280,
     "pattern": "/sequences/cladding-woodwork/frame-mob-%03d.avif",
     "format": "avif",
     "fallbackPattern": "/sequences/cladding-woodwork/frame-mobw-%03d.webp",
-    "fallbackFrameCount": 90
+    "fallbackFrameCount": 120
   },
   "poster": "/sequences/cladding-woodwork/poster.webp",
   "isDemo": false,
-  "updatedAt": "2026-12-12T19:45:39.009Z",
+  "updatedAt": "2026-12-19T18:41:35.620Z",
   "scrollLengthVh": 480,
   "fallbackPattern": "/sequences/cladding-woodwork/frame-w-%03d.webp",
   "fallbackFrameCount": 120

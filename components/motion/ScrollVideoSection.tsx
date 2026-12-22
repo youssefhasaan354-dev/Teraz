@@ -433,7 +433,7 @@ export function ScrollVideoSection({
 
   const estimatedBytesPerFrame = useMemo(() => {
     const w = isMobile ? manifest.mobile.width || 720 : manifest.width || 1280;
-    const h = isMobile ? (manifest.mobile as { height?: number }).height || 960 : manifest.height || 720;
+    const h = isMobile ? (manifest.mobile as { height?: number }).height || 1280 : manifest.height || 720;
     return w * h * 4;
   }, [isMobile, manifest]);
 
@@ -450,7 +450,7 @@ export function ScrollVideoSection({
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const mediaMobile = window.matchMedia("(max-width: 768px)");
+    const mediaMobile = window.matchMedia("(max-width: 1024px) and (orientation: portrait), (max-width: 768px)");
     const mediaReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const conn = (navigator as any)?.connection;
 
@@ -793,6 +793,10 @@ export function ScrollVideoSection({
   // decoding during scroll never waits on the network.
   useEffect(() => {
     if (!inProximity || !idleReady || shouldUseStillMode || lightweightNetwork) return;
+    const reasons = conditionReasonsRef.current;
+    if (reasons.saveData || (isMobile && (reasons.effectiveType === "2g" || reasons.effectiveType === "slow-2g" || reasons.effectiveType === "3g"))) {
+      return;
+    }
     let cancelled = false;
     let active = 0;
     const concurrency = isMobile ? 4 : 6;
